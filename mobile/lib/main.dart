@@ -44,6 +44,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   bool _recording = false;
   bool _busy = false;
+  bool _voiceRepliesEnabled = true;
+
+  Future<void> _speakAnswer(String text) async {
+    if (_voiceRepliesEnabled) await _voice.speak(text);
+  }
   String _status = 'آماده';
   String _transcript = '';
   String _answer = '';
@@ -103,7 +108,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
           _answer = response;
           _status = 'فرمان محلی شناسایی شد؛ اجرا غیرفعال است';
         });
-        await _voice.speak(response);
+        await _speakAnswer(response);
       } else {
         setState(() => _status = 'در حال پرسیدن از هوش مصنوعی...');
         final response = await _ai.ask(text);
@@ -112,7 +117,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
           _answer = response;
           _status = 'پاسخ دریافت شد';
         });
-        await _voice.speak(response);
+        await _speakAnswer(response);
       }
     } catch (error) {
       if (!mounted) return;
@@ -137,7 +142,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         _answer = response;
         _status = 'پاسخ دریافت شد';
       });
-      await _voice.speak(response);
+      await _speakAnswer(response);
     } catch (error) {
       if (!mounted) return;
       setState(() => _status = 'خطا: $error');
@@ -180,6 +185,49 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             ),
             const SizedBox(height: 12),
             _panel(
+              title: 'کنترل شنیدن و صدای مایکل',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _voiceRepliesEnabled,
+                    onChanged: (value) => setState(() {
+                      _voiceRepliesEnabled = value;
+                      _status = value
+                          ? 'صدای پاسخ مایکل روشن شد'
+                          : 'صدای پاسخ مایکل خاموش شد؛ پاسخ‌ها متنی می‌مانند';
+                    }),
+                    title: const Text('پخش صدای پاسخ'),
+                    subtitle: Text(_voiceRepliesEnabled
+                        ? 'مایکل پاسخ‌ها را با صدای فارسی می‌خواند'
+                        : 'مایکل پاسخ می‌دهد، اما فقط به‌صورت متنی'),
+                    secondary: Icon(_voiceRepliesEnabled
+                        ? Icons.volume_up
+                        : Icons.volume_off),
+                  ),
+                  const Divider(),
+                  const ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.hearing, color: Colors.orange),
+                    title: Text('آماده‌باش با کلمه «مایکل»'),
+                    subtitle: Text(
+                      'موتور تشخیص کلمه بیدارباش محلی هنوز به برنامه اضافه نشده؛ این گزینه تا آماده‌شدن و آزمایش آن فعال نمی‌شود.',
+                    ),
+                  ),
+                  const ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.mic_off, color: Colors.white70),
+                    title: Text('قطع کامل شنیدن'),
+                    subtitle: Text(
+                      'در نسخه فعلی، ضبط فقط با دکمه «شروع صحبت» آغاز می‌شود و با «پایان و پردازش» متوقف می‌شود. شنود دائمی پس‌زمینه فعال نیست.',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _panel(
               title: 'فرمان صوتی فارسی',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -204,7 +252,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'فعلاً با دکمه صحبت فعال می‌شود؛ بیدارباش خودکار با کلمه «مایکل» مرحله بعد است.',
+                    'ضبط فقط با فشردن دکمه شروع می‌شود؛ هیچ شنود دائمی یا ضبط پنهانی انجام نمی‌شود.',
                     style: TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   if (_transcript.isNotEmpty) ...[
