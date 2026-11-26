@@ -69,7 +69,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   Future<void> _startRecording() async {
     try {
       await _voice.initialize();
-      await _voice.speak('بله، گوش می‌کنم');
+      await _speakAnswer('بله، گوش می‌کنم');
       await _voice.startListening();
       if (!mounted) return;
       setState(() {
