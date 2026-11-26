@@ -1,0 +1,70 @@
+module.exports = async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({ error: "AI service is not configured yet" });
+  }
+
+  const body = req.body || {};
+  const message = typeof body.message === "string" ? body.message.trim() : "";
+  if (!message || message.length > 3000) {
+    return res.status(400).json({ error: "message must contain 1 to 3000 characters" });
+  }
+
+  const history = Array.isArray(body.history)
+    ? body.history
+        .filter((item) =>
+          item &&
+          (item.role === "user" || item.role === "assistant") &&
+          typeof item.content === "string"
+        )
+        .slice(-8)
+        .map((item) => ({ role: item.role, content: item.content.slice(0, 2000) }))
+    : [];
+
+  try {
+    const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: process.env.GROQ_CHAT_MODEL || "openai/gpt-oss-20b",
+        messages: [
+          {
+            role: "system",
+            content:
+              "تو دستیار فارسی‌زبان ربات مایکل هستی. کوتاه، روشن و محاوره‌ای فارسی پاسخ بده. " +
+              "تو مستقیماً سخت‌افزار را کنترل نمی‌کنی و اجازه صدور فرمان موتور، بازو یا بلوتوث را نداری. " +
+              "فرمان‌های حرکتی فقط باید در برنامه و از مسیر محلیِ دارای فهرست مجاز و کنترل ایمنی اجرا شوند. " +
+              "اگر کاربر درباره حرکت یا عمل فیزیکی مبهم حرف زد، سؤال روشن‌کننده بپرس و وانمود نکن عملی انجام شده است."
+          },
+          ...history,
+          { role: "user", content: message },
+        ],
+        temperature: 0.4,
+        max_completion_tokens: 500,
+      }),
+    });
+
+    const data = await upstream.json().catch(() => ({}));
+    if (!upstream.ok) {
+      return res.status(upstream.status).json({
+        error: data.error?.message || "Groq request failed",
+      });
+    }
+
+    const answer = data.choices?.[0]?.message?.content;
+    if (typeof answer !== "string" || !answer.trim()) {
+      return res.status(502).json({ error: "Empty response from AI provider" });
+    }
+    return res.status(200).json({ answer: answer.trim() });
+  } catch (_) {
+    return res.status(502).json({ error: "Could not reach AI provider" });
+  }
+};
