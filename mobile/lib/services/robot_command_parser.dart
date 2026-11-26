@@ -26,7 +26,27 @@ class MichaelCommandParser {
         .replaceAll(RegExp(r'[،.!؟?]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ');
 
+    text = text
+        .replaceAll('۰', '0')
+        .replaceAll('۱', '1')
+        .replaceAll('۲', '2')
+        .replaceAll('۳', '3')
+        .replaceAll('۴', '4')
+        .replaceAll('۵', '5')
+        .replaceAll('۶', '6')
+        .replaceAll('۷', '7')
+        .replaceAll('۸', '8')
+        .replaceAll('۹', '9');
     if (text.isEmpty) return null;
+
+    final rotate = RegExp(r'(?:چرخش|بچرخ|دور خودت بچرخ)\\s*(\\d{1,3})?\\s*(?:درجه)?')
+        .firstMatch(text);
+    if (rotate != null) {
+      final degrees = int.tryParse(rotate.group(1) ?? '');
+      if (degrees == null || degrees == 45 || degrees == 90 || degrees == 180) {
+        return MichaelCommand(MichaelCommandType.rotate, degrees: degrees ?? 90);
+      }
+    }
 
     if (_containsAny(text, ['توقف', 'ایست', 'بایست', 'وایسا', 'استپ'])) {
       return const MichaelCommand(MichaelCommandType.stop);
