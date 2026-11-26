@@ -59,11 +59,11 @@ class MichaelVoiceService {
     await initialize();
     try {
       await _tts.stop();
-      final available = await _tts.isLanguageAvailable('fa-IR');
-      if (available == false) {
-        throw Exception('موتور $_engine زبان فارسی را در دسترس اعلام نکرد.');
-      }
-      _ttsStatus = 'در حال ارسال متن به موتور $_engine';
+      // Some Android TTS engines (including third-party engines) report
+      // fa-IR as unavailable even when Persian speech is installed.
+      // Do not block speech based on isLanguageAvailable; attempt the
+      // requested locale and let the engine's speak() result decide.
+      _ttsStatus = 'در حال ارسال متن فارسی به موتور $_engine';
       final result = await _tts.speak(text);
       if (result == 0) {
         throw Exception('موتور $_engine درخواست پخش را نپذیرفت.');
