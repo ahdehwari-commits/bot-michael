@@ -19,24 +19,93 @@ class MichaelVoiceService {
   final FlutterTts _tts = FlutterTts();
   String? _recordingPath;
   Future<void>? _initialization;
+  String _engine = 'نامشخص';
+  String _ttsStatus = 'آماده‌سازی نشده';
+
+  String get engine => _engine;
+  String get ttsStatus => _ttsStatus;
 
   Future<void> initialize() => _initialization ??= _configureSpeech();
 
   Future<void> _configureSpeech() async {
-    await _tts.setLanguage('fa-IR');
-    await _tts.setSpeechRate(0.48);
-    await _tts.setPitch(1.0);
-    await _tts.awaitSpeakCompletion(true);
+    try {
+      if (Platform.isAndroid) {
+        await _tts.setSharedInstance(true);
+        await _tts.awaitSpeakCompletion(true);
+      }
+      _tts.setStartHandler(() => _ttsStatus = 'در حال پخش صدا');
+      _tts.setCompletionHandler(() => _ttsStatus = 'پخش صدا تمام شد');
+      _tts.setCancelHandler(() => _ttsStatus = 'پخش صدا متوقف شد');
+      _tts.setErrorHandler((message) => _ttsStatus = 'خطای موتور گفتار: $message');
+      final defaultEngine = await _tts.getDefaultEngine();
+      _engine = (defaultEngine == null || defaultEngine.toString().isEmpty)
+          ? 'موتور پیش‌فرض سیستم'
+          : defaultEngine.toString();
+      await _tts.setLanguage('fa-IR');
+      await _tts.setSpeechRate(0.46);
+      await _tts.setPitch(1.0);
+      _ttsStatus = 'موتور $_engine؛ زبان فارسی درخواست شد';
+    } catch (error) {
+      _ttsStatus = 'آماده‌سازی گفتار ناموفق بود: $error';
+      rethrow;
+    }
+  }
+
+  Future<String> testSpeech() async {
+    await initialize();
+    await speak('سلام، من مایکل هستم. صدای فارسی من آماده است.');
+    return 'موتور: $_engine\nوضعیت: $_ttsStatus';
+  }
+
+  Future<void> speak(String text) async {
+    if (text.trim().isEmpty) return;
+    await initialize();
+    try {
+      await _tts.stop();
+      final available = await _tts.isLanguageAvailable('fa-IR');
+      if (available == false) {
+        throw Exception('موتور $_engine زبان فارسی را در دسترس اعلام نکرد.');
+      }
+      _ttsStatus = 'در حال ارسال متن به موتور $_engine';
+      final result = await _tts.speak(text);
+      if (result == 0) {
+        throw Exception('موتور $_engine درخواست پخش را نپذیرفت.');
+      }
+      _ttsStatus = 'درخواست پخش ارسال شد؛ منتظر پایان گفتار';
+    } catch (error) {
+      _ttsStatus = 'پخش فارسی ناموفق بود: $error';
+      rethrow;
+    }
   }
 
   Future<void> startListening() async {
-    if (!await _recorder.hasPermission()) throw Exception('اجازه دسترسی به میکروفون داده نشده است');
+    if (!await _recorder.hasPermission()) {
+      throw Exception('اجازه دسترسی به میکروفون داده نشده است');
+    }
     final directory = await getTemporaryDirectory();
     _recordingPath = '${directory.path}/michael-${DateTime.now().millisecondsSinceEpoch}.m4a';
     await _recorder.start(
-      const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 16000, numChannels: 1, bitRate: 64000),
+      const RecordConfig(
+        encoder: AudioEncoder.aacLc,
+        sampleRate: 16000,
+        numChannels: 1,
+        bitRate: 48000,
+      ),
       path: _recordingPath!,
     );
+  }
+
+  Future<void> cancelListening() async {
+    try {
+      await _recorder.cancel();
+    } finally {
+      final path = _recordingPath;
+      _recordingPath = null;
+      if (path != null) {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      }
+    }
   }
 
   Future<String> stopAndTranscribe() async {
@@ -50,7 +119,10 @@ class MichaelVoiceService {
       final response = await http.post(
         Uri.parse('$baseUrl/api/transcribe'),
         headers: const {'Content-Type': 'application/json'},
-        body: jsonEncode({'mimeType': 'audio/mp4', 'audioBase64': base64Encode(bytes)}),
+        body: jsonEncode({
+          'mimeType': 'audio/mp4',
+          'audioBase64': base64Encode(bytes),
+        }),
       ).timeout(const Duration(seconds: 45));
       Map<String, dynamic> payload = {};
       try {
@@ -69,11 +141,10 @@ class MichaelVoiceService {
     }
   }
 
-  Future<void> speak(String text) async {
-    if (text.trim().isEmpty) return;
-    await initialize();
-    await _tts.speak(text);
-  }
   Future<void> stopSpeaking() => _tts.stop();
-  Future<void> dispose() async { await _recorder.dispose(); await _tts.stop(); }
+
+  Future<void> dispose() async {
+    await _recorder.dispose();
+    await _tts.stop();
+  }
 }
