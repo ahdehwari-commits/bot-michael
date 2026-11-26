@@ -30,7 +30,7 @@ class MichaelVoiceService {
   Future<void> _configureSpeech() async {
     try {
       if (Platform.isAndroid) {
-        await _tts.awaitSpeakCompletion(true);
+        await _tts.awaitSpeakCompletion(false);
       } else if (Platform.isIOS) {
         await _tts.setSharedInstance(true);
         await _tts.awaitSpeakCompletion(true);
@@ -40,6 +40,14 @@ class MichaelVoiceService {
       _tts.setCancelHandler(() => _ttsStatus = 'پخش صدا متوقف شد');
       _tts.setErrorHandler((message) => _ttsStatus = 'خطای موتور گفتار: $message');
       _engine = 'موتور گفتار پیش‌فرض اندروید';
+      if (Platform.isAndroid) {
+        try {
+          final selected = await _tts.getDefaultEngine;
+          if (selected is String && selected.isNotEmpty) _engine = selected;
+        } catch (_) {
+          // Older flutter_tts implementations may not expose engine details.
+        }
+      }
       await _tts.setLanguage('fa-IR');
       await _tts.setSpeechRate(0.46);
       await _tts.setPitch(1.0);
@@ -61,17 +69,19 @@ class MichaelVoiceService {
     await initialize();
     try {
       await _tts.stop();
-      // Some Android TTS engines (including third-party engines) report
-      // fa-IR as unavailable even when Persian speech is installed.
-      // Do not block speech based on isLanguageAvailable; attempt the
-      // requested locale and let the engine's speak() result decide.
+      // On Android, do not await the entire utterance here. Some engine/plugin
+      // combinations leave the plugin's speaking flag set while waiting for
+      // completion; the next request is then reported as result 0 (busy).
+      // Without awaitSpeakCompletion, flutter_tts returns 1 when the request
+      // is accepted, and its completion/error callbacks report playback state.
       _ttsStatus = 'در حال ارسال متن فارسی به موتور $_engine';
       final result = await _tts.speak(text);
-      // flutter_tts reports 1 for success; 0 indicates failure.
+      // flutter_tts returns 1 when the request is accepted. A 0 can mean
+      // the plugin already has an active utterance; other values are failures.
       if (result != 1) {
         throw Exception('موتور $_engine درخواست پخش را نپذیرفت (کد: $result).');
       }
-      _ttsStatus = 'درخواست پخش ارسال شد؛ منتظر پایان گفتار';
+      _ttsStatus = 'درخواست پخش به موتور $_engine ارسال شد';
     } catch (error) {
       _ttsStatus = 'پخش فارسی ناموفق بود: $error';
       rethrow;
