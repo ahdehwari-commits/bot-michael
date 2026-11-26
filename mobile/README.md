@@ -36,7 +36,7 @@ flutter build apk --debug
 - فایل صوتی از مسیر امن `/api/transcribe` به Groq Whisper ارسال می‌شود؛ زبان `fa` و مدل `whisper-large-v3-turbo` است.
 - متن فرمان‌های شناخته‌شده با parser محلی بررسی می‌شود؛ در این مرحله هیچ فرمانی به موتور/کنترلر ارسال نمی‌شود.
 - گفت‌وگوی آزاد از مسیر `/api/chat` به `openai/gpt-oss-20b` می‌رود.
-- پاسخ فارسی با موتور تبدیل متن به گفتار خود Android پخش می‌شود؛ ممکن است لازم باشد صدای فارسی در تنظیمات Text-to-Speech گوشی نصب/فعال شود.
+- پاسخ فارسی از Android TextToSpeech پخش می‌شود. برای استفاده از صدای AvaCore، در تنظیمات گوشی آن را به‌عنوان Preferred engine انتخاب کنید؛ برنامه مایکل از موتور پیش‌فرض سیستم استفاده می‌کند و پاسخ فارسی را آفلاین روی گوشی می‌سازد. کد سرویس گفتار طوری تنظیم شده که پیش از هر بار پخش، موتور و زبان `fa-IR` را آماده کند و تا پایان پخش منتظر بماند.
 - بیدارباش دائمی «مایکل» هنوز اضافه نشده؛ نسخه فعلی Push-to-talk است.
 
 ## تنظیمات لازم برای سرویس واسط
@@ -47,6 +47,20 @@ flutter build apk --debug
 - `GROQ_CHAT_MODEL` — پیش‌فرض `openai/gpt-oss-20b`.
 
 کلید را در GitHub، کد Flutter، فایل‌های برنامه یا پیام چت قرار ندهید. پس از افزودن متغیر، deployment باید دوباره ساخته شود تا توابع آن را دریافت کنند.
+
+## اتصال صدای AvaCore در Android
+1. AvaCore را نصب کنید و یک‌بار آزمون صدای فارسی داخل خود برنامه را اجرا کنید.
+2. در تنظیمات Android، بخش Text-to-speech output، گزینه Preferred engine را روی AvaCore بگذارید و صدای فارسی را آزمایش کنید.
+3. برنامه Michael از Android `TextToSpeech` استاندارد استفاده می‌کند؛ بنابراین از موتور پیش‌فرض انتخاب‌شده (AvaCore) استفاده خواهد کرد. لازم نیست شناسه بسته AvaCore داخل کد ثابت شود.
+4. اگر پروژه Android را با Flutter تولید می‌کنید، در `AndroidManifest.xml` برای Android 11+ این query را نیز داخل عنصر اصلی `manifest` قرار دهید تا سرویس‌های TTS قابل مشاهده باشند:
+
+```xml
+<queries>
+    <intent>
+        <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+</queries>
+```
 
 ## مجوزهای Android
 در `android/app/src/main/AndroidManifest.xml` باید مجوزهای `android.permission.INTERNET` و `android.permission.RECORD_AUDIO` وجود داشته باشند. مجوز میکروفون در زمان اجرا نیز باید از کاربر گرفته شود. این پوشه فعلاً فایل‌های تولیدشده توسط `flutter create` را ندارد؛ بنابراین پیش از build باید پروژه Android با Flutter ایجاد و این مجوزها بررسی شوند.
