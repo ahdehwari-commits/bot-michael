@@ -52,9 +52,13 @@ function speak(text){
  speechSynthesis.cancel();
  const voices=speechSynthesis.getVoices()||[];
  persianVoice=voices.find(v=>/^fa(-|$)/i.test(v.lang))||null;
- if(!persianVoice){aiState.textContent='صدای فارسی روی این مرورگر پیدا نشد';addBubble('صدای فارسی روی گوشی/مرورگر پیدا نشد؛ صدای انگلیسی را جایگزین نمی‌کنم تا متن اشتباه خوانده نشود.','error');return}
- const u=new SpeechSynthesisUtterance(spoken);u.lang='fa-IR';u.voice=persianVoice;u.rate=0.92;u.pitch=1;
- u.onerror=()=>{aiState.textContent='پخش صدای فارسی با خطا روبه‌رو شد'};
+ // Android Chrome may not enumerate every installed TTS voice. Do not block
+ // speech when AvaCore is the system-preferred engine: let Android resolve fa-IR.
+ const u=new SpeechSynthesisUtterance(spoken);u.lang='fa-IR';
+ if(persianVoice)u.voice=persianVoice;
+ u.rate=0.92;u.pitch=1;
+ aiState.textContent='در حال پخش پاسخ با موتور گفتار گوشی...';
+ u.onerror=(event)=>{aiState.textContent='پخش صدای فارسی با خطا روبه‌رو شد';addBubble('موتور گفتار گوشی نتوانست پاسخ را پخش کند. تنظیم موتور پیش‌فرض را بررسی کن.','error')};
  u.onend=()=>{if(!busy)aiState.textContent='پاسخ دریافت شد'};
  speechSynthesis.speak(u)
 }
