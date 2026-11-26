@@ -43,7 +43,22 @@ function setBusy(v,label){busy=v;sendBtn.disabled=v;messageBox.disabled=v;aiStat
 async function sendMessage(textOverride){const message=(textOverride??messageBox.value).trim();if(!message||busy)return;messageBox.value='';addBubble(message,'user');setBusy(true,'مایکل در حال فکرکردن است...');try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,history})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||('خطای سرور: '+response.status));if(typeof data.answer!=='string'||!data.answer.trim())throw new Error('پاسخ خالی از سرویس هوش دریافت شد.');const answer=data.answer.trim();history.push({role:'user',content:message},{role:'assistant',content:answer});history=history.slice(-12);addBubble(answer,'bot');if(voiceEnabled)speak(answer);setBusy(false,'پاسخ دریافت شد')}catch(e){addBubble('پاسخی دریافت نشد: '+(e.message||'خطای ناشناخته')+'\nاگر مشکل ادامه داشت، تنظیم کلید Groq و وضعیت API باید بررسی شود.','error');setBusy(false,'خطا در ارتباط با هوش مصنوعی')}}
 messageBox.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}});
 function toggleVoice(){voiceEnabled=!voiceEnabled;document.getElementById('voiceBtn').textContent=voiceEnabled?'🔊 پاسخ صوتی: روشن':'🔇 پاسخ صوتی: خاموش';if(!voiceEnabled&&'speechSynthesis'in window)speechSynthesis.cancel()}
-function speak(text){if(!('speechSynthesis'in window))return; speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='fa-IR';u.rate=0.96;speechSynthesis.speak(u)}
+let persianVoice=null;
+function findPersianVoice(){if(!('speechSynthesis'in window))return null;const voices=speechSynthesis.getVoices()||[];return voices.find(v=>/^fa(-|$)/i.test(v.lang))||null}
+function speak(text){
+ if(!('speechSynthesis'in window)){addBubble('مرورگر این گوشی قابلیت پخش گفتار را ندارد.','error');return}
+ const spoken=String(text||'').replace(/[\\u200B-\\u200F\\uFEFF]/g,'').trim();
+ if(!spoken||!/[\\u0600-\\u06FF]/.test(spoken)){aiState.textContent='متن فارسی برای خواندن وجود ندارد';return}
+ speechSynthesis.cancel();
+ const voices=speechSynthesis.getVoices()||[];
+ persianVoice=voices.find(v=>/^fa(-|$)/i.test(v.lang))||null;
+ if(!persianVoice){aiState.textContent='صدای فارسی روی این مرورگر پیدا نشد';addBubble('صدای فارسی روی گوشی/مرورگر پیدا نشد؛ صدای انگلیسی را جایگزین نمی‌کنم تا متن اشتباه خوانده نشود.','error');return}
+ const u=new SpeechSynthesisUtterance(spoken);u.lang='fa-IR';u.voice=persianVoice;u.rate=0.92;u.pitch=1;
+ u.onerror=()=>{aiState.textContent='پخش صدای فارسی با خطا روبه‌رو شد'};
+ u.onend=()=>{if(!busy)aiState.textContent='پاسخ دریافت شد'};
+ speechSynthesis.speak(u)
+}
+if('speechSynthesis'in window){speechSynthesis.onvoiceschanged=()=>{persianVoice=findPersianVoice()}}
 function clearChat(){history=[];chatLog.innerHTML='';addBubble('گفت‌وگو پاک شد. من آماده‌ام؛ چه کاری انجام بدهم؟');if('speechSynthesis'in window)speechSynthesis.cancel();aiState.textContent='آماده دریافت پیام'}
 async function toggleRecording(){if(recorder&&recorder.state==='recording'){recorder.stop();micBtn.disabled=true;micBtn.textContent='در حال آماده‌سازی صدا...';return}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){addBubble('ضبط صدا در این مرورگر پشتیبانی نمی‌شود. از کادر پیام متنی استفاده کن.','error');return}try{recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});const preferred=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t));recorder=preferred?new MediaRecorder(recordingStream,{mimeType:preferred}):new MediaRecorder(recordingStream);recordedChunks=[];recorder.ondataavailable=e=>{if(e.data&&e.data.size)recordedChunks.push(e.data)};recorder.onerror=()=>{cleanupRecording();addBubble('ضبط صدا با خطا روبه‌رو شد.','error')};recorder.onstop=uploadRecording;recorder.start();micBtn.classList.add('recording');micBtn.textContent='■ پایان صحبت';aiState.textContent='در حال ضبط صدای شما...'}catch(e){cleanupRecording();addBubble('دسترسی به میکروفون ممکن نشد: '+e.message,'error')}}
 function cleanupRecording(){if(recordingStream)recordingStream.getTracks().forEach(t=>t.stop());recordingStream=null;micBtn.classList.remove('recording');micBtn.disabled=false;micBtn.textContent='🎙 صحبت'}
