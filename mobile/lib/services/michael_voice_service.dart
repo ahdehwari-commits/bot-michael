@@ -30,6 +30,8 @@ class MichaelVoiceService {
   Future<void> _configureSpeech() async {
     try {
       if (Platform.isAndroid) {
+        await _tts.awaitSpeakCompletion(true);
+      } else if (Platform.isIOS) {
         await _tts.setSharedInstance(true);
         await _tts.awaitSpeakCompletion(true);
       }
@@ -65,8 +67,9 @@ class MichaelVoiceService {
       // requested locale and let the engine's speak() result decide.
       _ttsStatus = 'در حال ارسال متن فارسی به موتور $_engine';
       final result = await _tts.speak(text);
-      if (result == 0) {
-        throw Exception('موتور $_engine درخواست پخش را نپذیرفت.');
+      // flutter_tts reports 1 for success; 0 indicates failure.
+      if (result != 1) {
+        throw Exception('موتور $_engine درخواست پخش را نپذیرفت (کد: $result).');
       }
       _ttsStatus = 'درخواست پخش ارسال شد؛ منتظر پایان گفتار';
     } catch (error) {
