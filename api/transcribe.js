@@ -11,7 +11,7 @@ module.exports = async function handler(req, res) {
 
   const body = req.body || {};
   const encoded = typeof body.audioBase64 === "string" ? body.audioBase64 : "";
-  if (!encoded || encoded.length > 5_500_000) {
+  if (!encoded || encoded.length > 4_400_000) {
     return res.status(400).json({ error: "Audio is missing or too large" });
   }
 
@@ -21,7 +21,7 @@ module.exports = async function handler(req, res) {
   ]);
   const mimeType = allowedTypes.has(body.mimeType) ? body.mimeType : "audio/mp4";
   const bytes = Buffer.from(encoded, "base64");
-  if (!bytes.length || bytes.length > 4_000_000) {
+  if (!bytes.length || bytes.length > 3_200_000) {
     return res.status(400).json({ error: "Audio size is outside the allowed range" });
   }
 
