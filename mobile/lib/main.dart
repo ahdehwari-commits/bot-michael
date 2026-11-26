@@ -63,6 +63,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   Future<void> _startRecording() async {
     try {
+      await _voice.initialize();
+      await _voice.speak('بله، گوش می‌کنم');
       await _voice.startListening();
       if (!mounted) return;
       setState(() {
@@ -70,7 +72,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         _status = 'در حال گوش دادن؛ صحبت کن';
         _transcript = '';
       });
-      await _voice.speak('بله، گوش می‌کنم');
     } catch (error) {
       if (!mounted) return;
       setState(() => _status = 'خطا در میکروفون: $error');
