@@ -4,30 +4,27 @@ import 'services/michael_ai_client.dart';
 import 'services/michael_voice_service.dart';
 import 'services/robot_command_parser.dart';
 
-void main() {
-  runApp(const MichaelApp());
-}
+void main() => runApp(const MichaelApp());
 
 class MichaelApp extends StatelessWidget {
   const MichaelApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'مایکل',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF4DA3FF),
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'مایکل',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
           brightness: Brightness.dark,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF76B7FF),
+            brightness: Brightness.dark,
+          ),
+          scaffoldBackgroundColor: const Color(0xFF0A1020),
+          cardColor: const Color(0xFF171F30),
+          useMaterial3: true,
         ),
-        scaffoldBackgroundColor: const Color(0xFF0B1220),
-        useMaterial3: true,
-      ),
-      home: const MichaelHomePage(),
-    );
-  }
+        home: const MichaelHomePage(),
+      );
 }
 
 class MichaelHomePage extends StatefulWidget {
@@ -45,18 +42,40 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   bool _recording = false;
   bool _busy = false;
   bool _voiceRepliesEnabled = true;
-
-  Future<void> _speakAnswer(String text) async {
-    if (_voiceRepliesEnabled) await _voice.speak(text);
-  }
-  String _status = 'آماده';
+  bool _listeningEnabled = true;
+  bool _testingVoice = false;
+  String _status = 'مایکل آماده است';
   String _transcript = '';
   String _answer = '';
+  String _voiceDiagnostic = 'برای بررسی موتور گفتار، دکمه آزمایش صدا را بزن.';
+
+  Future<void> _speakAnswer(String text) async {
+    if (!_voiceRepliesEnabled) return;
+    try {
+      await _voice.speak(text);
+      if (mounted) setState(() => _voiceDiagnostic = _voice.ttsStatus);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _voiceDiagnostic = 'پخش پاسخ ناموفق بود: $error';
+        _status = 'پاسخ متنی دریافت شد؛ پخش صدا ناموفق بود';
+      });
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _voice.initialize();
+    _initializeVoice();
+  }
+
+  Future<void> _initializeVoice() async {
+    try {
+      await _voice.initialize();
+      if (mounted) setState(() => _voiceDiagnostic = _voice.ttsStatus);
+    } catch (error) {
+      if (mounted) setState(() => _voiceDiagnostic = 'خطای آماده‌سازی صدا: $error');
+    }
   }
 
   @override
@@ -66,7 +85,51 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     super.dispose();
   }
 
+  Future<void> _testVoice() async {
+    if (_testingVoice || _busy) return;
+    setState(() {
+      _testingVoice = true;
+      _status = 'در حال آزمایش صدای فارسی...';
+    });
+    try {
+      final diagnostic = await _voice.testSpeech();
+      if (!mounted) return;
+      setState(() {
+        _voiceDiagnostic = diagnostic;
+        _status = 'درخواست آزمایش صدا ارسال شد';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _voiceDiagnostic = 'آزمایش صدا ناموفق بود: $error';
+        _status = 'موتور گفتار خطا داد';
+      });
+    } finally {
+      if (mounted) setState(() => _testingVoice = false);
+    }
+  }
+
+  Future<void> _setListeningEnabled(bool enabled) async {
+    setState(() => _listeningEnabled = enabled);
+    if (!enabled && _recording) {
+      await _voice.cancelListening();
+      if (!mounted) return;
+      setState(() {
+        _recording = false;
+        _status = 'شنیدن کاملاً متوقف شد';
+      });
+    } else {
+      setState(() => _status = enabled
+          ? 'میکروفون فقط با دکمه شروع صحبت فعال می‌شود'
+          : 'شنیدن غیرفعال است؛ میکروفون ضبط نمی‌کند');
+    }
+  }
+
   Future<void> _startRecording() async {
+    if (!_listeningEnabled) {
+      setState(() => _status = 'ابتدا اجازه شنیدن را روشن کن');
+      return;
+    }
     try {
       await _voice.initialize();
       await _speakAnswer('بله، گوش می‌کنم');
@@ -93,12 +156,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       final text = await _voice.stopAndTranscribe();
       if (!mounted) return;
       setState(() => _transcript = text);
-
       if (text.isEmpty) {
         setState(() => _status = 'صدایی تشخیص داده نشد');
         return;
       }
-
       final command = MichaelCommandParser.parse(text);
       if (command != null) {
         final response = command.type == MichaelCommandType.stop
@@ -140,7 +201,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       if (!mounted) return;
       setState(() {
         _answer = response;
-        _status = 'پاسخ دریافت شد';
+        _status = 'پاسخ متنی دریافت شد';
       });
       await _speakAnswer(response);
     } catch (error) {
@@ -159,121 +220,152 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         appBar: AppBar(
           title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
             children: [
-              Text('مایکل'),
-              Text(
-                'برنامه همراه ربات',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
-              ),
+              Text('مایکل', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('همراه هوشمند ربات', style: TextStyle(fontSize: 12)),
             ],
           ),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            _panel(
-              title: 'وضعیت ارتباط',
-              child: const ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.bluetooth_searching, color: Colors.orange),
-                title: Text('کنترلر هنوز متصل نیست'),
-                subtitle: Text(
-                  'پروفایل و ورودی‌های فرمان کنترلر سما آریانیک باید تأیید شوند.',
-                ),
+          actions: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 16),
+              child: Icon(
+                _busy ? Icons.sync : Icons.smart_toy_outlined,
+                color: Colors.lightBlueAccent,
               ),
             ),
-            const SizedBox(height: 12),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+          children: [
             _panel(
-              title: 'کنترل شنیدن و صدای مایکل',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              'کنترل‌های اصلی',
+              Column(
                 children: [
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _voiceRepliesEnabled,
-                    onChanged: (value) => setState(() {
-                      _voiceRepliesEnabled = value;
-                      _status = value
-                          ? 'صدای پاسخ مایکل روشن شد'
-                          : 'صدای پاسخ مایکل خاموش شد؛ پاسخ‌ها متنی می‌مانند';
-                    }),
-                    title: const Text('پخش صدای پاسخ'),
-                    subtitle: Text(_voiceRepliesEnabled
-                        ? 'مایکل پاسخ‌ها را با صدای فارسی می‌خواند'
-                        : 'مایکل پاسخ می‌دهد، اما فقط به‌صورت متنی'),
+                    onChanged: (value) async {
+                      setState(() => _voiceRepliesEnabled = value);
+                      if (!value) await _voice.stopSpeaking();
+                      if (mounted) {
+                        setState(() => _status = value
+                            ? 'صدای پاسخ روشن شد'
+                            : 'صدای پاسخ قطع شد؛ پاسخ‌ها متنی هستند');
+                      }
+                    },
                     secondary: Icon(_voiceRepliesEnabled
                         ? Icons.volume_up
                         : Icons.volume_off),
+                    title: const Text('صدای پاسخ مایکل'),
+                    subtitle: Text(_voiceRepliesEnabled
+                        ? 'روشن؛ پاسخ‌ها با صدای فارسی خوانده می‌شوند'
+                        : 'خاموش؛ فقط پاسخ متنی نمایش داده می‌شود'),
                   ),
-                  const Divider(),
-                  const ListTile(
+                  const Divider(height: 1),
+                  SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.hearing, color: Colors.orange),
-                    title: Text('آماده‌باش با کلمه «مایکل»'),
-                    subtitle: Text(
-                      'موتور تشخیص کلمه بیدارباش محلی هنوز به برنامه اضافه نشده؛ این گزینه تا آماده‌شدن و آزمایش آن فعال نمی‌شود.',
+                    value: _listeningEnabled,
+                    onChanged: _setListeningEnabled,
+                    secondary: Icon(_listeningEnabled
+                        ? Icons.mic
+                        : Icons.mic_off),
+                    title: const Text('اجازه شنیدن'),
+                    subtitle: Text(_listeningEnabled
+                        ? 'میکروفون فقط با فشردن شروع صحبت فعال می‌شود'
+                        : 'قطع کامل؛ ضبط میکروفون متوقف است'),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.hearing, color: Colors.orange),
+                    title: const Text('آماده‌باش با گفتن «مایکل»'),
+                    subtitle: const Text(
+                      'موتور بیدارباش محلی هنوز به برنامه اضافه و روی گوشی تأیید نشده؛ برای جلوگیری از شنود ناخواسته فعلاً غیرفعال است.',
                     ),
+                    trailing: const Icon(Icons.lock_clock, color: Colors.orange),
                   ),
-                  const ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.mic_off, color: Colors.white70),
-                    title: Text('قطع کامل شنیدن'),
-                    subtitle: Text(
-                      'در نسخه فعلی، ضبط فقط با دکمه «شروع صحبت» آغاز می‌شود و با «پایان و پردازش» متوقف می‌شود. شنود دائمی پس‌زمینه فعال نیست.',
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            _panel(
+              'صدای فارسی و موتور گفتار',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_voiceDiagnostic,
+                      style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _testingVoice ? null : _testVoice,
+                      icon: _testingVoice
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.record_voice_over),
+                      label: const Text('آزمایش صدای فارسی مایکل'),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _panel(
-              title: 'فرمان صوتی فارسی',
-              child: Column(
+              'فرمان صوتی فارسی',
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_status),
+                  Text(_status, style: const TextStyle(color: Colors.lightBlueAccent)),
                   const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Row(
                     children: [
-                      FilledButton.icon(
-                        onPressed: (_recording || _busy) ? null : _startRecording,
-                        icon: const Icon(Icons.mic),
-                        label: const Text('شروع صحبت'),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: (_recording || _busy || !_listeningEnabled)
+                              ? null
+                              : _startRecording,
+                          icon: const Icon(Icons.mic),
+                          label: const Text('شروع صحبت'),
+                        ),
                       ),
-                      OutlinedButton.icon(
-                        onPressed: (!_recording || _busy) ? null : _stopAndProcess,
-                        icon: const Icon(Icons.stop_circle_outlined),
-                        label: const Text('پایان و پردازش'),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: (!_recording || _busy)
+                              ? null
+                              : _stopAndProcess,
+                          icon: const Icon(Icons.stop_circle_outlined),
+                          label: const Text('پایان و پردازش'),
+                        ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'ضبط فقط با فشردن دکمه شروع می‌شود؛ هیچ شنود دائمی یا ضبط پنهانی انجام نمی‌شود.',
-                    style: TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   if (_transcript.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     const Text('متن تشخیص‌داده‌شده',
                         style: TextStyle(color: Colors.lightBlueAccent)),
+                    const SizedBox(height: 4),
                     Text(_transcript),
                   ],
                   if (_answer.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    const Divider(height: 22),
                     const Text('پاسخ مایکل',
                         style: TextStyle(color: Colors.lightBlueAccent)),
+                    const SizedBox(height: 4),
                     Text(_answer),
                   ],
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _panel(
-              title: 'گفت‌وگوی متنی با هوش',
-              child: Column(
+              'گفت‌وگوی متنی با هوش',
+              Column(
                 children: [
                   TextField(
                     controller: _message,
@@ -286,7 +378,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                   ),
                   const SizedBox(height: 8),
                   Align(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     child: FilledButton.icon(
                       onPressed: _busy ? null : _sendText,
                       icon: const Icon(Icons.send),
@@ -296,11 +388,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             _panel(
-              title: 'ایمنی سخت‌افزار',
-              child: const Text(
-                'این نسخه می‌تواند صدا را به متن تبدیل کند و با هوش گفت‌وگو کند. فرمان‌های حرکتی فقط شناسایی می‌شوند و هنوز اجرا نمی‌شوند. توقف اضطراری در نسخه سخت‌افزاری باید مستقل از اینترنت و هوش مصنوعی باشد.',
+              'ایمنی سخت‌افزار',
+              const Text(
+                'فرمان‌های حرکتی در این نسخه فقط شناسایی می‌شوند و به موتورها ارسال نمی‌شوند. توقف اضطراری سخت‌افزار باید مستقل از اینترنت و هوش مصنوعی باشد.',
               ),
             ),
           ],
@@ -309,19 +401,19 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     );
   }
 
-  Widget _panel({required String title, required Widget child}) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 10),
-            child,
-          ],
+  Widget _panel(String title, Widget child) => Card(
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              child,
+            ],
+          ),
         ),
-      ),
-    );
-  }
+      );
 }
