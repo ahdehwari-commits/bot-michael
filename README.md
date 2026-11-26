@@ -23,3 +23,6 @@
 
 - راهنمای برنامه: [mobile/README.md](mobile/README.md)
 - معماری و الزامات اتصال سخت‌افزار: [docs/architecture.md](docs/architecture.md)
+
+## اتصال هوش و دستور صوتی
+پراکسی‌های امن Groq در `api/chat.js` و `api/transcribe.js` قرار دارند. کد Flutter برای گفت‌وگوی هوشمند، ضبط Push-to-talk، تشخیص گفتار فارسی و پاسخ صوتی در `mobile/lib/services/` اضافه شده است. راه‌اندازی کلید و مجوزها در [راهنمای برنامه](mobile/README.md) توضیح داده شده است. این نسخه هنوز به کنترلر متصل نیست و فرمان‌های حرکتی را اجرا نمی‌کند.
