@@ -37,10 +37,7 @@ class MichaelVoiceService {
       _tts.setCompletionHandler(() => _ttsStatus = 'پخش صدا تمام شد');
       _tts.setCancelHandler(() => _ttsStatus = 'پخش صدا متوقف شد');
       _tts.setErrorHandler((message) => _ttsStatus = 'خطای موتور گفتار: $message');
-      final defaultEngine = await _tts.getDefaultEngine();
-      _engine = (defaultEngine == null || defaultEngine.toString().isEmpty)
-          ? 'موتور پیش‌فرض سیستم'
-          : defaultEngine.toString();
+      _engine = 'موتور گفتار پیش‌فرض اندروید';
       await _tts.setLanguage('fa-IR');
       await _tts.setSpeechRate(0.46);
       await _tts.setPitch(1.0);
