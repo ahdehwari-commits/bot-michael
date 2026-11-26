@@ -18,11 +18,20 @@ class MichaelVoiceService {
   final AudioRecorder _recorder = AudioRecorder();
   final FlutterTts _tts = FlutterTts();
   String? _recordingPath;
+  Future<void>? _initialization;
 
-  Future<void> initialize() async {
+  // On Android, flutter_tts uses the system TextToSpeech service. When
+  // AvaCore is selected as the phone's preferred TTS engine, Persian speech
+  // from Michael is routed through AvaCore automatically. No cloud TTS is used.
+  Future<void> initialize() {
+    return _initialization ??= _configureSpeech();
+  }
+
+  Future<void> _configureSpeech() async {
     await _tts.setLanguage('fa-IR');
     await _tts.setSpeechRate(0.48);
     await _tts.setPitch(1.0);
+    await _tts.awaitSpeakCompletion(true);
   }
 
   Future<void> startListening() async {
@@ -74,7 +83,9 @@ class MichaelVoiceService {
   }
 
   Future<void> speak(String text) async {
-    if (text.trim().isNotEmpty) await _tts.speak(text);
+    if (text.trim().isEmpty) return;
+    await initialize();
+    await _tts.speak(text);
   }
 
   Future<void> stopSpeaking() => _tts.stop();
