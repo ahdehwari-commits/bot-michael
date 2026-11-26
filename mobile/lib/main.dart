@@ -35,8 +35,17 @@ class MichaelHomePage extends StatelessWidget {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('مایکل'),
-          subtitle: const Text('برنامه همراه ربات'),
+          title: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('مایکل'),
+              Text(
+                'برنامه همراه ربات',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+              ),
+            ],
+          ),
         ),
         body: ListView(
           padding: const EdgeInsets.all(16),
