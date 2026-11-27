@@ -60,6 +60,8 @@ module.exports = async function handler(req, res) {
   const retryable = error => [408, 429, 500, 502, 503, 504].includes(Number(error.status || 0)) ||
     error.name === "AbortError" || /quota|rate.?limit|resource.?exhausted|overload|temporar|timeout|fetch failed/i.test(String(error.message || ""));
   const safeError = error => String(error?.message || "unknown error").replace(/[\r\n\t]/g, " ").slice(0, 180);
+  let attemptedModel = primaryModel;
+  let fallbackAttempted = false;
   try {
     let audio, usedModel = primaryModel, fallback = false;
     try {
@@ -67,6 +69,7 @@ module.exports = async function handler(req, res) {
     } catch (primaryError) {
       console.warn("[MICHAEL_TTS]", JSON.stringify({ event: "primary_failed", requestId, model: primaryModel, status: Number(primaryError.status || 0), retryable: retryable(primaryError), error: safeError(primaryError), elapsedMs: Date.now() - startedAt }));
       if (!retryable(primaryError) || backupModel === primaryModel) throw primaryError;
+      attemptedModel = backupModel; fallbackAttempted = true;
       audio = await generate(backupModel);
       usedModel = backupModel; fallback = true;
     }
@@ -82,7 +85,7 @@ module.exports = async function handler(req, res) {
   } catch (error) {
     const status = Number(error.status || 502);
     const safeStatus = status >= 400 && status <= 599 ? status : 502;
-    console.error("[MICHAEL_TTS]", JSON.stringify({ event: "request_failed", requestId, model: primaryModel, status: safeStatus, retryable: retryable(error), error: safeError(error), elapsedMs: Date.now() - startedAt }));
+    console.error("[MICHAEL_TTS]", JSON.stringify({ event: "request_failed", requestId, model: attemptedModel, primaryModel, backupModel, fallbackAttempted, status: safeStatus, retryable: retryable(error), error: safeError(error), elapsedMs: Date.now() - startedAt }));
     return res.status(safeStatus).json({ error: safeError(error) || "ارتباط با سرویس گفتار فارسی برقرار نشد.", provider: "Gemini TTS", retryable: retryable(error) });
   }
 };
