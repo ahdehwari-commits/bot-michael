@@ -21,6 +21,8 @@ class MichaelVoiceService {
   Future<void>? _initialization;
   String _engine = 'نامشخص';
   String _ttsStatus = 'آماده‌سازی نشده';
+  String _languageResult = 'بررسی نشده';
+  String _lastEngineEvent = 'هنوز رویدادی از موتور دریافت نشده';
 
   String get engine => _engine;
   String get ttsStatus => _ttsStatus;
@@ -35,10 +37,22 @@ class MichaelVoiceService {
         await _tts.setSharedInstance(true);
         await _tts.awaitSpeakCompletion(true);
       }
-      _tts.setStartHandler(() => _ttsStatus = 'در حال پخش صدا');
-      _tts.setCompletionHandler(() => _ttsStatus = 'پخش صدا تمام شد');
-      _tts.setCancelHandler(() => _ttsStatus = 'پخش صدا متوقف شد');
-      _tts.setErrorHandler((message) => _ttsStatus = 'خطای موتور گفتار: $message');
+      _tts.setStartHandler(() {
+        _lastEngineEvent = 'رویداد شروع پخش دریافت شد';
+        _ttsStatus = 'در حال پخش صدا';
+      });
+      _tts.setCompletionHandler(() {
+        _lastEngineEvent = 'رویداد پایان پخش دریافت شد';
+        _ttsStatus = 'پخش صدا تمام شد';
+      });
+      _tts.setCancelHandler(() {
+        _lastEngineEvent = 'رویداد لغو پخش دریافت شد';
+        _ttsStatus = 'پخش صدا متوقف شد';
+      });
+      _tts.setErrorHandler((message) {
+        _lastEngineEvent = 'رویداد خطای موتور دریافت شد: $message';
+        _ttsStatus = 'خطای موتور گفتار: $message';
+      });
       _engine = 'موتور گفتار پیش‌فرض اندروید';
       if (Platform.isAndroid) {
         try {
@@ -48,7 +62,10 @@ class MichaelVoiceService {
           // Older flutter_tts implementations may not expose engine details.
         }
       }
-      await _tts.setLanguage('fa-IR');
+      final languageAvailability = await _tts.isLanguageAvailable('fa-IR');
+      final languageSetResult = await _tts.setLanguage('fa-IR');
+      _languageResult =
+          'isLanguageAvailable=$languageAvailability ؛ setLanguage=$languageSetResult';
       await _tts.setSpeechRate(0.46);
       await _tts.setPitch(1.0);
       _ttsStatus = 'موتور $_engine؛ زبان فارسی درخواست شد';
@@ -81,7 +98,7 @@ class MichaelVoiceService {
       if (result != 1) {
         throw Exception('موتور $_engine درخواست پخش را نپذیرفت (کد: $result).');
       }
-      _ttsStatus = 'درخواست پخش به موتور $_engine ارسال شد';
+      _ttsStatus = 'درخواست پخش به موتور $_engine ارسال شد؛ تأیید شروع صدا هنوز بررسی می‌شود';
     } catch (error) {
       _ttsStatus = 'پخش فارسی ناموفق بود: $error';
       rethrow;
