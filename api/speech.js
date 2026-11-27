@@ -18,6 +18,7 @@ module.exports = async function handler(req, res) {
 
   // The Lite TTS model has exceeded its observed free-tier limits. Prefer the
   // Flash TTS model; the client falls back to device speech synthesis if this fails.
+  const requestStarted = Date.now();
   const primaryModel = process.env.GEMINI_TTS_PRIMARY_MODEL || "gemini-3.8-flash-tts";
   const voice = process.env.GEMINI_TTS_VOICE || "Puck";
 
@@ -49,7 +50,8 @@ module.exports = async function handler(req, res) {
         generation_config: {
           speech_config: [{ voice }]
         }
-      })
+      }),
+      signal: controller.signal
       });
     } finally {
       clearTimeout(timeout);
@@ -102,6 +104,7 @@ module.exports = async function handler(req, res) {
     res.setHeader("Content-Length", String(audio.length));
     res.setHeader("X-Michael-TTS-Model", usedModel);
     res.setHeader("X-Michael-TTS-Fallback", fallback ? "1" : "0");
+    res.setHeader("X-Michael-TTS-Duration-Ms", String(Date.now() - requestStarted));
     res.setHeader("Cache-Control", "no-store");
     return res.status(200).send(audio);
   } catch (error) {
