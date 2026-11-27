@@ -16,7 +16,7 @@
  <div class="chat-compose"><textarea id="message" rows="2" placeholder="مثلاً: سلام مایکل، خودت را معرفی کن..."></textarea><button id="sendBtn" class="primary" onclick="sendMessage()">ارسال</button><button id="micBtn" class="mic" onclick="toggleRecording()">🎙 صحبت</button></div>
  <div class="notice" style="margin-top:12px"><label style="display:flex;gap:9px;align-items:flex-start"><input id="projectLogConsent" type="checkbox" style="margin-top:7px;transform:scale(1.15)"><span><b>ثبت گفت‌وگوهای پروژه مایکل برای بررسی و همکاری با ChatGPT</b><br>فقط وقتی این گزینه را فعال کنی، متن پیام و پاسخ مایکل در گزارش خصوصی سرور ثبت می‌شود. برای گفت‌وگوهای شخصی خاموش نگهش دار.</span></label></div>
  <div class="actions"><button id="voiceSessionBtn" class="primary" onclick="startVoiceSession()">🎧 فعال‌سازی مکالمهٔ پیوسته</button><button id="voiceBtn" onclick="toggleVoice()">🔊 پاسخ صوتی: روشن</button><button onclick="testSpeech()">🔈 آزمایش صدای فارسی</button><button onclick="replayLastAnswer()">▶ پخش پاسخ آخر</button><button onclick="showTtsReport()">گزارش صدای مایکل</button><button onclick="stopSpeech()">■ قطع گفتار</button><button onclick="testSpeakerBeep()">🎵 آزمایش صدای دینگ</button><button onclick="stopSpeakerBeep()">■ قطع صدای آزمایش</button><button onclick="clearChat()">پاک‌کردن گفت‌وگو</button></div><div id="ttsDiag" class="log" style="margin-top:10px">گزارش گفتار هنوز تهیه نشده است. برای بررسی، «گزارش موتور صدا» را بزن.</div>
- <div class="hint">در آیفون یک بار «فعال‌سازی مکالمهٔ پیوسته» را بزن و مجوز میکروفون و صدا را بده؛ سپس بگو «مایکل» و فرمانت را بیان کن. بعد از پاسخ دوباره منتظر شنیدن می‌ماند. صفحه باید باز و در پیش‌زمینه بماند.</div>
+ <div class="hint">برای شروع، «فعال‌سازی مکالمهٔ پیوسته» را بزن و مجوز میکروفون را بده؛ سپس بگو «مایکل» و فرمانت را بیان کن. پس از پاسخ دوباره گوش می‌دهد. صفحه باید باز و در پیش‌زمینه بماند.</div>
  <div class="notice">این نسخه مکالمه هوشمند را فعال می‌کند؛ هنوز به موتورهای ربات وصل نیست و هیچ فرمان حرکتی اجرا نمی‌کند. کلید API در سرور نگهداری می‌شود و نباید در این صفحه وارد شود.</div>
 </section>
 
@@ -39,11 +39,123 @@
 <script>
 const chatLog=document.getElementById('chatLog'),messageBox=document.getElementById('message'),sendBtn=document.getElementById('sendBtn'),micBtn=document.getElementById('micBtn'),aiState=document.getElementById('aiState');
 let history=[],busy=false,voiceEnabled=true,recorder=null,recordedChunks=[],recordingStream=null,lastAnswer='';
-let voiceSessionEnabled=false,wakeRecognition=null,wakeCommandArmed=false,wakeRestartTimer=null,voiceUnlockDone=false,ttsSpeaking=false,ttsPending=false,wakeRecognitionActive=false;
+let voiceSessionEnabled=false,wakeRecognition=null,wakeCommandArmed=false,wakeRestartTimer=null,voiceUnlockDone=false,ttsSpeaking=false,ttsPending=false,wakeRecognitionActive=false,voiceCaptureStream=null,voiceCaptureContext=null,voiceAnalyser=null,voiceCaptureSource=null,voiceCaptureFrame=0,vadRecorder=null,vadChunks=[],vadStartedAt=0,vadLastLoudAt=0,vadLoudFrames=0,voiceTranscribing=false,vadDiscardCurrent=false;
 function diag(event,details={}){try{fetch('/api/diagnostics',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event,details:{...details,ua:navigator.userAgent.slice(0,220),platform:navigator.platform||'',language:navigator.language||''}}),keepalive:true}).catch(()=>{})}catch(e){}}
-function stopWakeListening(){if(wakeRestartTimer){clearTimeout(wakeRestartTimer);wakeRestartTimer=null}if(wakeRecognition){try{wakeRecognition.stop()}catch(e){}}}
-function startWakeListening(){if(!voiceSessionEnabled||busy||ttsSpeaking||ttsPending||!wakeRecognition||wakeRecognitionActive)return;try{wakeRecognition.start();wakeRecognitionActive=true;aiState.textContent=wakeCommandArmed?'جانم، فرمانت را بگو':'آماده‌باش؛ نام مایکل را صدا بزن'}catch(e){if(e.name==='InvalidStateError'){wakeRecognitionActive=true;return}diag('wake_start_error',{name:e.name,message:String(e.message||e).slice(0,160)})}}
-function startVoiceSession(){const button=document.getElementById('voiceSessionBtn');if(voiceSessionEnabled){voiceSessionEnabled=false;stopWakeListening();button.textContent='🎧 فعال‌سازی مکالمهٔ پیوسته';aiState.textContent='مکالمهٔ پیوسته خاموش شد';diag('voice_session_stopped');return}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){diag('wake_recognition_unsupported');aiState.textContent='تشخیص گفتار پیوسته در این مرورگر در دسترس نیست؛ از دکمهٔ صحبت استفاده کن.';return}try{wakeRecognition=new SR();wakeRecognition.lang='fa-IR';wakeRecognition.continuous=true;wakeRecognition.interimResults=false;wakeRecognition.maxAlternatives=1;wakeRecognition.onstart=()=>{wakeRecognitionActive=true;diag('wake_listening_started')};wakeRecognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;const heard=String(e.results[i][0]?.transcript||'').trim();if(!heard)continue;diag('wake_speech_detected',{characters:heard.length});const clean=heard.replace(/[\u200B-\u200F\uFEFF]/g,'').replace(/\s+/g,' ').trim();const normalized=clean.replace(/[،,.!?؟؛:]+/g,' ').replace(/\s+/g,' ').trim();const m=normalized.match(/(?:^|\s)مایکل(?:\s+(.+))?$/i);if(m){const command=(m[1]||'').trim();if(command){wakeCommandArmed=false;stopWakeListening();sendMessage(command)}else{wakeCommandArmed=true;aiState.textContent='جانم؛ فرمانت را بگو'}}else if(wakeCommandArmed){wakeCommandArmed=false;stopWakeListening();sendMessage(clean)}}};wakeRecognition.onerror=e=>{wakeRecognitionActive=false;diag('wake_recognition_error',{error:e.error||'unknown'});if(e.error==='not-allowed'||e.error==='service-not-allowed'){voiceSessionEnabled=false;button.textContent='🎧 فعال‌سازی مکالمهٔ پیوسته';aiState.textContent='مجوز میکروفون یا تشخیص گفتار رد شد.'}};wakeRecognition.onend=()=>{wakeRecognitionActive=false;diag('wake_listening_ended');if(voiceSessionEnabled&&!busy&&!ttsSpeaking&&!ttsPending)wakeRestartTimer=setTimeout(startWakeListening,650)};voiceSessionEnabled=true;button.textContent='■ توقف مکالمهٔ پیوسته';diag('voice_session_started',{lang:'fa-IR'});try{cloudAudio=cloudAudio||new Audio();cloudAudio.setAttribute('playsinline','');const wav=new Uint8Array([82,73,70,70,38,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,64,31,0,0,128,62,0,0,2,0,16,0,100,97,116,97,2,0,0,0,0,0]);const silentUrl=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));cloudAudio.src=silentUrl;cloudAudio.volume=0;const unlock=cloudAudio.play();if(unlock&&typeof unlock.then==='function'){unlock.then(()=>{cloudAudio.pause();cloudAudio.currentTime=0;cloudAudio.volume=1;voiceUnlockDone=true;URL.revokeObjectURL(silentUrl);diag('audio_unlocked')}).catch(e=>{cloudAudio.volume=1;URL.revokeObjectURL(silentUrl);diag('audio_unlock_failed',{name:e.name,message:String(e.message||e).slice(0,160)})})}else{cloudAudio.pause();cloudAudio.currentTime=0;cloudAudio.volume=1;voiceUnlockDone=true;URL.revokeObjectURL(silentUrl)}}catch(e){diag('audio_unlock_failed',{name:e.name,message:String(e.message||e).slice(0,160)})}startWakeListening();aiState.textContent='در حال آماده‌باش؛ بگو مایکل'}catch(e){voiceSessionEnabled=false;wakeRecognitionActive=false;button.textContent='🎧 فعال‌سازی مکالمهٔ پیوسته';diag('voice_session_start_failed',{name:e.name,message:String(e.message||e).slice(0,180)});aiState.textContent='فعال‌سازی مکالمه ناموفق بود: '+(e.message||e)}}
+function stopWakeListening(){
+ if(wakeRestartTimer){clearTimeout(wakeRestartTimer);wakeRestartTimer=null}
+ if(voiceCaptureFrame){cancelAnimationFrame(voiceCaptureFrame);voiceCaptureFrame=0}
+ if(wakeRecognition){try{wakeRecognition.stop()}catch(e){}}
+ if(vadRecorder&&vadRecorder.state==='recording'){vadDiscardCurrent=true;try{vadRecorder.stop()}catch(e){}}
+}
+function startWakeListening(){
+ if(!voiceSessionEnabled||busy||ttsSpeaking||ttsPending||voiceTranscribing)return;
+ if(!voiceAnalyser||!voiceCaptureStream)return;
+ if(voiceCaptureFrame)return;
+ aiState.textContent=wakeCommandArmed?'جانم؛ فرمانت را بگو':'در حال گوش‌دادن؛ بگو «مایکل»';
+ voiceCaptureFrame=requestAnimationFrame(monitorVoiceActivity);
+}
+function startVadRecording(now){
+ if(!voiceSessionEnabled||!voiceCaptureStream||vadRecorder||busy||ttsSpeaking||ttsPending||voiceTranscribing)return;
+ try{
+  const preferred=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t));
+  vadRecorder=preferred?new MediaRecorder(voiceCaptureStream,{mimeType:preferred}):new MediaRecorder(voiceCaptureStream);
+  vadChunks=[];vadStartedAt=now;vadLastLoudAt=now;vadDiscardCurrent=false;
+  const current=vadRecorder;
+  current.ondataavailable=e=>{if(e.data&&e.data.size)vadChunks.push(e.data)};
+  current.onerror=e=>{diag('voice_capture_error',{name:e.error?.name||'MediaRecorderError',message:String(e.error?.message||'recording error').slice(0,140)});};
+  current.onstop=()=>{
+   const blob=new Blob(vadChunks,{type:current.mimeType||'audio/mp4'});
+   const mime=(current.mimeType||blob.type||'audio/mp4').split(';')[0];
+   vadChunks=[];if(vadRecorder===current)vadRecorder=null;
+   if(!vadDiscardCurrent&&blob.size>1500)processContinuousUtterance(blob,mime);
+   vadDiscardCurrent=false;
+  };
+  current.start();diag('voice_utterance_started',{mime:current.mimeType||'browser-default'});
+ }catch(e){vadRecorder=null;diag('voice_capture_error',{name:e.name||'Error',message:String(e.message||e).slice(0,140)});aiState.textContent='ضبط مکالمه پیوسته با خطا روبه‌رو شد؛ از دکمهٔ صحبت استفاده کن.'}
+}
+function monitorVoiceActivity(){
+ voiceCaptureFrame=0;
+ if(!voiceSessionEnabled||!voiceAnalyser||!voiceCaptureStream)return;
+ const now=Date.now();
+ if(busy||ttsSpeaking||ttsPending||voiceTranscribing){
+  if(vadRecorder&&vadRecorder.state==='recording'){vadDiscardCurrent=true;try{vadRecorder.stop()}catch(e){}}
+  voiceCaptureFrame=requestAnimationFrame(monitorVoiceActivity);return;
+ }
+ const samples=new Uint8Array(voiceAnalyser.fftSize);
+ voiceAnalyser.getByteTimeDomainData(samples);
+ let energy=0;for(let i=0;i<samples.length;i++){const v=(samples[i]-128)/128;energy+=v*v}
+ const rms=Math.sqrt(energy/samples.length);
+ if(rms>0.018){vadLoudFrames++;if(vadRecorder&&vadRecorder.state==='recording')vadLastLoudAt=now}
+ else vadLoudFrames=0;
+ if(!vadRecorder&&vadLoudFrames>=2){startVadRecording(now);vadLoudFrames=0}
+ if(vadRecorder&&vadRecorder.state==='recording'){
+  const duration=now-vadStartedAt;
+  if((now-vadLastLoudAt>950&&duration>550)||duration>14000){
+   try{vadRecorder.stop();diag('voice_utterance_stopped',{durationMs:duration})}catch(e){}
+  }
+ }
+ voiceCaptureFrame=requestAnimationFrame(monitorVoiceActivity);
+}
+function routeWakeTranscript(value){
+ const clean=String(value||'').replace(/[\u200B-\u200F\uFEFF]/g,'').replace(/\s+/g,' ').trim();
+ if(!clean)return;
+ const normalized=clean.replace(/[،,.!?؟؛:]+/g,' ').replace(/\s+/g,' ').trim();
+ const match=normalized.match(/(?:^|\s)مایکل(?:\s+(.+))?$/i);
+ if(match){
+  const command=(match[1]||'').trim();
+  if(command){wakeCommandArmed=false;diag('wake_command_recognized',{characters:command.length});sendMessage(command)}
+  else{wakeCommandArmed=true;aiState.textContent='جانم؛ فرمانت را بگو';diag('wake_word_detected')}
+ }else if(wakeCommandArmed){wakeCommandArmed=false;diag('wake_command_recognized',{characters:clean.length});sendMessage(clean)}
+ else{diag('wake_word_not_detected',{characters:clean.length})}
+}
+async function processContinuousUtterance(blob,mime){
+ voiceTranscribing=true;stopWakeListening();diag('voice_transcription_started',{bytes:blob.size,mime});
+ try{
+  const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(new Error('خواندن صدای ضبط‌شده ناموفق بود'));reader.readAsDataURL(blob)});
+  const response=await fetch('/api/transcribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audioBase64:base64,mimeType:mime})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||('خطای تبدیل گفتار: '+response.status));
+  const transcript=String(data.text||'').trim();
+  diag('voice_transcription_received',{characters:transcript.length,status:response.status});
+  if(transcript)routeWakeTranscript(transcript);
+  else diag('voice_transcription_empty');
+ }catch(e){diag('voice_transcription_failed',{name:e.name||'Error',message:String(e.message||e).slice(0,160)});aiState.textContent='تشخیص گفتار ناموفق بود؛ دوباره گوش می‌دهم.'}
+ finally{voiceTranscribing=false;if(voiceSessionEnabled&&!busy&&!ttsSpeaking&&!ttsPending)startWakeListening()}
+}
+async function stopVoiceSession(){
+ voiceSessionEnabled=false;stopWakeListening();wakeCommandArmed=false;
+ if(voiceCaptureStream){voiceCaptureStream.getTracks().forEach(track=>{try{track.stop()}catch(e){}});voiceCaptureStream=null}
+ if(voiceCaptureContext){try{await voiceCaptureContext.close()}catch(e){}voiceCaptureContext=null}
+ voiceAnalyser=null;voiceCaptureSource=null;document.getElementById('voiceSessionBtn').textContent='🎧 فعال‌سازی مکالمهٔ پیوسته';
+ aiState.textContent='مکالمهٔ پیوسته خاموش شد';diag('voice_session_stopped');
+}
+async function startVoiceSession(){
+ const button=document.getElementById('voiceSessionBtn');
+ if(voiceSessionEnabled){await stopVoiceSession();return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){aiState.textContent='این مرورگر ضبط پیوستهٔ صدا را پشتیبانی نمی‌کند؛ از دکمهٔ صحبت استفاده کن.';diag('wake_recognition_unsupported',{recognitionSupported:false});return}
+ const AudioCtx=window.AudioContext||window.webkitAudioContext;
+ if(!AudioCtx){aiState.textContent='موتور صوتی مرورگر در دسترس نیست؛ از دکمهٔ صحبت استفاده کن.';return}
+ try{
+  voiceCaptureContext=new AudioCtx();
+  if(voiceCaptureContext.state==='suspended')await voiceCaptureContext.resume();
+  voiceCaptureStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  voiceCaptureSource=voiceCaptureContext.createMediaStreamSource(voiceCaptureStream);
+  voiceAnalyser=voiceCaptureContext.createAnalyser();voiceAnalyser.fftSize=2048;voiceAnalyser.smoothingTimeConstant=0.15;
+  voiceCaptureSource.connect(voiceAnalyser);
+  voiceSessionEnabled=true;wakeCommandArmed=false;button.textContent='■ توقف مکالمهٔ پیوسته';
+  diag('voice_session_started',{lang:'fa-IR',mode:'microphone-vad'});
+  diag('voice_capture_started',{secureContext:!!window.isSecureContext,mediaDevicesSupported:true});
+  aiState.textContent='میکروفون فعال شد؛ بگو «مایکل»';
+  startWakeListening();
+ }catch(e){
+  voiceSessionEnabled=false;stopWakeListening();
+  if(voiceCaptureStream){voiceCaptureStream.getTracks().forEach(t=>{try{t.stop()}catch(x){}});voiceCaptureStream=null}
+  if(voiceCaptureContext){try{await voiceCaptureContext.close()}catch(x){}voiceCaptureContext=null}
+  voiceAnalyser=null;voiceCaptureSource=null;button.textContent='🎧 فعال‌سازی مکالمهٔ پیوسته';
+  diag('voice_session_start_failed',{name:e.name||'Error',message:String(e.message||e).slice(0,180)});
+  aiState.textContent='فعال‌سازی مکالمه ناموفق بود: '+(e.message||e);
+ }
+}
 function addBubble(text,who='bot'){const el=document.createElement('div');el.className='bubble '+who;el.textContent=text;chatLog.appendChild(el);chatLog.scrollTop=chatLog.scrollHeight;return el}
 function setBusy(v,label){busy=v;sendBtn.disabled=v;messageBox.disabled=v;aiState.textContent=label|| (v?'در حال دریافت پاسخ...':'آماده دریافت پیام')}
 async function logProjectConversation(userMessage,assistantAnswer){const consent=document.getElementById('projectLogConsent');if(!consent?.checked)return;try{const r=await fetch('/api/project-log',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({projectOnly:true,message:userMessage,answer:assistantAnswer})});diag('project_log_result',{status:r.status})}catch(e){diag('project_log_failed',{name:e.name,message:String(e.message||e).slice(0,120)})}}
