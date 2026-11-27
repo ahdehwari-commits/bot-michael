@@ -16,12 +16,17 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "متن باید بین ۱ تا ۳۵۰۰ نویسه باشد." });
   }
 
-  const primaryModel = process.env.GEMINI_TTS_MODEL || "gemini-3.8-flash-lite-tts";
-  const backupModel = process.env.GEMINI_TTS_BACKUP_MODEL || "gemini-3.8-flash-tts";
+  // The Lite TTS model has exceeded its observed free-tier limits. Prefer the
+  // Flash TTS model; the client falls back to device speech synthesis if this fails.
+  const primaryModel = process.env.GEMINI_TTS_PRIMARY_MODEL || "gemini-3.8-flash-tts";
   const voice = process.env.GEMINI_TTS_VOICE || "Puck";
 
   async function generate(model) {
-    const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12_000);
+    let upstream;
+    try {
+      upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
       headers: {
         "x-goog-api-key": apiKey,
@@ -45,7 +50,10 @@ module.exports = async function handler(req, res) {
           speech_config: [{ voice }]
         }
       })
-    });
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
 
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
@@ -86,21 +94,9 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    let audio;
-    let usedModel = primaryModel;
-    let fallback = false;
-    try {
-      audio = await generate(primaryModel);
-    } catch (primaryError) {
-      // A second TTS model is used automatically on rate limits, exhausted
-      // quota, overload, temporary API errors, and malformed audio output.
-      const retryable = [408, 429, 500, 502, 503, 504].includes(Number(primaryError.status)) ||
-        /quota|rate.?limit|resource.?exhausted|overload|temporar|timeout|fetch failed|WAV معتبر نیست|بخش صوتی/.test(String(primaryError.message || "").toLowerCase());
-      if (!retryable || backupModel === primaryModel) throw primaryError;
-      audio = await generate(backupModel);
-      usedModel = backupModel;
-      fallback = true;
-    }
+    const audio = await generate(primaryModel);
+    const usedModel = primaryModel;
+    const fallback = false;
 
     res.setHeader("Content-Type", "audio/wav");
     res.setHeader("Content-Length", String(audio.length));
@@ -113,7 +109,7 @@ module.exports = async function handler(req, res) {
     return res.status(status >= 400 && status <= 599 ? status : 502).json({
       error: error?.message || "ارتباط با سرویس گفتار فارسی برقرار نشد.",
       provider: "Gemini TTS",
-      retryable: [408, 429, 500, 502, 503, 504].includes(status)
+      retryable: [408, 429, 500, 502, 503, 504].includes(status) || error.name === "AbortError"
     });
   }
 };
