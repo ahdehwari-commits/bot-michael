@@ -100,7 +100,9 @@ module.exports = async function handler(req, res) {
           { role: "user", content: message }
         ],
         temperature: 0.4,
-        max_completion_tokens: 350
+        reasoning_effort: "low",
+        include_reasoning: false,
+        max_completion_tokens: 700
       })
     }, 4200);
     const data = await upstream.json().catch(() => ({}));
@@ -109,7 +111,12 @@ module.exports = async function handler(req, res) {
       error.status = upstream.status;
       throw error;
     }
-    const answer = data.choices?.[0]?.message?.content;
+    const messageContent = data.choices?.[0]?.message?.content;
+    const answer = typeof messageContent === "string"
+      ? messageContent
+      : Array.isArray(messageContent)
+        ? messageContent.map((part) => typeof part === "string" ? part : (part?.text || "")).join("")
+        : "";
     if (typeof answer !== "string" || !answer.trim()) {
       const error = new Error("Groq returned an empty response");
       error.status = 502;
