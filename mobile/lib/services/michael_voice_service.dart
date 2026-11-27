@@ -77,8 +77,14 @@ class MichaelVoiceService {
 
   Future<String> testSpeech() async {
     await initialize();
+    _lastEngineEvent = 'در انتظار رویداد تازه از موتور';
+    _ttsStatus = 'آزمایش تازه آغاز شد؛ هنوز شروع پخش تأیید نشده است';
     await speak('سلام، من مایکل هستم. صدای فارسی من آماده است.');
-    return 'موتور: $_engine\nوضعیت: $_ttsStatus';
+    await Future<void>.delayed(const Duration(seconds: 5));
+    if (_lastEngineEvent == 'در انتظار رویداد تازه از موتور') {
+      _ttsStatus = 'درخواست به موتور فرستاده شد، اما طی ۵ ثانیه رویداد شروع پخش دریافت نشد';
+    }
+    return 'موتور: $_engine\nنتیجه بررسی زبان: $_languageResult\nوضعیت: $_ttsStatus\nرویداد تازه موتور: $_lastEngineEvent';
   }
 
   Future<void> speak(String text) async {
