@@ -68,7 +68,8 @@ class MichaelVoiceService {
           'isLanguageAvailable=$languageAvailability ؛ setLanguage=$languageSetResult';
       await _tts.setSpeechRate(0.46);
       await _tts.setPitch(1.0);
-      _ttsStatus = 'موتور $_engine؛ زبان فارسی درخواست شد';
+      await _tts.setVolume(1.0);
+      _ttsStatus = 'موتور $_engine؛ زبان فارسی تنظیم شد؛ بلندی صدای گفتار روی ۱۰۰٪ قرار گرفت';
     } catch (error) {
       _ttsStatus = 'آماده‌سازی گفتار ناموفق بود: $error';
       rethrow;
@@ -98,13 +99,15 @@ class MichaelVoiceService {
       // Without awaitSpeakCompletion, flutter_tts returns 1 when the request
       // is accepted, and its completion/error callbacks report playback state.
       _ttsStatus = 'در حال ارسال متن فارسی به موتور $_engine';
-      final result = await _tts.speak(text);
+      // Request Android audio focus so the TTS engine can play through the
+      // normal media output path instead of competing with another audio owner.
+      final result = await _tts.speak(text, focus: true);
       // flutter_tts returns 1 when the request is accepted. A 0 can mean
       // the plugin already has an active utterance; other values are failures.
       if (result != 1) {
         throw Exception('موتور $_engine درخواست پخش را نپذیرفت (کد: $result).');
       }
-      _ttsStatus = 'درخواست پخش به موتور $_engine ارسال شد؛ تأیید شروع صدا هنوز بررسی می‌شود';
+      _ttsStatus = 'درخواست پخش با تمرکز صوتی و بلندی ۱۰۰٪ ارسال شد؛ منتظر تأیید شروع صدا';
     } catch (error) {
       _ttsStatus = 'پخش فارسی ناموفق بود: $error';
       rethrow;
