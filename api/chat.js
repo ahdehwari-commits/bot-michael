@@ -1,3 +1,6 @@
+let geminiUnavailableUntil = 0;
+let geminiUnavailableReason = "";
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -117,6 +120,18 @@ module.exports = async function handler(req, res) {
 
   // Gemini is the primary brain. Quota/rate-limit or temporary service/network
   // failures trigger an immediate Groq fallback, without waiting for quota reset.
+  if (geminiKey && Date.now() < geminiUnavailableUntil) {
+    if (groqKey) {
+      try {
+        const answer = await askGroq();
+        return res.status(200).json({ answer, provider: "Groq", fallback: true, fallbackReason: "Gemini cooldown: " + geminiUnavailableReason });
+      } catch (groqError) {
+        return res.status(502).json({ error: "Gemini موقتاً در حالت توقف است و Groq هم پاسخ نداد: " + String(groqError.message || "خطا"), provider: "none", fallback: false });
+      }
+    }
+    return res.status(503).json({ error: "Gemini برای جلوگیری از تکرار خطای سهمیه موقتاً متوقف شده است و Groq تنظیم نیست.", provider: "Gemini", fallbackAvailable: false });
+  }
+
   if (geminiKey) {
     try {
       const answer = await askGemini();
@@ -126,8 +141,18 @@ module.exports = async function handler(req, res) {
       const detail = String(geminiError.message || "").toLowerCase();
       const quotaOrTemporary =
         status === 429 || status === 408 || status === 500 || status === 502 ||
-        status === 503 || status === 504 ||
-        /quota|rate.?limit|resource.?exhausted|too many requests|temporar|overload|timeout|fetch failed/.test(detail);
+        status === 503 || status === 504 || geminiError.name === "AbortError" ||
+        /quota|rate.?limit|resource.?exhausted|too many requests|temporar|overload|timeout|fetch failed|aborted/.test(detail);
+
+      // Cool down only on quota and transient upstream failures. This is an
+      // in-memory guard per warm serverless instance, not a durable quota counter.
+      if (status === 429 || /quota|rate.?limit|resource.?exhausted|too many requests/.test(detail)) {
+        geminiUnavailableUntil = Date.now() + 60_000;
+        geminiUnavailableReason = "rate limit / quota (60s cooldown)";
+      } else if ([408, 500, 502, 503, 504].includes(status) || geminiError.name === "AbortError") {
+        geminiUnavailableUntil = Date.now() + 15_000;
+        geminiUnavailableReason = "temporary upstream failure (15s cooldown)";
+      }
 
       if (!groqKey) {
         const userMessage = status === 429
