@@ -56,10 +56,24 @@ class MichaelVoiceService {
       _engine = 'موتور گفتار پیش‌فرض اندروید';
       if (Platform.isAndroid) {
         try {
-          final selected = await _tts.getDefaultEngine;
-          if (selected is String && selected.isNotEmpty) _engine = selected;
+          final engines = await _tts.getEngines;
+          final installed = engines is List
+              ? engines.map((value) => value.toString()).toList()
+              : <String>[];
+          const avaCorePackage = 'com.github.opscalehub.avacore';
+          if (installed.contains(avaCorePackage)) {
+            await _tts.setEngine(avaCorePackage);
+            _engine = avaCorePackage;
+          } else {
+            final selected = await _tts.getDefaultEngine;
+            if (selected is String && selected.isNotEmpty) _engine = selected;
+          }
         } catch (_) {
-          // Older flutter_tts implementations may not expose engine details.
+          // Keep Android's current default if engine enumeration/selection fails.
+          try {
+            final selected = await _tts.getDefaultEngine;
+            if (selected is String && selected.isNotEmpty) _engine = selected;
+          } catch (_) {}
         }
       }
       final languageAvailability = await _tts.isLanguageAvailable('fa-IR');
