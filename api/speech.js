@@ -93,23 +93,93 @@ module.exports = async function handler(req, res) {
     return audio;
   }
 
+  async function generatePiper() {
+    const endpoint = process.env.PIPER_TTS_URL;
+    if (!endpoint) {
+      const error = new Error("سرویس جایگزین Piper هنوز پیکربندی نشده است.");
+      error.status = 503;
+      throw error;
+    }
+    const voiceId = process.env.PIPER_TTS_VOICE || "fa_IR-gyro-medium";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25_000);
+    let upstream;
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (process.env.PIPER_TTS_TOKEN) {
+        headers.Authorization = "Bearer " + process.env.PIPER_TTS_TOKEN;
+      }
+      upstream = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ text, voice: voiceId, format: "wav" }),
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+    if (!upstream.ok) {
+      const error = new Error("سرویس Piper پاسخ ناموفق داد.");
+      error.status = upstream.status;
+      throw error;
+    }
+    const bytes = Buffer.from(await upstream.arrayBuffer());
+    if (bytes.length < 44 || bytes.toString("ascii", 0, 4) !== "RIFF" ||
+        bytes.toString("ascii", 8, 12) !== "WAVE") {
+      const error = new Error("سرویس Piper فایل WAV معتبر برنگرداند.");
+      error.status = 502;
+      throw error;
+    }
+    return { audio: bytes, voiceId };
+  }
+
+  const startedAt = Date.now();
   try {
     const audio = await generate(primaryModel);
-    const usedModel = primaryModel;
-    const fallback = false;
-
+    console.log("[MICHAEL_TTS]", JSON.stringify({
+      provider: "Gemini", model: primaryModel, status: 200,
+      bytes: audio.length, durationMs: Date.now() - startedAt
+    }));
     res.setHeader("Content-Type", "audio/wav");
     res.setHeader("Content-Length", String(audio.length));
-    res.setHeader("X-Michael-TTS-Model", usedModel);
-    res.setHeader("X-Michael-TTS-Fallback", fallback ? "1" : "0");
+    res.setHeader("X-Michael-TTS-Model", primaryModel);
+    res.setHeader("X-Michael-TTS-Fallback", "0");
     res.setHeader("Cache-Control", "no-store");
     return res.status(200).send(audio);
-  } catch (error) {
-    const status = Number(error.status || 502);
-    return res.status(status >= 400 && status <= 599 ? status : 502).json({
-      error: error?.message || "ارتباط با سرویس گفتار فارسی برقرار نشد.",
-      provider: "Gemini TTS",
-      retryable: [408, 429, 500, 502, 503, 504].includes(status) || error.name === "AbortError"
-    });
+  } catch (primaryError) {
+    const primaryStatus = Number(primaryError.status || 502);
+    console.warn("[MICHAEL_TTS]", JSON.stringify({
+      provider: "Gemini", model: primaryModel, status: primaryStatus,
+      errorName: String(primaryError.name || "Error").slice(0, 40),
+      durationMs: Date.now() - startedAt
+    }));
+    try {
+      const alternate = await generatePiper();
+      console.log("[MICHAEL_TTS]", JSON.stringify({
+        provider: "Piper", voice: alternate.voiceId, status: 200,
+        bytes: alternate.audio.length, durationMs: Date.now() - startedAt
+      }));
+      res.setHeader("Content-Type", "audio/wav");
+      res.setHeader("Content-Length", String(alternate.audio.length));
+      res.setHeader("X-Michael-TTS-Model", "Piper/" + alternate.voiceId);
+      res.setHeader("X-Michael-TTS-Fallback", "1");
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).send(alternate.audio);
+    } catch (fallbackError) {
+      const status = Number(primaryError.status || fallbackError.status || 502);
+      console.warn("[MICHAEL_TTS]", JSON.stringify({
+        provider: "Piper", status: Number(fallbackError.status || 502),
+        errorName: String(fallbackError.name || "Error").slice(0, 40),
+        durationMs: Date.now() - startedAt
+      }));
+      return res.status(status >= 400 && status <= 599 ? status : 502).json({
+        error: primaryStatus === 429
+          ? "سهمیه Gemini تمام شده و سرویس جایگزین Piper هنوز در دسترس نیست."
+          : (primaryError?.message || "تولید صدای فارسی ناموفق بود."),
+        provider: "Gemini TTS + Piper fallback",
+        retryable: [408, 429, 500, 502, 503, 504].includes(status) ||
+          primaryError.name === "AbortError" || fallbackError.name === "AbortError"
+      });
+    }
   }
 };
