@@ -14,7 +14,7 @@
  <div class="chat-head"><div><h2 style="margin:0">گفت‌وگو با مایکل</h2><div class="sub">پیام متنی یا صحبت فارسی؛ پاسخ از سرویس هوش مصنوعی Groq</div></div><div class="status"><i class="dot"></i><span id="aiState">آماده دریافت پیام</span></div></div>
  <div id="chatLog" class="chatlog" aria-live="polite"><div class="bubble bot">سلام! من مایکل هستم. پیام بنویس یا دکمه میکروفون را بزن تا با هم صحبت کنیم.</div></div>
  <div class="chat-compose"><textarea id="message" rows="2" placeholder="مثلاً: سلام مایکل، خودت را معرفی کن..."></textarea><button id="sendBtn" class="primary" onclick="sendMessage()">ارسال</button><button id="micBtn" class="mic" onclick="toggleRecording()">🎙 صحبت</button></div>
- <div class="actions"><button id="voiceBtn" onclick="toggleVoice()">🔊 پاسخ صوتی: روشن</button><button onclick="testSpeech()">🔈 آزمایش صدای فارسی</button><button onclick="clearChat()">پاک‌کردن گفت‌وگو</button></div>
+ <div class="actions"><button id="voiceBtn" onclick="toggleVoice()">🔊 پاسخ صوتی: روشن</button><button onclick="testSpeech()">🔈 آزمایش صدای فارسی</button><button onclick="replayLastAnswer()">▶ پخش پاسخ آخر</button><button onclick="showTtsReport()">گزارش موتور صدا</button><button onclick="clearChat()">پاک‌کردن گفت‌وگو</button></div><div id="ttsDiag" class="log" style="margin-top:10px">گزارش گفتار هنوز تهیه نشده است. برای بررسی، «گزارش موتور صدا» را بزن.</div>
  <div class="hint">برای پیام متنی دکمه «ارسال» را بزن. برای گفتار، یک بار «صحبت» را بزن و پس از پایان حرف دوباره همان دکمه را بزن تا صدایت ارسال شود.</div>
  <div class="notice">این نسخه مکالمه هوشمند را فعال می‌کند؛ هنوز به موتورهای ربات وصل نیست و هیچ فرمان حرکتی اجرا نمی‌کند. کلید API در سرور نگهداری می‌شود و نباید در این صفحه وارد شود.</div>
 </section>
@@ -43,36 +43,41 @@ function setBusy(v,label){busy=v;sendBtn.disabled=v;messageBox.disabled=v;aiStat
 async function sendMessage(textOverride){const message=(textOverride??messageBox.value).trim();if(!message||busy)return;messageBox.value='';addBubble(message,'user');setBusy(true,'مایکل در حال فکرکردن است...');try{const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,history})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||('خطای سرور: '+response.status));if(typeof data.answer!=='string'||!data.answer.trim())throw new Error('پاسخ خالی از سرویس هوش دریافت شد.');const answer=data.answer.trim();lastAnswer=answer;history.push({role:'user',content:message},{role:'assistant',content:answer});history=history.slice(-12);addBubble(answer,'bot');if(voiceEnabled){speak(answer);setBusy(false,'پاسخ متنی دریافت شد؛ وضعیت پخش صدا را بررسی کن')}else{setBusy(false,'پاسخ دریافت شد؛ پاسخ صوتی خاموش است')}}catch(e){addBubble('پاسخی دریافت نشد: '+(e.message||'خطای ناشناخته')+'\nاگر مشکل ادامه داشت، تنظیم کلید Groq و وضعیت API باید بررسی شود.','error');setBusy(false,'خطا در ارتباط با هوش مصنوعی')}}
 messageBox.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}});
 function toggleVoice(){voiceEnabled=!voiceEnabled;document.getElementById('voiceBtn').textContent=voiceEnabled?'🔊 پاسخ صوتی: روشن':'🔇 پاسخ صوتی: خاموش';if(!voiceEnabled&&'speechSynthesis'in window)speechSynthesis.cancel()}
-let persianVoice=null;
-function findPersianVoice(){if(!('speechSynthesis'in window))return null;const voices=speechSynthesis.getVoices()||[];return voices.find(v=>/^fa(-|$)/i.test(v.lang))||null}
+let ttsVoices=[],ttsUtteranceId=0,ttsLastEvent='هنوز آزمایشی اجرا نشده',ttsLastError='',ttsStartedAt=0;
+function refreshTtsVoices(){if(!('speechSynthesis'in window))return[];try{ttsVoices=speechSynthesis.getVoices()||[]}catch(e){ttsLastError='getVoices: '+e.message}return ttsVoices}
+function ttsVoiceSummary(){refreshTtsVoices();if(!ttsVoices.length)return'هیچ صدایی از فهرست مرورگر گزارش نشد';return ttsVoices.map((v,i)=>(i+1)+') '+(v.name||'(بدون نام)')+' | '+(v.lang||'بدون زبان')+' | '+(v.default?'پیش‌فرض':'غیراصلی')+' | '+(v.localService?'محلی':'سرویس خارجی')).join('\n')}
+function showTtsReport(){const supported='speechSynthesis'in window;const report=['گزارش گفتار نسخه وب مایکل','مرورگر: '+navigator.userAgent,'پشتیبانی Web Speech: '+(supported?'بله':'خیر'),'زبان درخواستی: fa-IR','تعداد صداهای گزارش‌شده: '+(supported?refreshTtsVoices().length:0),'وضعیت speaking/pending/paused: '+(supported?[speechSynthesis.speaking,speechSynthesis.pending,speechSynthesis.paused].join(' / '):'ناموجود'),'آخرین رویداد: '+ttsLastEvent,'آخرین خطا: '+(ttsLastError||'ندارد'),'فهرست صداها:',supported?ttsVoiceSummary():'API گفتار در این مرورگر موجود نیست'].join('\n');document.getElementById('ttsDiag').textContent=report;return report}
 function speak(text){
- if(!('speechSynthesis'in window)){aiState.textContent='این مرورگر از گفتار پشتیبانی نمی‌کند';addBubble('مرورگر قابلیت تبدیل متن به گفتار را ندارد.','error');return}
- const spoken=String(text||'').replace(/[\\u200B-\\u200F\\uFEFF]/g,'').trim();
+ if(!('speechSynthesis'in window)){aiState.textContent='این مرورگر از گفتار پشتیبانی نمی‌کند';ttsLastError='speechSynthesis unavailable';showTtsReport();return}
+ const spoken=String(text||'').replace(/[\u200B-\u200F\uFEFF]/g,'').trim();
  if(!spoken){aiState.textContent='متنی برای پخش وجود ندارد';return}
+ const synth=window.speechSynthesis;
+ const id=++ttsUtteranceId;
  try{
-  speechSynthesis.cancel();
+  refreshTtsVoices();
+  if(synth.speaking||synth.pending)synth.cancel();
   const u=new SpeechSynthesisUtterance(spoken);
-  u.lang='fa-IR';u.rate=0.92;u.pitch=1;
-  const voices=speechSynthesis.getVoices()||[];
-  const fa=voices.find(v=>/^fa(-|$)/i.test(v.lang));
+  u.lang='fa-IR';u.rate=0.92;u.pitch=1;u.volume=1;
+  // Bind only an exposed Persian voice; otherwise let the system route fa-IR.
+  const fa=ttsVoices.find(v=>/^fa(?:-|$)/i.test(v.lang||''));
   if(fa)u.voice=fa;
-  u.onstart=()=>{aiState.textContent='پخش صدای فارسی آغاز شد'};
-  u.onend=()=>{aiState.textContent='پخش صدا تمام شد'};
-  u.onerror=(event)=>{aiState.textContent='خطای پخش صدا: '+(event.error||'نامشخص');addBubble('مرورگر نتوانست صدا را پخش کند. خطا: '+(event.error||'نامشخص'),'error')};
-  speechSynthesis.speak(u);
-  speechSynthesis.resume();
-  // If the browser silently drops the request, expose that instead of claiming it played.
-  setTimeout(()=>{if(!speechSynthesis.speaking&&!speechSynthesis.pending&&aiState.textContent==='درخواست پخش صدا ارسال شد')aiState.textContent='مرورگر درخواست صدا را اجرا نکرد؛ دکمه آزمایش صدا را بزن.'},1800);
-  aiState.textContent='درخواست پخش صدا ارسال شد';
- }catch(error){aiState.textContent='خطا در راه‌اندازی صدا: '+error.message;addBubble('خطا در راه‌اندازی صدای گوشی: '+error.message,'error')}
+  let started=false;
+  ttsLastError='';
+  ttsLastEvent='درخواست پخش ارسال شد؛ منتظر رویداد شروع';
+  u.onstart=()=>{if(id!==ttsUtteranceId)return;started=true;ttsStartedAt=Date.now();ttsLastEvent='رویداد onstart دریافت شد';aiState.textContent='مرورگر اعلام کرد پخش آغاز شد';showTtsReport()};
+  u.onend=()=>{if(id!==ttsUtteranceId)return;ttsLastEvent='رویداد onend دریافت شد؛ پخش تمام شد';aiState.textContent='پخش صدا تمام شد';showTtsReport()};
+  u.onerror=e=>{if(id!==ttsUtteranceId)return;ttsLastError=e.error||'نامشخص';ttsLastEvent='رویداد onerror دریافت شد';aiState.textContent='خطای پخش صدا: '+ttsLastError;showTtsReport()};
+  u.onpause=()=>{if(id===ttsUtteranceId){ttsLastEvent='رویداد onpause دریافت شد';showTtsReport()}};
+  u.onresume=()=>{if(id===ttsUtteranceId){ttsLastEvent='رویداد onresume دریافت شد';showTtsReport()}};
+  synth.speak(u);
+  if(synth.paused)synth.resume();
+  aiState.textContent='درخواست پخش صدای فارسی ارسال شد؛ منتظر پاسخ مرورگر';
+  setTimeout(()=>{if(id!==ttsUtteranceId||started)return;if(!synth.speaking&&!synth.pending){ttsLastError='مرورگر طی ۸ ثانیه رویداد شروع نداد و صف گفتار خالی است';ttsLastEvent='شروع پخش تأیید نشد';aiState.textContent='مرورگر پخش را آغاز نکرد؛ گزارش موتور صدا را باز کن';showTtsReport()}},8000);
+ }catch(error){ttsLastError=error.message||String(error);ttsLastEvent='خطا هنگام فراخوانی speechSynthesis.speak';aiState.textContent='خطا در راه‌اندازی صدا: '+ttsLastError;showTtsReport()}
 }
-function testSpeech(){
- const sample='سلام، من مایکل هستم. این آزمایش صدای فارسی گوشی است.';
- if(!('speechSynthesis'in window)){aiState.textContent='مرورگر از گفتار پشتیبانی نمی‌کند';return}
- lastAnswer=lastAnswer||sample;
- speak(sample);
-}
-if('speechSynthesis'in window){speechSynthesis.onvoiceschanged=()=>{persianVoice=findPersianVoice()}}
+function testSpeech(){const sample='سلام، من مایکل هستم. این آزمایش صدای فارسی گوشی است.';if(!('speechSynthesis'in window)){aiState.textContent='مرورگر از گفتار پشتیبانی نمی‌کند';showTtsReport();return}speak(sample)}
+function replayLastAnswer(){if(!lastAnswer){aiState.textContent='هنوز پاسخی برای پخش وجود ندارد';return}speak(lastAnswer)}
+if('speechSynthesis'in window){refreshTtsVoices();speechSynthesis.addEventListener?.('voiceschanged',()=>{refreshTtsVoices();ttsLastEvent='فهرست صداهای مرورگر به‌روزرسانی شد';showTtsReport()});setTimeout(refreshTtsVoices,500);setTimeout(refreshTtsVoices,1500)}
 function clearChat(){history=[];chatLog.innerHTML='';addBubble('گفت‌وگو پاک شد. من آماده‌ام؛ چه کاری انجام بدهم؟');if('speechSynthesis'in window)speechSynthesis.cancel();aiState.textContent='آماده دریافت پیام'}
 async function toggleRecording(){if(recorder&&recorder.state==='recording'){recorder.stop();micBtn.disabled=true;micBtn.textContent='در حال آماده‌سازی صدا...';return}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){addBubble('ضبط صدا در این مرورگر پشتیبانی نمی‌شود. از کادر پیام متنی استفاده کن.','error');return}try{recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});const preferred=['audio/mp4','audio/webm;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t));recorder=preferred?new MediaRecorder(recordingStream,{mimeType:preferred}):new MediaRecorder(recordingStream);recordedChunks=[];recorder.ondataavailable=e=>{if(e.data&&e.data.size)recordedChunks.push(e.data)};recorder.onerror=()=>{cleanupRecording();addBubble('ضبط صدا با خطا روبه‌رو شد.','error')};recorder.onstop=uploadRecording;recorder.start();micBtn.classList.add('recording');micBtn.textContent='■ پایان صحبت';aiState.textContent='در حال ضبط صدای شما...'}catch(e){cleanupRecording();addBubble('دسترسی به میکروفون ممکن نشد: '+e.message,'error')}}
 function cleanupRecording(){if(recordingStream)recordingStream.getTracks().forEach(t=>t.stop());recordingStream=null;micBtn.classList.remove('recording');micBtn.disabled=false;micBtn.textContent='🎙 صحبت'}
