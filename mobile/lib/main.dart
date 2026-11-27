@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'services/michael_ai_client.dart';
 import 'services/michael_voice_service.dart';
@@ -48,6 +49,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   String _transcript = '';
   String _answer = '';
   String _voiceDiagnostic = 'برای بررسی موتور گفتار، دکمه آزمایش صدا را بزن.';
+
+  Future<void> _copyVoiceDiagnostic() async {
+    final report = 'گزارش عیب‌یابی صدای مایکل\\n'
+        'موتور انتخاب‌شده: ${_voice.engine}\\n'
+        'گزارش کامل: $_voiceDiagnostic';
+    await Clipboard.setData(ClipboardData(text: report));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('گزارش خطا کپی شد؛ اینجا جای‌گذاری کن.')),
+    );
+  }
 
   Future<void> _speakAnswer(String text) async {
     if (!_voiceRepliesEnabled) return;
@@ -294,8 +306,42 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_voiceDiagnostic,
-                      style: const TextStyle(color: Colors.white70)),
+                  SelectableText(
+                    _voiceDiagnostic,
+                    textDirection: TextDirection.rtl,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'شناسهٔ موتور (شناسهٔ برنامه است، نه آدرس سایت):',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: SelectableText(
+                      _voice.engine,
+                      textAlign: TextAlign.left,
+                      style: const TextStyle(
+                        color: Colors.lightBlueAccent,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _copyVoiceDiagnostic,
+                      icon: const Icon(Icons.copy),
+                      label: const Text('کپی متن کامل خطا و گزارش صدا'),
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
