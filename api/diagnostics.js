@@ -1,10 +1,10 @@
 const buckets = new Map();
 const ALLOWED = new Set([
   "client_error","unhandled_rejection","ui_click","button_handler_error",
-  "camera_started","camera_error","camera_stopped","sensor_started","sensor_permission_denied","sensor_error",
+  "camera_permission_requested","camera_started","camera_error","camera_stopped","sensor_permission_requested","sensor_started","sensor_permission_denied","sensor_error",
   "microphone_permission_requested","microphone_permission_granted","microphone_permission_denied",
   "wake_listening_started","wake_listening_ended","wake_speech_detected","wake_start_error",
-  "wake_recognition_unsupported","wake_recognition_error","voice_session_started","voice_session_stopped",
+  "wake_recognition_unsupported","wake_recognition_error","voice_session_started","voice_session_stopped","voice_session_start_failed",
   "audio_unlocked","audio_unlock_failed","chat_request_started","chat_response_received","chat_request_failed",
   "tts_request_started","tts_request_failed","tts_playback_started","tts_playback_ended","tts_audio_element_error",
   "project_log_result","project_log_failed"
