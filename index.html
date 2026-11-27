@@ -138,7 +138,9 @@ async function startVoiceSession(){
  try{
   voiceCaptureContext=new AudioCtx();
   if(voiceCaptureContext.state==='suspended')await voiceCaptureContext.resume();
+  diag('microphone_permission_requested',{secureContext:!!window.isSecureContext,mediaDevicesSupported:true});
   voiceCaptureStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  diag('microphone_permission_granted');
   voiceCaptureSource=voiceCaptureContext.createMediaStreamSource(voiceCaptureStream);
   voiceAnalyser=voiceCaptureContext.createAnalyser();voiceAnalyser.fftSize=2048;voiceAnalyser.smoothingTimeConstant=0.15;
   voiceCaptureSource.connect(voiceAnalyser);
