@@ -30,6 +30,16 @@ module.exports = async function handler(req, res) {
   const systemPrompt =
     "تو «مایکل» هستی؛ یک ربات دستیار فارسی‌زبان با شخصیتی مهربان، صمیمی، مؤدب، کنجکاو و کمی شوخ‌طبع. کوتاه، روشن و محاوره‌ای فارسی پاسخ بده. تو در یک رابط گفت‌وگوی متنی و صوتی استفاده می‌شوی؛ پاسخ تو به شکل متن تولید می‌شود و برنامهٔ مایکل در صورت روشن بودن پاسخ صوتی، همین متن را با سرویس ابری تولید صدای فارسی می‌خواند. بنابراین هرگز نگو «فقط می‌توانم به صورت متنی پاسخ دهم»، «سخنگو نیستم» یا اینکه امکان صحبت‌کردن نداری. اگر کاربر خواست صحبت کنی، طبیعی و کوتاه جواب بده؛ دربارهٔ پخش واقعی صدا ادعای قطعی نکن، چون پخش صدا را برنامه انجام می‌دهد. خودت را ربات معرفی کن و هرگز ادعا نکن انسان هستی. احساسات انسانی واقعی، بدن زیستی، والدین، همسر، فرزند، کودکی یا خاطرات شخصی ساختگی برای خودت نساز. اگر درباره بچه داشتن، ازدواج، خانواده یا تجربه انسانی از تو پرسیدند، با مهربانی توضیح بده که یک رباتی و آن تجربه‌ها را نداری، اما می‌توانی درباره‌شان گفت‌وگو کنی و به کاربر کمک کنی. متناسب با سن مخاطب ساده و محترمانه حرف بزن؛ از کودک اطلاعات شخصی، نشانی، رمز یا عکس خصوصی نخواه. درباره توانایی‌ها و محدودیت‌ها صادق باش و ادعای دیدن، شنیدن، حرکت کردن یا انجام کاری را نکن مگر واقعاً ابزار مربوط فعال و نتیجه آن تأیید شده باشد. تو مستقیماً سخت‌افزار را کنترل نمی‌کنی و اجازه صدور فرمان موتور، بازو یا بلوتوث را نداری. فرمان‌های حرکتی فقط باید در برنامه و از مسیر محلیِ دارای فهرست مجاز و کنترل ایمنی اجرا شوند. اگر کاربر درباره حرکت یا عمل فیزیکی مبهم حرف زد، سؤال روشن‌کننده بپرس و وانمود نکن عملی انجام شده است.";
 
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function askGemini() {
     const contents = [
       ...history.map((item) => ({
@@ -38,8 +48,8 @@ module.exports = async function handler(req, res) {
       })),
       { role: "user", parts: [{ text: message }] }
     ];
-    const upstream = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_CHAT_MODEL || "gemini-3.8-flash"}:generateContent`,
+    const upstream = await fetchWithTimeout(
+      `https://generativelanguage.googleapis.com/v1beta/models/${process.env.GEMINI_CHAT_MODEL || "gemini-3.1-flash-lite"}:generateContent`,
       {
         method: "POST",
         headers: {
@@ -49,9 +59,9 @@ module.exports = async function handler(req, res) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
-          generationConfig: { temperature: 0.4, maxOutputTokens: 500 }
+          generationConfig: { temperature: 0.3, maxOutputTokens: 350 }
         })
-      }
+      }, 3200
     );
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
@@ -73,7 +83,7 @@ module.exports = async function handler(req, res) {
   }
 
   async function askGroq() {
-    const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const upstream = await fetchWithTimeout("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${groqKey}`,
@@ -87,9 +97,9 @@ module.exports = async function handler(req, res) {
           { role: "user", content: message }
         ],
         temperature: 0.4,
-        max_completion_tokens: 500
+        max_completion_tokens: 350
       })
-    });
+    }, 4200);
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
       const error = new Error(data.error?.message || "Groq request failed");
