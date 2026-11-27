@@ -3,6 +3,7 @@ const ALLOWED = new Set([
   "client_error","unhandled_rejection","ui_click","button_handler_error",
   "camera_permission_requested","camera_started","camera_error","camera_stopped","sensor_permission_requested","sensor_started","sensor_permission_denied","sensor_error",
   "microphone_permission_requested","microphone_permission_granted","microphone_permission_denied",
+  "voice_capture_started","voice_capture_error","voice_utterance_started","voice_utterance_stopped","voice_transcription_started","voice_transcription_received","voice_transcription_failed","voice_transcription_empty","wake_word_detected","wake_word_not_detected","wake_command_recognized",
   "wake_listening_started","wake_listening_ended","wake_speech_detected","wake_start_error",
   "wake_recognition_unsupported","wake_recognition_error","voice_session_started","voice_session_stopped","voice_session_start_failed",
   "audio_unlocked","audio_unlock_failed","chat_request_started","chat_response_received","chat_request_failed",
@@ -12,7 +13,7 @@ const ALLOWED = new Set([
 const SAFE_FIELDS = new Set([
   "status","durationMs","characters","historyCount","bytes","mime","model","name","message",
   "filename","line","column","error","reason","target","control","lang","secureContext","permission",
-  "visibility","isTrusted","deviceEventSupported","mediaDevicesSupported","recognitionSupported"
+  "visibility","isTrusted","deviceEventSupported","mediaDevicesSupported","recognitionSupported","mode","transcriptCharacters","permission"
 ]);
 const clip=(v,n=180)=>String(v).replace(/[\r\n\t]/g," ").slice(0,n);
 module.exports=async function handler(req,res){
