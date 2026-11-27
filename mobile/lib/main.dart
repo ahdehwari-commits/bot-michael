@@ -51,8 +51,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   String _voiceDiagnostic = 'برای بررسی موتور گفتار، دکمه آزمایش صدا را بزن.';
 
   Future<void> _copyVoiceDiagnostic() async {
-    final report = 'گزارش عیب‌یابی صدای مایکل\\n'
-        'موتور انتخاب‌شده: ${_voice.engine}\\n'
+    final report = 'گزارش عیب‌یابی صدای مایکل\n'
+        'موتور انتخاب‌شده: ${_voice.engine}\n'
         'گزارش کامل: $_voiceDiagnostic';
     await Clipboard.setData(ClipboardData(text: report));
     if (!mounted) return;
