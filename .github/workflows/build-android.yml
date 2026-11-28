@@ -8,7 +8,7 @@ on:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
   push:
-    branches: [michael-android-avacore-bridge-20261128]
+    branches: [michael-android-avacore-bridge-20261128, michael-android-vision-voice-lab-0.3.0]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
