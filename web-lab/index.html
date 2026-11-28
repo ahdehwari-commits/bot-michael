@@ -66,6 +66,26 @@ video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1p
 <div class="log" id="visionReport">هنوز گزارشی ثبت نشده است.</div>
 <div class="hint">هر گزارش شامل زمان، منبع، نوع تحلیل، ناحیه تقریبی تصویر، امتیاز کنتراست/لبه و فاصله (در صورت ناموجود بودن: نامشخص) است. داده‌ها در حافظه محلی همین مرورگر ذخیره می‌شوند.</div>
 </div>
+<div class="card full" id="lineFollower">
+<h2>دنبال‌کردن خط رنگی</h2>
+<div class="note">حالت آزمایشی بینایی: تصویر دوربین را در ناحیه پایین بررسی می‌کند و مرکز خط را تخمین می‌زند. فعلاً فقط فرمان اصلاح مسیر را نمایش و ثبت می‌کند؛ هیچ موتوری را راه نمی‌اندازد.</div>
+<div class="row">
+<label style="flex:2">رنگ مسیر <input id="lineColor" type="color" value="#168bff" aria-label="رنگ مسیر"></label>
+<label style="flex:2">حساسیت رنگ <input id="lineTolerance" type="range" min="20" max="180" step="5" value="85"></label>
+</div>
+<div class="row" style="margin-top:8px">
+<button id="sampleLineColor">نمونه‌برداری رنگ از مرکز تصویر</button>
+<button class="primary good" id="startLineFollow">شروع دنبال‌کردن خط</button>
+<button class="stop" id="stopLineFollow">توقف دنبال‌کردن</button>
+</div>
+<div class="metrics">
+<div class="metric"><b id="lineState">خاموش</b><span>وضعیت خط</span></div>
+<div class="metric"><b id="lineOffset">—</b><span>انحراف مرکز خط</span></div>
+<div class="metric"><b id="linePixels">—</b><span>پیکسل‌های هم‌رنگ</span></div>
+</div>
+<div class="status" id="lineAdvice">ابتدا دوربین عقب را فعال کن، رنگ مسیر را انتخاب کن و سپس شروع را بزن.</div>
+<div class="hint">برای رنگ‌های کم‌رنگ، نور محیط و سطح زمین حساسیت را تنظیم کن. خط باید در بخش پایین تصویر دوربین دیده شود. قطع خط یا تشخیص نامطمئن، وضعیت توقف/جست‌وجوی محتاطانه می‌دهد؛ این نسخه فقط تحلیل دوربین است.</div>
+</div>
 <div class="card full">
 <h2>تمرین محلی واژه‌ها و عبارت‌های مایکل</h2>
 <div class="row"><input id="alias" placeholder="عبارت بیدارباش جایگزین؛ مثلاً مایکل جان"><button id="addAlias">افزودن بیدارباش</button></div>
@@ -75,7 +95,7 @@ video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1p
 </div>
 <div class="card full"><h2>گزارش آزمایش</h2><div class="log" id="log">آزمایشگاه آماده است.</div></div>
 </section>
-<div class="footer">Michael Web Lab · PWA سبک · نسخه 0.1.2 · گزارشگر و لاگر بینایی</div>
+<div class="footer">Michael Web Lab · PWA سبک · نسخه 0.1.3 · گزارشگر و دنبال‌کردن خط رنگی</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);const STORE='michael_web_lab_v1';let state={heading:0,moving:false,speaking:true,aliases:['مایکل','مایکال','مایک','میکائیل'],phrases:{},logs:[],visionLogs:[]};let timer=null,stream=null,recognition=null,gyroHandler=null,waitingForCommand=false,wakeTimeout=null;
@@ -135,6 +155,72 @@ function analyzeFrame(){
   recordVision({source:'camera',label:'خطای تحلیل فریم',score:0,region:'—',distance:'نامشخص',note:String(err.message||err)});
  }
 }
+let lineTimer=null,lineLastLog=0,lineLastState='',lineFrameBusy=false;
+const lineColors={قرمز:'#ff0000',آبی:'#0066ff',سبز:'#00cc44',زرد:'#ffff00',نارنجی:'#ff8800',بنفش:'#aa44ff',سفید:'#ffffff',مشکی:'#111111',صورتی:'#ff66aa',فیروزه‌ای:'#00d5c8'};
+function rgbFromHex(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));}
+function lineStatus(stateName,offset,pixels,advice){
+ $('lineState').textContent=stateName;$('lineOffset').textContent=offset;$('linePixels').textContent=pixels;$('lineAdvice').textContent=advice;
+}
+function stopLineFollow(reason='دنبال‌کردن خط متوقف شد.'){
+ if(lineTimer)clearInterval(lineTimer);lineTimer=null;lineFrameBusy=false;
+ lineStatus('خاموش','—','—',reason);
+ log(reason);
+ recordVision({source:'color line follower',label:'توقف دنبال‌کردن خط',score:0,region:'—',distance:'نامشخص',note:reason});
+}
+function analyzeLineFrame(){
+ if(lineFrameBusy)return;lineFrameBusy=true;
+ try{
+  const video=$('camera');
+  if(!stream||!video.videoWidth||!video.videoHeight){stopLineFollow('دوربین در دسترس نیست؛ دنبال‌کردن خط متوقف شد.');return;}
+  const w=160,h=120,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(video,0,0,w,h);
+  const data=ctx.getImageData(0,0,w,h).data,target=rgbFromHex($('lineColor').value),tol=Number($('lineTolerance').value);
+  const x0=0,x1=w,y0=Math.floor(h*.58),y1=h-2;let sumX=0,count=0,sumY=0;
+  for(let y=y0;y<y1;y+=2)for(let x=x0+2;x<x1-2;x+=2){
+   const i=(y*w+x)*4,dr=data[i]-target[0],dg=data[i+1]-target[1],db=data[i+2]-target[2];
+   const dist=Math.sqrt(dr*dr+dg*dg+db*db);
+   if(dist<=tol){sumX+=x;sumY+=y;count++;}
+  }
+  const coverage=count/(((x1-x0)/2)*((y1-y0)/2));
+  if(count<12||coverage>.48){
+   lineStatus('خط پیدا نشد','—',String(count),'خط در ناحیه پایین تصویر پیدا نشد یا رنگ انتخابی بیش از حد گسترده است؛ حرکت باید متوقف بماند.');
+   const now=Date.now();
+   if(lineLastState!=='lost'||now-lineLastLog>2500){recordVision({source:'color line follower',label:'خط رنگی پیدا نشد',score:0,region:'ناحیه پایین تصویر',distance:'نامشخص',note:'خروجی ایمن: توقف؛ دوربین، رنگ و نور را بررسی کنید.'});lineLastLog=now;}
+   lineLastState='lost';return;
+  }
+  const cx=sumX/count,cy=sumY/count,offset=(cx-w/2)/(w/2);
+  const pct=Math.round(offset*100),abs=Math.abs(offset);
+  const direction=abs<.12?'مستقیم':offset<0?'اصلاح به چپ':'اصلاح به راست';
+  const advice=abs<.12?'خط تقریباً زیر مرکز دوربین است؛ مسیر پیشنهادی مستقیم.':direction+'؛ مقدار اصلاح متناسب با انحراف خط است.';
+  lineStatus('خط پیدا شد',(pct>0?'+':'')+pct+'٪',String(count),advice);
+  const now=Date.now();
+  if(lineLastState!==direction||now-lineLastLog>2500){
+   recordVision({source:'color line follower',label:'خط رنگی پیدا شد؛ '+direction,score:Math.round(100-Math.min(100,abs*100)),region:'مرکز خط در x='+Math.round(cx)+' از 160؛ y='+Math.round(cy)+' از 120',distance:'نامشخص',note:'رنگ هدف '+$('lineColor').value+'؛ انحراف '+pct+'٪؛ '+count+' پیکسل نمونه. خروجی فقط پیشنهاد جهت است، نه کنترل موتور.'});
+   lineLastLog=now;lineLastState=direction;
+  }
+ }catch(err){lineStatus('خطای تحلیل','—','—','تحلیل تصویر خط ناموفق بود: '+String(err.message||err));}
+ finally{lineFrameBusy=false;}
+}
+function startLineFollow(){
+ if(!stream||!$('camera').videoWidth){lineStatus('دوربین خاموش','—','—','ابتدا دوربین را فعال کن.');return;}
+ if(lineTimer)clearInterval(lineTimer);
+ lineLastLog=0;lineLastState='';
+ log('شروع تحلیل دنبال‌کردن خط با رنگ '+$('lineColor').value);
+ lineStatus('در حال تحلیل','—','—','تحلیل ناحیه پایین تصویر آغاز شد؛ فرمان موتور ارسال نمی‌شود.');
+ recordVision({source:'color line follower',label:'شروع دنبال‌کردن خط',score:0,region:'ناحیه پایین تصویر',distance:'نامشخص',note:'رنگ هدف '+$('lineColor').value+'؛ فقط تحلیل تصویر و پیشنهاد جهت.'});
+ analyzeLineFrame();lineTimer=setInterval(analyzeLineFrame,220);
+}
+function sampleLineColor(){
+ const video=$('camera');
+ if(!stream||!video.videoWidth){lineStatus('دوربین خاموش','—','—','برای نمونه‌برداری ابتدا دوربین را فعال کن.');return;}
+ const c=document.createElement('canvas');c.width=20;c.height=20;const x=c.getContext('2d',{willReadFrequently:true});
+ x.drawImage(video,Math.floor(video.videoWidth*.45),Math.floor(video.videoHeight*.68),Math.max(1,Math.floor(video.videoWidth*.1)),Math.max(1,Math.floor(video.videoHeight*.1)),0,0,20,20);
+ const d=x.getImageData(0,0,20,20).data;let r=0,g=0,b=0,n=0;
+ for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];n++;}
+ const hex='#'+[r/n,g/n,b/n].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+ $('lineColor').value=hex;lineStatus('رنگ نمونه‌برداری شد','—','—','رنگ تقریبی مرکز تصویر انتخاب شد: '+hex+'؛ اگر زمینه هم‌رنگ است، حساسیت را کمتر کن.');
+ recordVision({source:'color line follower',label:'نمونه‌برداری رنگ مسیر',score:0,region:'مرکز ناحیه پایین تصویر',distance:'نامشخص',note:'رنگ نمونه '+hex+'؛ نمونه‌برداری نیازمند قرار گرفتن خط زیر مرکز دوربین است.'});
+}
 function downloadReport(content,type,name){
  const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -159,9 +245,9 @@ const demoObstacles=[
 function scanScene(){const rows=demoObstacles.map(o=>o.name+' · '+o.distance+' متر · '+o.note);$('obstacleState').textContent='ایمنی شبیه‌سازی: مسیر مستقیم مسدود است؛ مانع ناشناخته در ۰٫۶۵ متری. حرکت خودکار مجاز نیست.';demoObstacles.forEach(o=>recordVision({source:'scenario simulation',label:o.name,score:100,region:'موقعیت نمونه در صحنه',distance:o.distance+' متر (نمونه)',note:o.note+'؛ داده ساختگی سناریو، نه تشخیص دوربین.'}));log('اسکن سناریو: '+rows.join(' | '));say('یک دیوار، یک در بسته، یک درگاه باز و یک مانع ناشناخته پیدا کردم. مسیر مستقیم امن نیست.');}
 function addUnknown(){const item={name:'مانع ناشناخته جدید',kind:'unknown',distance:0.9,risk:'critical',note:'به‌عنوان مانع ناشناخته ثبت شد'};demoObstacles.push(item);$('obstacleState').textContent='هشدار: مانع ناشناخته جدید ثبت شد؛ توقف فرضی فعال است.';recordVision({source:'scenario simulation',label:item.name,score:100,region:'موقعیت نمونه در صحنه',distance:item.distance+' متر (نمونه)',note:item.note+'؛ داده ساختگی سناریو، نه تشخیص دوربین.'});log('مانع ناشناخته به سناریوی آزمایش اضافه شد.');}
 function search(){stop();const start=state.heading;let n=0;state.moving=true;$('target').textContent='اسکن ۳۶۰°';render();timer=setInterval(()=>{n++;state.heading=(start+n*4)%360;render();if(n>=59){clearInterval(timer);timer=null;state.moving=false;$('target').textContent='پایان اسکن';render();log('اسکن مجازی کامل شد؛ شخص نمونه در زاویه '+Math.round((start+236)%360)+' درجه دیده شد. موانع سناریو نیز باید جداگانه بررسی شوند.');say('یک شخص پیدا کردم؛ این فقط نتیجه صحنه شبیه‌سازی است.');}},70);}
-function parse(s){let t=norm(s);for(const [k,v] of Object.entries(state.phrases))if(t===norm(k))t=norm(v);if(/نرو|نچرخ|حرکت نکن|انجام نده/.test(t))return null;if(/وایسا|وایستا|نگه دار|توقف|ایست|بایست|استپ/.test(t))return 'stop';if(/دنبال من بگرد|دنبالم بگرد|شخص را پیدا کن|آدم پیدا کن/.test(t))return 'search';if(/محیط را بررسی کن|چی می بینی|اشیا را شناسایی کن/.test(t))return 'scene';if(/360|۳۶۰|یه دور کامل|یک دور کامل/.test(t))return 'turn360';if(/180|۱۸۰|نیم دور/.test(t))return 'turn180';if(/45|۴۵/.test(t)&&/بچرخ|چرخ/.test(t))return 'turn45';if(/90|۹۰|ربع دور/.test(t)&&/بچرخ|چرخ/.test(t))return 'turn90';if(/جلو|راه بیفت/.test(t))return 'forward';if(/عقب/.test(t))return 'back';if(/به چپ|چپ بچرخ/.test(t))return 'left';if(/به راست|راست بچرخ/.test(t))return 'right';return null;}
-function run(s){const t=norm(s);const wake=state.aliases.find(a=>t.includes(norm(a)));if(wake){const rest=t.slice(t.indexOf(norm(wake))+norm(wake).length).trim();if(!rest){waitingForCommand=true;$('voiceState').textContent='مایکل بیدار شد؛ فرمانت را بگو.';log('کلمه بیدارباش شناسایی شد؛ منتظر فرمان بعدی هستم.');say('جانم؟');clearTimeout(wakeTimeout);wakeTimeout=setTimeout(()=>{waitingForCommand=false;$('voiceState').textContent='مهلت فرمان تمام شد؛ دوباره مایکل را صدا بزن.';},7000);return;}s=rest;}else if(waitingForCommand){waitingForCommand=false;clearTimeout(wakeTimeout);s=t;}const c=parse(s);if(!c){log('فرمان شناخته نشد یا به دلیل عبارت منفی رد شد: '+s);say('این فرمان را درست متوجه نشدم؛ یک بار دیگر می‌گی؟');return;}if(c==='stop'){stop();say('متوقف شدم');return;}if(c==='search'){search();return;}if(c==='scene'){log('درخواست بررسی صحنه؛ داده‌های اشیای نمایش‌داده‌شده نمونه هستند.');say('در مدل آزمایشی یک شخص، میز، صندلی، بالش و تلویزیون وجود دارد.');return;}if(c.startsWith('turn')){rotate(Number(c.slice(4)));return;}if(c==='forward'||c==='back'||c==='left'||c==='right'){log('فرمان '+c+' فقط ثبت شد؛ حرکت خطی در شبیه‌ساز ساده هنوز اجرا نمی‌شود.');say('فرمان ثبت شد؛ سخت‌افزار متصل نیست.');}}
-$('analyzeFrame').onclick=analyzeFrame;$('exportJson').onclick=exportVisionJson;$('exportCsv').onclick=exportVisionCsv;$('clearVisionLog').onclick=()=>{if(!confirm('همه گزارش‌های بینایی پاک شوند؟'))return;state.visionLogs=[];save();renderVision();log('لاگ بینایی پاک شد.');};$('send').onclick=()=>{const s=$('command').value.trim();if(s){run(s);$('command').value='';}};$('command').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('send').click();}});document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>run(b.dataset.cmd));document.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>rotate(Number(b.dataset.turn)));$('stop').onclick=stop;$('scan').onclick=search;$('scanScene').onclick=scanScene;$('unknownTest').onclick=addUnknown;$('speakBtn').onclick=()=>{state.speaking=!state.speaking;render();save();};
+function parse(s){let t=norm(s);for(const [k,v] of Object.entries(state.phrases))if(t===norm(k))t=norm(v);if(/نرو|نچرخ|حرکت نکن|انجام نده/.test(t))return null;if(/خط.*(متوقف|قطع|رها)|دنبال کردن خط.*(متوقف|قطع)/.test(t))return 'lineStop';if(/خط.*(دنبال کن|تعقیب کن)|دنبال کردن خط/.test(t))return 'lineFollow';if(/وایسا|وایستا|نگه دار|توقف|ایست|بایست|استپ/.test(t))return 'stop';if(/دنبال من بگرد|دنبالم بگرد|شخص را پیدا کن|آدم پیدا کن/.test(t))return 'search';if(/محیط را بررسی کن|چی می بینی|اشیا را شناسایی کن/.test(t))return 'scene';if(/360|۳۶۰|یه دور کامل|یک دور کامل/.test(t))return 'turn360';if(/180|۱۸۰|نیم دور/.test(t))return 'turn180';if(/45|۴۵/.test(t)&&/بچرخ|چرخ/.test(t))return 'turn45';if(/90|۹۰|ربع دور/.test(t)&&/بچرخ|چرخ/.test(t))return 'turn90';if(/جلو|راه بیفت/.test(t))return 'forward';if(/عقب/.test(t))return 'back';if(/به چپ|چپ بچرخ/.test(t))return 'left';if(/به راست|راست بچرخ/.test(t))return 'right';return null;}
+function run(s){const t=norm(s);const wake=state.aliases.find(a=>t.includes(norm(a)));if(wake){const rest=t.slice(t.indexOf(norm(wake))+norm(wake).length).trim();if(!rest){waitingForCommand=true;$('voiceState').textContent='مایکل بیدار شد؛ فرمانت را بگو.';log('کلمه بیدارباش شناسایی شد؛ منتظر فرمان بعدی هستم.');say('جانم؟');clearTimeout(wakeTimeout);wakeTimeout=setTimeout(()=>{waitingForCommand=false;$('voiceState').textContent='مهلت فرمان تمام شد؛ دوباره مایکل را صدا بزن.';},7000);return;}s=rest;}else if(waitingForCommand){waitingForCommand=false;clearTimeout(wakeTimeout);s=t;}const c=parse(s);if(!c){log('فرمان شناخته نشد یا به دلیل عبارت منفی رد شد: '+s);say('این فرمان را درست متوجه نشدم؛ یک بار دیگر می‌گی؟');return;}if(c==='lineStop'){stopLineFollow('فرمان صوتی توقف دنبال‌کردن خط دریافت شد.');say('دنبال کردن خط را متوقف کردم');return;}if(c==='lineFollow'){startLineFollow();say('دنبال کردن خط را شروع می‌کنم؛ فعلاً فقط تصویر را تحلیل می‌کنم');return;}if(c==='stop'){stop();if(lineTimer)stopLineFollow('فرمان توقف عمومی دریافت شد.');say('متوقف شدم');return;}if(c==='search'){search();return;}if(c==='scene'){log('درخواست بررسی صحنه؛ داده‌های اشیای نمایش‌داده‌شده نمونه هستند.');say('در مدل آزمایشی یک شخص، میز، صندلی، بالش و تلویزیون وجود دارد.');return;}if(c.startsWith('turn')){rotate(Number(c.slice(4)));return;}if(c==='forward'||c==='back'||c==='left'||c==='right'){log('فرمان '+c+' فقط ثبت شد؛ حرکت خطی در شبیه‌ساز ساده هنوز اجرا نمی‌شود.');say('فرمان ثبت شد؛ سخت‌افزار متصل نیست.');}}
+$('analyzeFrame').onclick=analyzeFrame;$('startLineFollow').onclick=startLineFollow;$('stopLineFollow').onclick=()=>stopLineFollow();$('sampleLineColor').onclick=sampleLineColor;$('cameraOff').addEventListener('click',()=>{if(lineTimer)stopLineFollow('دوربین خاموش شد؛ دنبال‌کردن خط متوقف شد.');});$('exportJson').onclick=exportVisionJson;$('exportCsv').onclick=exportVisionCsv;$('clearVisionLog').onclick=()=>{if(!confirm('همه گزارش‌های بینایی پاک شوند؟'))return;state.visionLogs=[];save();renderVision();log('لاگ بینایی پاک شد.');};$('send').onclick=()=>{const s=$('command').value.trim();if(s){run(s);$('command').value='';}};$('command').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('send').click();}});document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>run(b.dataset.cmd));document.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>rotate(Number(b.dataset.turn)));$('stop').onclick=stop;$('scan').onclick=search;$('scanScene').onclick=scanScene;$('unknownTest').onclick=addUnknown;$('speakBtn').onclick=()=>{state.speaking=!state.speaking;render();save();};
 $('addAlias').onclick=()=>{const v=$('alias').value.trim();if(v&&!state.aliases.includes(norm(v))){state.aliases.push(norm(v));$('alias').value='';save();render();log('عبارت بیدارباش محلی افزوده شد.');}};
 $('addPhrase').onclick=()=>{const k=$('phrase').value.trim(),v=$('meaning').value;if(k){const map={forward:'برو جلو',stop:'وایسا',turn90:'۹۰ درجه بچرخ',search:'دنبال من بگرد',scene:'محیط را بررسی کن'};state.phrases[norm(k)]=map[v];$('phrase').value='';save();render();log('عبارت تمرینی محلی ذخیره شد.');}};
 $('listenBtn').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('voiceState').textContent='تشخیص گفتار این مرورگر پشتیبانی نمی‌شود.';return;}if(recognition){recognition.stop();recognition=null;$('listenBtn').textContent='🎙 شروع شنیدن';$('voiceState').textContent='شنونده خاموش است.';return;}recognition=new SR();recognition.lang='fa-IR';recognition.continuous=true;recognition.interimResults=false;recognition.onresult=e=>{const text=e.results[e.results.length-1][0].transcript;$('voiceState').textContent='شنیده شد: '+text;log('گفتار تشخیص داده شد: '+text);run(text);};recognition.onerror=e=>$('voiceState').textContent='خطای تشخیص گفتار: '+e.error;recognition.onend=()=>{recognition=null;$('listenBtn').textContent='🎙 شروع شنیدن';};recognition.start();$('listenBtn').textContent='⏹ توقف شنیدن';$('voiceState').textContent='در حال شنیدن فارسی؛ صفحه را باز نگه دار.';};
