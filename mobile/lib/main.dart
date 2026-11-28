@@ -91,7 +91,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     await _memory.initialize();
     if (!mounted) return;
     setState(() {
-      _memoryConnected = _memory.isConnected && _memory.memories.isNotEmpty;
+      _memoryConnected = _memory.isConnected;
       _memoryStatus = _memory.isConnected
           ? 'حافظه متصل است؛ ${_memory.memories.length} مورد بارگذاری شد'
           : 'برای همگام‌سازی حافظه، کد دسترسی را وارد کن';
