@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import 'michael_piper_voice_service.dart';
+
 class MichaelVoiceService {
   MichaelVoiceService({
     this.baseUrl = const String.fromEnvironment(
@@ -20,6 +22,7 @@ class MichaelVoiceService {
   final AudioRecorder _recorder = AudioRecorder();
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _cloudPlayer = AudioPlayer();
+  final MichaelPiperVoiceService _localVoices = MichaelPiperVoiceService();
   Completer<void>? _nativeStarted;
   Completer<void>? _nativeFinished;
   String? _recordingPath;
@@ -31,6 +34,16 @@ class MichaelVoiceService {
 
   String get engine => _engine;
   String get ttsStatus => _ttsStatus;
+  List<MichaelVoiceOption> get localVoices => MichaelPiperVoiceService.voices;
+  String get selectedLocalVoiceId => _localVoices.selectedVoiceId;
+
+  Future<void> initializeLocalVoices() => _localVoices.initialize();
+  Future<bool> isLocalVoiceInstalled(String id) => _localVoices.isInstalled(id);
+  Future<void> selectLocalVoice(String id) => _localVoices.selectVoice(id);
+  Future<void> downloadLocalVoice(
+    String id, {
+    required void Function(double progress) onProgress,
+  }) => _localVoices.downloadVoice(id, onProgress: onProgress);
 
   Future<void> initialize() => _initialization ??= _configureSpeech();
 
@@ -166,6 +179,17 @@ class MichaelVoiceService {
   /// fallback. A failed pair never interrupts the text conversation loop.
   Future<bool> speakWithFallback(String text) async {
     if (text.trim().isEmpty) return true;
+    if (await _localVoices.isInstalled(_localVoices.selectedVoiceId)) {
+      try {
+        _ttsStatus = 'در حال گفتار آفلاین فارسی با صدای ${_localVoices.selectedVoiceName}';
+        await _localVoices.speak(text);
+        _ttsStatus = 'گفتار آفلاین با صدای ${_localVoices.selectedVoiceName} کامل شد';
+        _lastEngineEvent = 'پخش محلی Sherpa-ONNX تأیید شد';
+        return true;
+      } catch (localError) {
+        _ttsStatus = 'موتور آفلاین خطا داد؛ تلاش با موتور سیستم: $localError';
+      }
+    }
     try {
       await speak(text);
       _ttsStatus = 'پخش بومی با موفقیت کامل شد';
@@ -254,5 +278,6 @@ class MichaelVoiceService {
     await _recorder.dispose();
     await _tts.stop();
     await _cloudPlayer.dispose();
+    await _localVoices.dispose();
   }
 }
