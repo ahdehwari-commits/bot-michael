@@ -90,9 +90,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   String? _afterWakeWord(String value) {
     final normalized = _normalizeWakeText(value);
-    final match = RegExp(r'مایک(?:ل|ال)').firstMatch(normalized);
+    // Speech recognition can return the wake name in several Persian forms.
+    final match = RegExp(
+      r'(?:^|[\\s،,.!؟?])(مایکل|مایکال|مایک|میکائیل)(?=$|[\\s،,.!؟?])',
+    ).firstMatch(normalized);
     if (match == null) return null;
-    return normalized.substring(match.end).replaceFirst(RegExp(r'^[،,.!؟?\s]+'), '').trim();
+    return normalized.substring(match.end).replaceFirst(RegExp(r'^[،,.!؟?\\s]+'), '').trim();
   }
 
   Future<void> _setContinuousEnabled(bool enabled) async {
@@ -375,7 +378,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     final text = _message.text.trim();
     if (text.isEmpty || _busy) return;
     _continuousRestartTimer?.cancel();
+    // A previous TTS playback must never keep the chat locked.
+    await _voice.stopSpeaking();
     if (_continuousEnabled) await _continuousVoice.stop();
+    if (!mounted) return;
+    _message.clear();
     setState(() {
       _busy = true;
       _status = 'در حال ارتباط با هوش مصنوعی...';
@@ -395,7 +402,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         _answer = response;
         _status = 'پاسخ متنی دریافت شد';
       });
-      await _speakAnswer(response);
+      if (_continuousEnabled) {
+        await _speakAnswer(response);
+      } else {
+        // Keep text chat responsive even if a speech engine hangs.
+        unawaited(_speakAnswer(response));
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _status = 'خطا: $error');
