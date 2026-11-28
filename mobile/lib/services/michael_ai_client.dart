@@ -6,17 +6,17 @@ class MichaelAiClient {
   MichaelAiClient({
     this.baseUrl = const String.fromEnvironment(
       'MICHAEL_API_BASE_URL',
-      defaultValue: 'https://bot-michael-ecru.vercel.app',
+      defaultValue: 'https://bot-michael-ilh8g5koj-ahdehwari.vercel.app',
     ),
   });
 
   final String baseUrl;
 
-  Future<String> ask(String message, {List<Map<String, String>> history = const []}) async {
+  Future<String> ask(String message, {List<Map<String, String>> history = const [], List<String> memories = const []}) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/chat'),
       headers: const {'Content-Type': 'application/json'},
-      body: jsonEncode({'message': message, 'history': history}),
+      body: jsonEncode({'message': message, 'history': history, 'memories': memories}),
     ).timeout(const Duration(seconds: 35));
 
     Map<String, dynamic> payload = {};
