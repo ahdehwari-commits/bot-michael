@@ -83,8 +83,9 @@ class MichaelPiperVoiceService {
 
   Future<bool> isInstalled(String id) async {
     final dir = await _voiceDirectory(id);
-    return File('${dir.path}/model.onnx').exists() &&
-        File('${dir.path}/tokens.txt').exists();
+    final modelExists = await File('${dir.path}/model.onnx').exists();
+    final tokensExist = await File('${dir.path}/tokens.txt').exists();
+    return modelExists && tokensExist;
   }
 
   Future<void> selectVoice(String id) async {
