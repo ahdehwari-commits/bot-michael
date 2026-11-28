@@ -1,4 +1,7 @@
-# Michael Mobile App — 0.2.0
+# Michael Mobile App — 0.3.0
+
+This branch adds a software-only robot lab, colloquial Persian command parsing, locally stored wake aliases and custom command phrase practice. See docs/michael-0.3.0-development-plan.md. No physical hardware is controlled by the lab; Bluetooth, real camera inference and depth estimation remain unimplemented.
+
 
 این پوشه، نقطه شروع برنامه بومی چندسکویی مایکل با Flutter است.
 
@@ -37,7 +40,9 @@ flutter build apk --debug
 - متن فرمان‌های شناخته‌شده با parser محلی بررسی می‌شود؛ در این مرحله هیچ فرمانی به موتور/کنترلر ارسال نمی‌شود.
 - گفت‌وگوی آزاد از مسیر `/api/chat` به `openai/gpt-oss-20b` می‌رود.
 - پاسخ فارسی از Android TextToSpeech پخش می‌شود. برنامه ابتدا AvaCore (`com.github.opscalehub.avacore`) را در فهرست موتورهای نصب‌شده جست‌وجو و در صورت وجود انتخاب می‌کند؛ در غیر این صورت موتور پیش‌فرض فعلی Android حفظ می‌شود. این انتخاب در نسخه 0.2.0 اضافه شده و هنوز روی دستگاه واقعی تأیید نشده است.
-- بیدارباش دائمی «مایکل» هنوز اضافه نشده؛ نسخه فعلی Push-to-talk است.
+- بیدارباش «مایکل» در پیش‌زمینه با تشخیص‌گر گفتار Android فعال می‌شود؛ عملکرد پس‌زمینه/صفحه خاموش و تشخیص آکوستیک کاملاً آفلاین تضمین نشده است.
+- آزمایشگاه ربات فقط شبیه‌سازی نرم‌افزاری دارد؛ به موتور یا دوربین واقعی متصل نیست.
+- عبارت‌های محاوره‌ای و نام‌های جایگزین بیدارباش روی گوشی ذخیره می‌شوند؛ این کار مدل آکوستیک تشخیص گفتار را آموزش نمی‌دهد.
 
 ## تنظیمات لازم برای سرویس واسط
 در پروژه Vercel متغیر محیطی حساس زیر را فقط در داشبورد Vercel اضافه کنید:
