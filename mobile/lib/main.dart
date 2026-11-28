@@ -402,11 +402,19 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         _answer = response;
         _status = 'پاسخ متنی دریافت شد';
       });
-      if (_continuousEnabled) {
-        await _speakAnswer(response);
+      final resumeWakeListening = _continuousEnabled;
+      final speechTask = _speakAnswer(response);
+      if (resumeWakeListening) {
+        // Keep the UI responsive while speaking; resume the microphone only
+        // after playback finishes so the recognizer does not hear its own voice.
+        unawaited(speechTask.whenComplete(() {
+          if (mounted && _continuousEnabled) {
+            _scheduleContinuousRestart(delay: const Duration(milliseconds: 700));
+          }
+        }));
       } else {
-        // Keep text chat responsive even if a speech engine hangs.
-        unawaited(_speakAnswer(response));
+        // Text chat remains usable even if a speech engine hangs.
+        unawaited(speechTask);
       }
     } catch (error) {
       if (!mounted) return;
@@ -414,7 +422,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     } finally {
       if (mounted) {
         setState(() => _busy = false);
-        if (_continuousEnabled) _scheduleContinuousRestart();
+        // In continuous mode, the speech completion callback resumes listening.
       }
     }
   }
