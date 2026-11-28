@@ -10,7 +10,7 @@ class MichaelVoiceService {
   MichaelVoiceService({
     this.baseUrl = const String.fromEnvironment(
       'MICHAEL_API_BASE_URL',
-      defaultValue: 'https://bot-michael-ecru.vercel.app',
+      defaultValue: 'https://bot-michael-ilh8g5koj-ahdehwari.vercel.app',
     ),
   });
 
@@ -55,11 +55,23 @@ class MichaelVoiceService {
       });
       _engine = 'موتور گفتار پیش‌فرض اندروید';
       if (Platform.isAndroid) {
+        const avaCoreId = 'com.github.opscalehub.avacore';
         try {
-          final selected = await _tts.getDefaultEngine;
-          if (selected is String && selected.isNotEmpty) _engine = selected;
+          final engines = await _tts.getEngines;
+          final hasAvaCore = engines is List &&
+              engines.any((engine) => engine.toString() == avaCoreId);
+          if (hasAvaCore) {
+            await _tts.setEngine(avaCoreId);
+            _engine = avaCoreId;
+          } else {
+            final selected = await _tts.getDefaultEngine;
+            if (selected is String && selected.isNotEmpty) _engine = selected;
+          }
         } catch (_) {
-          // Older flutter_tts implementations may not expose engine details.
+          try {
+            final selected = await _tts.getDefaultEngine;
+            if (selected is String && selected.isNotEmpty) _engine = selected;
+          } catch (_) {}
         }
       }
       final languageAvailability = await _tts.isLanguageAvailable('fa-IR');
