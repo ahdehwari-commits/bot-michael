@@ -67,38 +67,16 @@ class MichaelVoiceService {
           _nativeFinished!.completeError(error);
         }
       });
-      _engine = 'موتور گفتار پیش‌فرض اندروید';
+      // Do not select AvaCore: the device reports repeated crashes for that
+      // separately installed engine. Use Android's currently selected system
+      // TTS engine; speakWithFallback() will switch to cloud speech on failure.
+      _engine = 'موتور پیش‌فرض سیستم اندروید';
       if (Platform.isAndroid) {
         try {
-          final engines = await _tts.getEngines;
-          final installed = engines is List
-              ? engines.map((value) => value.toString()).toList()
-              : <String>[];
-          const avaCorePackage = 'com.github.opscalehub.avacore';
-          if (installed.contains(avaCorePackage)) {
-            await _tts.setEngine(avaCorePackage);
-            final activeEngine = await _tts.getDefaultEngine;
-            if (activeEngine is String && activeEngine.isNotEmpty) {
-              _engine = activeEngine;
-            }
-            if (_engine != avaCorePackage) {
-              _ttsStatus =
-                  'درخواست انتخاب AvaCore ثبت شد، اما موتور فعال گزارش‌شده $_engine است؛ از موتور فعال سیستم استفاده می‌شود.';
-            } else {
-              _ttsStatus = 'موتور بومی AvaCore با موفقیت انتخاب و تأیید شد.';
-            }
-          } else {
-            final selected = await _tts.getDefaultEngine;
-            if (selected is String && selected.isNotEmpty) _engine = selected;
-            _ttsStatus =
-                'AvaCore نصب نیست؛ از موتور پیش‌فرض اندروید ($_engine) استفاده می‌شود.';
-          }
+          final selected = await _tts.getDefaultEngine;
+          if (selected is String && selected.isNotEmpty) _engine = selected;
         } catch (_) {
-          // Keep Android's current default if engine enumeration/selection fails.
-          try {
-            final selected = await _tts.getDefaultEngine;
-            if (selected is String && selected.isNotEmpty) _engine = selected;
-          } catch (_) {}
+          // Keep the descriptive system-default label if Android cannot report it.
         }
       }
       final languageAvailability = await _tts.isLanguageAvailable('fa-IR');
@@ -270,7 +248,7 @@ class MichaelVoiceService {
     }
   }
 
-  Future<void> stopSpeaking() => _tts.stop();
+  Future<void> stopSpeaking() async {\n    await _tts.stop();\n    await _cloudPlayer.stop();\n  }
 
   Future<void> dispose() async {
     await _recorder.dispose();
