@@ -92,10 +92,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     final normalized = _normalizeWakeText(value);
     // Speech recognition can return the wake name in several Persian forms.
     final match = RegExp(
-      r'(?:^|[\\s،,.!؟?])(مایکل|مایکال|مایک|میکائیل)(?=$|[\\s،,.!؟?])',
+      r'(?:^|[\s،,.!؟?])(مایکل|مایکال|مایک|میکائیل)(?=$|[\s،,.!؟?])',
     ).firstMatch(normalized);
     if (match == null) return null;
-    return normalized.substring(match.end).replaceFirst(RegExp(r'^[،,.!؟?\\s]+'), '').trim();
+    return normalized.substring(match.end).replaceFirst(RegExp(r'^[،,.!؟?\s]+'), '').trim();
   }
 
   Future<void> _setContinuousEnabled(bool enabled) async {
