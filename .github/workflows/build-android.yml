@@ -3,7 +3,7 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, michael-android-native-memory-20261128]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
