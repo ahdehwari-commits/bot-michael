@@ -9,6 +9,9 @@ class MichaelContinuousVoiceService {
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _initialized = false;
   bool _disposed = false;
+  String _localeId = 'fa_IR';
+
+  String get localeId => _localeId;
 
   bool get isListening => _speech.isListening;
 
@@ -23,6 +26,20 @@ class MichaelContinuousVoiceService {
       onError: (error) => onError(error.errorMsg),
       debugLogging: false,
     );
+    if (!_initialized) return false;
+
+    // Use the exact locale identifier reported by Android. Different
+    // recognizer versions expose Persian as fa_IR or fa-IR.
+    try {
+      final availableLocales = await _speech.locales();
+      final persian = availableLocales.where((locale) {
+        final id = locale.localeId.toLowerCase().replaceAll('_', '-');
+        return id == 'fa-ir' || id.startsWith('fa-');
+      }).toList();
+      if (persian.isNotEmpty) _localeId = persian.first.localeId;
+    } catch (_) {
+      // Keep the Android-compatible fallback identifier.
+    }
     return _initialized;
   }
 
@@ -31,7 +48,7 @@ class MichaelContinuousVoiceService {
   }) async {
     if (_disposed || !_initialized || _speech.isListening) return;
     await _speech.listen(
-      localeId: 'fa_IR',
+      localeId: _localeId,
       listenFor: const Duration(seconds: 50),
       pauseFor: const Duration(seconds: 5),
       partialResults: true,
