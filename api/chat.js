@@ -36,9 +36,9 @@ module.exports = async function handler(req, res) {
   const memories = Array.isArray(body.memories)
     ? body.memories.filter((item) => typeof item === "string").map((item) => item.trim().slice(0, 500)).filter(Boolean).slice(-40)
     : [];
-  const memoryText = memories.join("\\n").slice(0, 6000);
+  const memoryText = memories.join("\n").slice(0, 6000);
   const systemPromptWithMemory = memoryText
-    ? systemPrompt + "\\n\\nحافظهٔ بلندمدت و تأییدشدهٔ مایکل دربارهٔ کاربر (به این اطلاعات توجه کن و آن‌ها را در پاسخ‌های مرتبط به خاطر داشته باش):\\n" + memoryText + "\\n\\nاگر کاربر خواست موردی را به خاطر بسپاری، فقط وقتی آن مورد در حافظهٔ ارسالی یا نتیجهٔ ذخیره‌سازی موجود است ادعای ذخیره‌شدن کن. اگر اطلاعاتی در حافظه نیست، صادقانه بگو نمی‌دانی."
+    ? systemPrompt + "\n\nحافظهٔ بلندمدت و تأییدشدهٔ مایکل دربارهٔ کاربر (به این اطلاعات توجه کن و آن‌ها را در پاسخ‌های مرتبط به خاطر داشته باش):\n" + memoryText + "\n\nاگر کاربر خواست موردی را به خاطر بسپاری، فقط وقتی آن مورد در حافظهٔ ارسالی یا نتیجهٔ ذخیره‌سازی موجود است ادعای ذخیره‌شدن کن. اگر اطلاعاتی در حافظه نیست، صادقانه بگو نمی‌دانی."
     : systemPrompt;
   async function fetchWithTimeout(url, options, timeoutMs) {
     const controller = new AbortController();
