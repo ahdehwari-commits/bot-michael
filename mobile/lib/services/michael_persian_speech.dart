@@ -1,7 +1,23 @@
 import 'package:shared_preferences/shared_preferences.dart';
 class MichaelPersianSpeech {
+ static final Map<String,String> _customPhrases = <String,String>{};
+ static const _phraseKey = 'michael_local_command_phrases_v1';
+ static Future<void> loadCustomPhrases() async {
+  final p=await SharedPreferences.getInstance();
+  final stored=p.getStringList(_phraseKey)??const <String>[];
+  _customPhrases.clear();
+  for(final row in stored){final parts=row.split('|');if(parts.length==2)_customPhrases[parts[0]]=parts[1];}
+ }
+ static Map<String,String> get customPhrases=>Map.unmodifiable(_customPhrases);
+ static Future<void> addCustomPhrase(String phrase,String canonical) async {
+  final key=normalize(phrase);if(key.isEmpty||key.length>60)throw ArgumentError('عبارت تمرینی معتبر نیست.');
+  _customPhrases[key]=canonical;await _saveCustomPhrases();
+ }
+ static Future<void> removeCustomPhrase(String phrase) async { _customPhrases.remove(normalize(phrase));await _saveCustomPhrases(); }
+ static Future<void> _saveCustomPhrases() async {final p=await SharedPreferences.getInstance();await p.setStringList(_phraseKey,_customPhrases.entries.map((e)=>'${e.key}|${e.value}').toList());}
  static String normalize(String value) {
   var t=value.replaceAll('ي','ی').replaceAll('ك','ک').replaceAll(RegExp(r'[\u064B-\u065F\u0670]'),'').replaceAll('‌',' ').replaceAll(RegExp(r'\s+'),' ').trim().toLowerCase();
+  if(_customPhrases.containsKey(t))return _customPhrases[t]!;
   const m={'وایسا':'توقف','وایستا':'توقف','نگه دار':'توقف','نگهش دار':'توقف','برو جلو':'حرکت به جلو','بیا جلو':'حرکت به جلو','برو عقب':'حرکت به عقب','راه بیفت':'حرکت به جلو','بزن بریم':'حرکت به جلو','نیم دور':'چرخش ۱۸۰ درجه','یه دور کامل':'چرخش ۳۶۰ درجه','یه ربع دور':'چرخش ۹۰ درجه'};
   for(final e in m.entries){t=t.replaceAll(e.key,e.value);} return t.replaceAll(RegExp(r'\s+'),' ').trim();
  }
