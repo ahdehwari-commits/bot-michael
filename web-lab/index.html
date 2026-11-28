@@ -49,10 +49,15 @@ video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1p
 <div class="object"><b>🛋 میز</b>جهت نمونه: راست · فاصله: ۲ متر</div>
 <div class="object"><b>🛏 بالش</b>جهت نمونه: چپ · فاصله: ۰٫۸ متر</div>
 <div class="object"><b>📺 تلویزیون</b>جهت نمونه: روبه‌رو · فاصله: ۲٫۵ متر</div>
-<div class="object"><b>⚠ مانع</b>کلاس عمومی مانع · فاصله نامشخص</div>
+<div class="object"><b>🧱 دیوار</b>سطح بزرگ ثابت · مانع قطعی در مسیر</div>
+<div class="object"><b>🚪 درِ بسته</b>چهارچوب و سطح در · عبور ممنوع تا تأیید باز بودن</div>
+<div class="object"><b>🚪 درِ باز</b>دهانه قابل عبور احتمالی · عرض و آستانه باید بررسی شود</div>
+<div class="object"><b>📦 مانع ناشناخته</b>شیء بدون برچسب · توقف و بررسی بیشتر</div>
+<div class="object"><b>📐 گوشه و چهارچوب</b>لبه‌های ثابت محیط · نیازمند نقشه‌سازی</div>
 </div>
-<div class="hint">اعداد بالا صرفاً داده آزمایشی‌اند. عمق واقعی از تصویر هنوز محاسبه نمی‌شود.</div>
-</div>
+<div class="row" style="margin-top:9px"><button class="warn" id="scanScene">اسکن صحنه آزمایشی</button><button id="unknownTest">افزودن مانع ناشناخته</button></div>
+<div class="status" id="obstacleState" style="margin-top:8px">ایمنی: هنوز صحنه اسکن نشده است.</div>
+<div class="hint">این موارد در حال حاضر سناریوی شبیه‌سازی‌اند؛ تشخیص واقعی دیوار، در و مانع از دوربین هنوز نیازمند مدل بینایی و آزمون میدانی است.</div>
 <div class="card full">
 <h2>تمرین محلی واژه‌ها و عبارت‌های مایکل</h2>
 <div class="row"><input id="alias" placeholder="عبارت بیدارباش جایگزین؛ مثلاً مایکل جان"><button id="addAlias">افزودن بیدارباش</button></div>
@@ -62,7 +67,7 @@ video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1p
 </div>
 <div class="card full"><h2>گزارش آزمایش</h2><div class="log" id="log">آزمایشگاه آماده است.</div></div>
 </section>
-<div class="footer">Michael Web Lab · PWA سبک · نسخه 0.1.0 · بدون کتابخانه یا مدل حجیم خارجی</div>
+<div class="footer">Michael Web Lab · PWA سبک · نسخه 0.1.1 · سناریوی ساختار محیط و موانع</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);const STORE='michael_web_lab_v1';let state={heading:0,moving:false,speaking:true,aliases:['مایکل','مایکال','مایک','میکائیل'],phrases:{},logs:[]};let timer=null,stream=null,recognition=null,gyroHandler=null,waitingForCommand=false,wakeTimeout=null;
@@ -74,10 +79,19 @@ function render(){ $('heading').textContent=Math.round(state.heading)+'°';$('mo
 function say(s){if(!state.speaking||!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(s);u.lang='fa-IR';speechSynthesis.cancel();speechSynthesis.speak(u);}
 function stop(){if(timer)clearInterval(timer);timer=null;state.moving=false;$('target').textContent='—';render();log('توقف مجازی؛ همه خروجی‌های شبیه‌سازی آزاد شدند.');}
 function rotate(deg){stop();const start=state.heading,target=(start+deg)%360;let elapsed=0;state.moving=true;$('target').textContent=deg+'°';render();timer=setInterval(()=>{elapsed+=50;const p=Math.min(1,elapsed/Math.max(450,deg*18));state.heading=(start+deg*p)%360;render();if(p>=1){clearInterval(timer);timer=null;state.moving=false;$('target').textContent='رسید';render();log('چرخش '+deg+' درجه در شبیه‌ساز کامل شد.');say('چرخش تمام شد');}},50);log('شروع چرخش مجازی '+deg+' درجه');}
-function search(){stop();const start=state.heading;let n=0;state.moving=true;$('target').textContent='اسکن ۳۶۰°';render();timer=setInterval(()=>{n++;state.heading=(start+n*4)%360;render();if(n>=59){clearInterval(timer);timer=null;state.moving=false;$('target').textContent='پایان اسکن';render();log('اسکن مجازی کامل شد؛ شخص نمونه در زاویه '+Math.round((start+236)%360)+' درجه دیده شد.');say('یک شخص پیدا کردم؛ این فقط نتیجه صحنه شبیه‌سازی است.');}},70);}
+const demoObstacles=[
+ {name:'دیوار روبه‌رو',kind:'wall',distance:2.4,risk:'high',note:'سطح ثابت بزرگ؛ مسیر مستقیم مسدود'},
+ {name:'درِ بسته سمت راست',kind:'closed-door',distance:1.7,risk:'high',note:'عبور ممنوع؛ باز بودن تأیید نشده'},
+ {name:'درگاه باز سمت چپ',kind:'open-door',distance:2.1,risk:'medium',note:'دهانه احتمالی؛ عرض و آستانه نامشخص'},
+ {name:'مانع ناشناخته روی زمین',kind:'unknown',distance:0.65,risk:'critical',note:'نوع شیء نامشخص؛ توقف و بررسی لازم'},
+ {name:'گوشه دیوار',kind:'corner',distance:1.3,risk:'high',note:'لبه ثابت محیط'}
+];
+function scanScene(){const rows=demoObstacles.map(o=>o.name+' · '+o.distance+' متر · '+o.note);$('obstacleState').textContent='ایمنی شبیه‌سازی: مسیر مستقیم مسدود است؛ مانع ناشناخته در ۰٫۶۵ متری. حرکت خودکار مجاز نیست.';log('اسکن سناریو: '+rows.join(' | '));say('یک دیوار، یک در بسته، یک درگاه باز و یک مانع ناشناخته پیدا کردم. مسیر مستقیم امن نیست.');}
+function addUnknown(){demoObstacles.push({name:'مانع ناشناخته جدید',kind:'unknown',distance:0.9,risk:'critical',note:'به‌عنوان مانع ناشناخته ثبت شد'});$('obstacleState').textContent='هشدار: مانع ناشناخته جدید ثبت شد؛ توقف فرضی فعال است.';log('مانع ناشناخته به سناریوی آزمایش اضافه شد.');}
+function search(){stop();const start=state.heading;let n=0;state.moving=true;$('target').textContent='اسکن ۳۶۰°';render();timer=setInterval(()=>{n++;state.heading=(start+n*4)%360;render();if(n>=59){clearInterval(timer);timer=null;state.moving=false;$('target').textContent='پایان اسکن';render();log('اسکن مجازی کامل شد؛ شخص نمونه در زاویه '+Math.round((start+236)%360)+' درجه دیده شد. موانع سناریو نیز باید جداگانه بررسی شوند.');say('یک شخص پیدا کردم؛ این فقط نتیجه صحنه شبیه‌سازی است.');}},70);}
 function parse(s){let t=norm(s);for(const [k,v] of Object.entries(state.phrases))if(t===norm(k))t=norm(v);if(/نرو|نچرخ|حرکت نکن|انجام نده/.test(t))return null;if(/وایسا|وایستا|نگه دار|توقف|ایست|بایست|استپ/.test(t))return 'stop';if(/دنبال من بگرد|دنبالم بگرد|شخص را پیدا کن|آدم پیدا کن/.test(t))return 'search';if(/محیط را بررسی کن|چی می بینی|اشیا را شناسایی کن/.test(t))return 'scene';if(/360|۳۶۰|یه دور کامل|یک دور کامل/.test(t))return 'turn360';if(/180|۱۸۰|نیم دور/.test(t))return 'turn180';if(/45|۴۵/.test(t)&&/بچرخ|چرخ/.test(t))return 'turn45';if(/90|۹۰|ربع دور/.test(t)&&/بچرخ|چرخ/.test(t))return 'turn90';if(/جلو|راه بیفت/.test(t))return 'forward';if(/عقب/.test(t))return 'back';if(/به چپ|چپ بچرخ/.test(t))return 'left';if(/به راست|راست بچرخ/.test(t))return 'right';return null;}
 function run(s){const t=norm(s);const wake=state.aliases.find(a=>t.includes(norm(a)));if(wake){const rest=t.slice(t.indexOf(norm(wake))+norm(wake).length).trim();if(!rest){waitingForCommand=true;$('voiceState').textContent='مایکل بیدار شد؛ فرمانت را بگو.';log('کلمه بیدارباش شناسایی شد؛ منتظر فرمان بعدی هستم.');say('جانم؟');clearTimeout(wakeTimeout);wakeTimeout=setTimeout(()=>{waitingForCommand=false;$('voiceState').textContent='مهلت فرمان تمام شد؛ دوباره مایکل را صدا بزن.';},7000);return;}s=rest;}else if(waitingForCommand){waitingForCommand=false;clearTimeout(wakeTimeout);s=t;}const c=parse(s);if(!c){log('فرمان شناخته نشد یا به دلیل عبارت منفی رد شد: '+s);say('این فرمان را درست متوجه نشدم؛ یک بار دیگر می‌گی؟');return;}if(c==='stop'){stop();say('متوقف شدم');return;}if(c==='search'){search();return;}if(c==='scene'){log('درخواست بررسی صحنه؛ داده‌های اشیای نمایش‌داده‌شده نمونه هستند.');say('در مدل آزمایشی یک شخص، میز، صندلی، بالش و تلویزیون وجود دارد.');return;}if(c.startsWith('turn')){rotate(Number(c.slice(4)));return;}if(c==='forward'||c==='back'||c==='left'||c==='right'){log('فرمان '+c+' فقط ثبت شد؛ حرکت خطی در شبیه‌ساز ساده هنوز اجرا نمی‌شود.');say('فرمان ثبت شد؛ سخت‌افزار متصل نیست.');}}
-$('send').onclick=()=>{const s=$('command').value.trim();if(s){run(s);$('command').value='';}};$('command').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('send').click();}});document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>run(b.dataset.cmd));document.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>rotate(Number(b.dataset.turn)));$('stop').onclick=stop;$('scan').onclick=search;$('speakBtn').onclick=()=>{state.speaking=!state.speaking;render();save();};
+$('send').onclick=()=>{const s=$('command').value.trim();if(s){run(s);$('command').value='';}};$('command').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('send').click();}});document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>run(b.dataset.cmd));document.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>rotate(Number(b.dataset.turn)));$('stop').onclick=stop;$('scan').onclick=search;$('scanScene').onclick=scanScene;$('unknownTest').onclick=addUnknown;$('speakBtn').onclick=()=>{state.speaking=!state.speaking;render();save();};
 $('addAlias').onclick=()=>{const v=$('alias').value.trim();if(v&&!state.aliases.includes(norm(v))){state.aliases.push(norm(v));$('alias').value='';save();render();log('عبارت بیدارباش محلی افزوده شد.');}};
 $('addPhrase').onclick=()=>{const k=$('phrase').value.trim(),v=$('meaning').value;if(k){const map={forward:'برو جلو',stop:'وایسا',turn90:'۹۰ درجه بچرخ',search:'دنبال من بگرد',scene:'محیط را بررسی کن'};state.phrases[norm(k)]=map[v];$('phrase').value='';save();render();log('عبارت تمرینی محلی ذخیره شد.');}};
 $('listenBtn').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('voiceState').textContent='تشخیص گفتار این مرورگر پشتیبانی نمی‌شود.';return;}if(recognition){recognition.stop();recognition=null;$('listenBtn').textContent='🎙 شروع شنیدن';$('voiceState').textContent='شنونده خاموش است.';return;}recognition=new SR();recognition.lang='fa-IR';recognition.continuous=true;recognition.interimResults=false;recognition.onresult=e=>{const text=e.results[e.results.length-1][0].transcript;$('voiceState').textContent='شنیده شد: '+text;log('گفتار تشخیص داده شد: '+text);run(text);};recognition.onerror=e=>$('voiceState').textContent='خطای تشخیص گفتار: '+e.error;recognition.onend=()=>{recognition=null;$('listenBtn').textContent='🎙 شروع شنیدن';};recognition.start();$('listenBtn').textContent='⏹ توقف شنیدن';$('voiceState').textContent='در حال شنیدن فارسی؛ صفحه را باز نگه دار.';};
