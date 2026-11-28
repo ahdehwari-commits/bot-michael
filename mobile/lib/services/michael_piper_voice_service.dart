@@ -61,7 +61,6 @@ class MichaelPiperVoiceService {
   String _selectedVoiceId = 'ganji';
   sherpa.OfflineTts? _tts;
   String? _loadedVoiceId;
-  String? _modelRoot;
   bool _phonemizerReady = false;
 
   String get selectedVoiceId => _selectedVoiceId;
@@ -97,8 +96,7 @@ class MichaelPiperVoiceService {
       _tts?.free();
       _tts = null;
       _loadedVoiceId = null;
-      _modelRoot = null;
-    }
+      }
   }
 
   Future<void> downloadVoice(
@@ -218,7 +216,6 @@ class MichaelPiperVoiceService {
     );
     _tts = sherpa.OfflineTts(config);
     _loadedVoiceId = _selectedVoiceId;
-    _modelRoot = dir.path;
   }
 
   Future<void> speak(String text) async {
@@ -278,6 +275,10 @@ class MichaelPiperVoiceService {
       data.setInt16(44 + i * 2, value, Endian.little);
     }
     return bytes;
+  }
+
+  Future<void> stop() async {
+    await _player.stop();
   }
 
   Future<void> dispose() async {
