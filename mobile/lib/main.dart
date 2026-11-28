@@ -595,7 +595,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                       return DropdownMenuItem<String>(
                         value: option.id,
                         child: Text(
-                          '${option.name} · ${installed ? 'نصب شده' : 'حدود ۶۴ مگابایت'}',
+                          '${option.name} · ${installed ? 'نصب شده' : 'حدود ۶۷ مگابایت'}',
                           overflow: TextOverflow.ellipsis,
                         ),
                       );
