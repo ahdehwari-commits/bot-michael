@@ -132,7 +132,7 @@ class MichaelPiperVoiceService {
         await for (final chunk in response.stream) {
           sink.add(chunk);
           received += chunk.length;
-          onProgress((received / total).clamp(0.0, 1.0));
+          onProgress((received / total).clamp(0.0, 1.0).toDouble());
         }
       } finally {
         await sink.flush();
