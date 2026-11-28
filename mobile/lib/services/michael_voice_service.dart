@@ -272,7 +272,11 @@ class MichaelVoiceService {
     }
   }
 
-  Future<void> stopSpeaking() async {\n    await _tts.stop();\n    await _cloudPlayer.stop();\n  }
+  Future<void> stopSpeaking() async {
+    await _tts.stop();
+    await _cloudPlayer.stop();
+    await _localVoices.stop();
+  }
 
   Future<void> dispose() async {
     await _recorder.dispose();
