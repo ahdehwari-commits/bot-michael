@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'services/michael_ai_client.dart';
+import 'services/michael_memory_service.dart';
+import 'services/michael_continuous_voice_service.dart';
 import 'services/michael_voice_service.dart';
 import 'services/robot_command_parser.dart';
 
@@ -37,18 +41,33 @@ class MichaelHomePage extends StatefulWidget {
 
 class _MichaelHomePageState extends State<MichaelHomePage> {
   final MichaelVoiceService _voice = MichaelVoiceService();
+  final MichaelContinuousVoiceService _continuousVoice = MichaelContinuousVoiceService();
   final MichaelAiClient _ai = MichaelAiClient();
+  final MichaelMemoryService _memory = MichaelMemoryService();
   final TextEditingController _message = TextEditingController();
+  final TextEditingController _memoryKey = TextEditingController();
+  bool _memoryConnected = false;
+  String _memoryStatus = 'حافظه هنوز متصل نشده است';
 
   bool _recording = false;
   bool _busy = false;
   bool _voiceRepliesEnabled = true;
   bool _listeningEnabled = true;
   bool _testingVoice = false;
+  bool _continuousEnabled = false;
+  bool _wakeArmed = false;
+  bool _ignoreWakeEcho = false;
+  Timer? _continuousRestartTimer;
+  bool _handlingContinuousResult = false;
+  final List<Map<String, String>> _conversationHistory = [];
   String _status = 'مایکل آماده است';
   String _transcript = '';
   String _answer = '';
   String _voiceDiagnostic = 'برای بررسی موتور گفتار، دکمه آزمایش صدا را بزن.';
+  String _selectedLocalVoice = 'ganji';
+  final Set<String> _installedLocalVoices = <String>{};
+  bool _downloadingLocalVoice = false;
+  double _voiceDownloadProgress = 0;
 
   Future<void> _copyVoiceDiagnostic() async {
     final report = 'گزارش عیب‌یابی صدای مایکل\n'
@@ -63,15 +82,185 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   Future<void> _speakAnswer(String text) async {
     if (!_voiceRepliesEnabled) return;
+    final played = await _voice.speakWithFallback(text);
+    if (!mounted) return;
+    setState(() {
+      _voiceDiagnostic = _voice.ttsStatus;
+      if (!played) _status = 'صدا پخش نشد؛ پاسخ متنی حفظ شد و مکالمه ادامه می‌یابد';
+    });
+  }
+
+  String _normalizeWakeText(String value) => value
+      .replaceAll('ي', 'ی')
+      .replaceAll('ك', 'ک')
+      .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
+      .replaceAll('‌', ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  String? _afterWakeWord(String value) {
+    final normalized = _normalizeWakeText(value);
+    // Speech recognition can return the wake name in several Persian forms.
+    final match = RegExp(
+      r'(?:^|[\s،,.!؟?])(مایکل|مایکال|مایک|میکائیل)(?=$|[\s،,.!؟?])',
+    ).firstMatch(normalized);
+    if (match == null) return null;
+    return normalized.substring(match.end).replaceFirst(RegExp(r'^[،,.!؟?\s]+'), '').trim();
+  }
+
+  Future<void> _setContinuousEnabled(bool enabled) async {
+    _continuousRestartTimer?.cancel();
+    if (!enabled) {
+      setState(() {
+        _continuousEnabled = false;
+        _wakeArmed = false;
+        _ignoreWakeEcho = false;
+        _status = 'مکالمهٔ دائمی خاموش شد';
+      });
+      await _continuousVoice.stop();
+      return;
+    }
     try {
-      await _voice.speak(text);
-      if (mounted) setState(() => _voiceDiagnostic = _voice.ttsStatus);
+      final available = await _continuousVoice.initialize(
+        onStatus: _onContinuousStatus,
+        onError: _onContinuousError,
+      );
+      if (!available) throw Exception('سرویس تشخیص گفتار فارسی روی این گوشی در دسترس نیست');
+      if (!mounted) return;
+      setState(() {
+        _continuousEnabled = true;
+        _wakeArmed = false;
+        _ignoreWakeEcho = false;
+        _status = 'آماده‌باش فعال شد؛ نام مایکل را صدا بزن';
+      });
+      await _listenContinuously();
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _voiceDiagnostic = 'پخش پاسخ ناموفق بود: $error';
-        _status = 'پاسخ متنی دریافت شد؛ پخش صدا ناموفق بود';
+        _continuousEnabled = false;
+        _status = 'فعال‌سازی مکالمهٔ دائمی ناموفق بود: $error';
       });
+    }
+  }
+
+  void _onContinuousStatus(String status) {
+    if (!mounted || !_continuousEnabled || _busy) return;
+    if (status == 'notListening' || status == 'done') {
+      _scheduleContinuousRestart();
+    }
+  }
+
+  void _onContinuousError(String error) {
+    if (!mounted || !_continuousEnabled) return;
+    setState(() => _status = 'اختلال شنیدن؛ تلاش برای اتصال مجدد: $error');
+    _scheduleContinuousRestart(delay: const Duration(seconds: 1));
+  }
+
+  void _scheduleContinuousRestart({Duration delay = const Duration(milliseconds: 650)}) {
+    if (!_continuousEnabled || _busy || _recording) return;
+    _continuousRestartTimer?.cancel();
+    _continuousRestartTimer = Timer(delay, () {
+      if (mounted && _continuousEnabled && !_busy) _listenContinuously();
+    });
+  }
+
+  Future<void> _listenContinuously() async {
+    if (!_continuousEnabled || _busy || _recording || _continuousVoice.isListening) return;
+    try {
+      await _continuousVoice.listen(onResult: _onContinuousResult);
+      if (mounted && _continuousEnabled && !_busy) {
+        setState(() => _status = _wakeArmed
+            ? 'مایکل بیدار است؛ فرمانت را بگو'
+            : 'در حالت آماده‌باش؛ بگو «مایکل»');
+      }
+    } catch (error) {
+      if (!mounted || !_continuousEnabled) return;
+      setState(() => _status = 'شنیدن قطع شد؛ اتصال مجدد انجام می‌شود: $error');
+      _scheduleContinuousRestart(delay: const Duration(seconds: 2));
+    }
+  }
+
+  void _onContinuousResult(String words, bool isFinal) {
+    if (!mounted || !_continuousEnabled || _busy || _handlingContinuousResult) return;
+    final text = _normalizeWakeText(words);
+    if (text.isEmpty) return;
+
+    // Wake names are often delivered first as an interim result by Android.
+    // Arm immediately on that partial result instead of waiting for the
+    // recognizer's final result (which may arrive several seconds later).
+    if (!_wakeArmed) {
+      final remainder = _afterWakeWord(text);
+      if (remainder == null) return;
+      if (remainder.isEmpty) {
+        if (!_wakeArmed) {
+          setState(() {
+            _wakeArmed = true;
+            _ignoreWakeEcho = !isFinal;
+            _status = 'جانم؛ فرمانت را بگو';
+          });
+        }
+        return;
+      }
+      // Never send an incomplete interim command to the AI.
+      if (!isFinal) return;
+      _processContinuousMessage(remainder);
+      return;
+    }
+
+    if (!isFinal) return;
+    if (_ignoreWakeEcho) {
+      _ignoreWakeEcho = false;
+      final wakeRemainder = _afterWakeWord(text);
+      if (wakeRemainder != null && wakeRemainder.isEmpty) return;
+    }
+    _processContinuousMessage(text);
+  }
+
+  Future<void> _processContinuousMessage(String text) async {
+    if (_handlingContinuousResult || text.trim().isEmpty) return;
+    _handlingContinuousResult = true;
+    _continuousRestartTimer?.cancel();
+    await _continuousVoice.stop();
+    if (!mounted) return;
+    setState(() {
+      _busy = true;
+      _wakeArmed = false;
+      _transcript = text;
+      _status = 'فرمان دریافت شد؛ مایکل در حال فکرکردن است...';
+    });
+    try {
+      final command = MichaelCommandParser.parse(text);
+      String response;
+      if (command != null) {
+        response = command.type == MichaelCommandType.stop
+            ? 'فرمان توقف شناسایی شد؛ اتصال سخت‌افزار هنوز فعال نیست.'
+            : 'فرمان شناسایی شد؛ اتصال کنترلر هنوز فعال نیست و حرکتی انجام نمی‌دهم.';
+      } else {
+        response = await _askMichael(text);
+      }
+      if (!mounted) return;
+      _conversationHistory.addAll([
+        {'role': 'user', 'content': text},
+        {'role': 'assistant', 'content': response},
+      ]);
+      if (_conversationHistory.length > 12) {
+        _conversationHistory.removeRange(0, _conversationHistory.length - 12);
+      }
+      setState(() {
+        _answer = response;
+        _status = 'پاسخ آماده شد؛ در حال پخش گفتار...';
+      });
+      await _speakAnswer(response);
+    } catch (error) {
+      if (mounted) setState(() => _status = 'خطای مکالمه: $error؛ آمادهٔ تلاش دوباره هستم');
+    } finally {
+      _handlingContinuousResult = false;
+      if (mounted) {
+        setState(() => _busy = false);
+        if (_continuousEnabled) {
+          _scheduleContinuousRestart(delay: const Duration(milliseconds: 800));
+        }
+      }
     }
   }
 
@@ -79,20 +268,137 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   void initState() {
     super.initState();
     _initializeVoice();
+    _initializeMemory();
+  }
+
+  Future<void> _initializeMemory() async {
+    try {
+      await _memory.initialize();
+      if (!mounted) return;
+      setState(() {
+        _memoryConnected = _memory.isConnected;
+        _memoryStatus = _memory.isConnected
+            ? 'حافظه متصل است؛ ${_memory.memories.length} مورد بارگذاری شد'
+            : 'برای همگام‌سازی حافظه، کد دسترسی را وارد کن';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _memoryStatus = 'حافظه در دسترس نیست؛ اتصال دوباره را امتحان کن: $error');
+    }
+  }
+
+  Future<void> _connectMemory() async {
+    try {
+      if (_memoryKey.text.trim().isNotEmpty) {
+        await _memory.connect(_memoryKey.text);
+        _memoryKey.clear();
+      } else if (_memory.isConnected) {
+        await _memory.load();
+      } else {
+        throw Exception('کد دسترسی حافظه را وارد کن.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _memoryConnected = true;
+        _memoryStatus = 'حافظه متصل است؛ ${_memory.memories.length} مورد ذخیره‌شده';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _memoryStatus = 'اتصال حافظه ناموفق بود: $error');
+    }
+  }
+
+  Future<String> _askMichael(String text) async {
+    final memoryItem = MichaelMemoryService.extractInstruction(text);
+    if (memoryItem != null && memoryItem.isNotEmpty) {
+      if (!_memory.isConnected) {
+        return 'برای اینکه این مورد بین دفعات و دستگاه‌ها به یادم بماند، ابتدا حافظهٔ بلندمدت را از بخش مربوط متصل کن.';
+      }
+      await _memory.remember(memoryItem);
+      if (mounted) {
+        setState(() {
+          _memoryConnected = true;
+          _memoryStatus = 'ذخیره شد؛ ${_memory.memories.length} مورد در حافظه';
+        });
+      }
+      return 'حتماً. این مورد را در حافظهٔ بلندمدتم ذخیره کردم و در گفت‌وگوهای بعدی هم به یاد خواهم داشت.';
+    }
+    return _ai.ask(text, history: _conversationHistory, memories: _memory.memories);
   }
 
   Future<void> _initializeVoice() async {
     try {
+      await _voice.initializeLocalVoices();
+      final selected = _voice.selectedLocalVoiceId;
+      final installed = <String>{};
+      for (final option in _voice.localVoices) {
+        if (await _voice.isLocalVoiceInstalled(option.id)) installed.add(option.id);
+      }
       await _voice.initialize();
-      if (mounted) setState(() => _voiceDiagnostic = _voice.ttsStatus);
+      if (mounted) {
+        setState(() {
+          _selectedLocalVoice = selected;
+          _installedLocalVoices
+            ..clear()
+            ..addAll(installed);
+          _voiceDiagnostic = _voice.ttsStatus;
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => _voiceDiagnostic = 'خطای آماده‌سازی صدا: $error');
     }
   }
 
+  Future<void> _selectLocalVoice(String id) async {
+    await _voice.selectLocalVoice(id);
+    if (!mounted) return;
+    setState(() {
+      _selectedLocalVoice = id;
+      _status = _installedLocalVoices.contains(id)
+          ? 'صدای انتخاب‌شده آماده است؛ از این پس گفتار آفلاین با همین صدا پخش می‌شود.'
+          : 'صدای انتخاب‌شده هنوز نصب نیست؛ آن را از همین بخش دانلود کن.';
+    });
+  }
+
+  Future<void> _downloadSelectedLocalVoice() async {
+    if (_downloadingLocalVoice || _installedLocalVoices.contains(_selectedLocalVoice)) return;
+    setState(() {
+      _downloadingLocalVoice = true;
+      _voiceDownloadProgress = 0;
+      _status = 'در حال دانلود مدل صدای فارسی؛ برنامه را نبند.';
+    });
+    try {
+      await _voice.downloadLocalVoice(
+        _selectedLocalVoice,
+        onProgress: (progress) {
+          if (mounted) setState(() => _voiceDownloadProgress = progress);
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _installedLocalVoices.add(_selectedLocalVoice);
+        _voiceDownloadProgress = 1;
+        _status = 'مدل دانلود و صحت‌سنجی شد؛ صدای آفلاین آمادهٔ استفاده است.';
+        _voiceDiagnostic = 'صدای آفلاین ${_voice.selectedLocalVoiceId} نصب شد؛ گفتار بعدی به‌صورت محلی تولید می‌شود.';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _status = 'دانلود صدا ناموفق بود: $error';
+          _voiceDiagnostic = 'خطای دانلود مدل صدا: $error';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingLocalVoice = false);
+    }
+  }
+
   @override
   void dispose() {
+    _continuousRestartTimer?.cancel();
+    _continuousVoice.dispose();
     _message.dispose();
+    _memoryKey.dispose();
     _voice.dispose();
     super.dispose();
   }
@@ -123,6 +429,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   Future<void> _setListeningEnabled(bool enabled) async {
     setState(() => _listeningEnabled = enabled);
+    if (!enabled && _continuousEnabled) await _setContinuousEnabled(false);
     if (!enabled && _recording) {
       await _voice.cancelListening();
       if (!mounted) return;
@@ -138,6 +445,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<void> _startRecording() async {
+    if (_continuousEnabled) {
+      setState(() => _status = 'مکالمهٔ دائمی فعال است؛ برای صحبت، نام «مایکل» را صدا بزن.');
+      return;
+    }
+    _continuousRestartTimer?.cancel();
     if (!_listeningEnabled) {
       setState(() => _status = 'ابتدا اجازه شنیدن را روشن کن');
       return;
@@ -184,7 +496,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         await _speakAnswer(response);
       } else {
         setState(() => _status = 'در حال پرسیدن از هوش مصنوعی...');
-        final response = await _ai.ask(text);
+        final response = await _askMichael(text);
         if (!mounted) return;
         setState(() {
           _answer = response;
@@ -196,31 +508,63 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       if (!mounted) return;
       setState(() => _status = 'خطا: $error');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        if (_continuousEnabled) _scheduleContinuousRestart();
+      }
     }
   }
 
   Future<void> _sendText() async {
     final text = _message.text.trim();
     if (text.isEmpty || _busy) return;
+    _continuousRestartTimer?.cancel();
+    // A previous TTS playback must never keep the chat locked.
+    await _voice.stopSpeaking();
+    if (_continuousEnabled) await _continuousVoice.stop();
+    if (!mounted) return;
+    _message.clear();
     setState(() {
       _busy = true;
       _status = 'در حال ارتباط با هوش مصنوعی...';
       _transcript = text;
     });
     try {
-      final response = await _ai.ask(text);
+      final response = await _askMichael(text);
       if (!mounted) return;
+      _conversationHistory.addAll([
+        {'role': 'user', 'content': text},
+        {'role': 'assistant', 'content': response},
+      ]);
+      if (_conversationHistory.length > 12) {
+        _conversationHistory.removeRange(0, _conversationHistory.length - 12);
+      }
       setState(() {
         _answer = response;
         _status = 'پاسخ متنی دریافت شد';
       });
-      await _speakAnswer(response);
+      final resumeWakeListening = _continuousEnabled;
+      final speechTask = _speakAnswer(response);
+      if (resumeWakeListening) {
+        // Keep the UI responsive while speaking; resume the microphone only
+        // after playback finishes so the recognizer does not hear its own voice.
+        unawaited(speechTask.whenComplete(() {
+          if (mounted && _continuousEnabled) {
+            _scheduleContinuousRestart(delay: const Duration(milliseconds: 700));
+          }
+        }));
+      } else {
+        // Text chat remains usable even if a speech engine hangs.
+        unawaited(speechTask);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() => _status = 'خطا: $error');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        // In continuous mode, the speech completion callback resumes listening.
+      }
     }
   }
 
@@ -288,14 +632,18 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                         : 'قطع کامل؛ ضبط میکروفون متوقف است'),
                   ),
                   const Divider(height: 1),
-                  ListTile(
+                  SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.hearing, color: Colors.orange),
-                    title: const Text('آماده‌باش با گفتن «مایکل»'),
-                    subtitle: const Text(
-                      'موتور بیدارباش محلی هنوز به برنامه اضافه و روی گوشی تأیید نشده؛ برای جلوگیری از شنود ناخواسته فعلاً غیرفعال است.',
+                    value: _continuousEnabled,
+                    onChanged: _busy ? null : _setContinuousEnabled,
+                    secondary: Icon(
+                      _continuousEnabled ? Icons.hearing : Icons.hearing_disabled,
+                      color: _continuousEnabled ? Colors.greenAccent : Colors.orange,
                     ),
-                    trailing: const Icon(Icons.lock_clock, color: Colors.orange),
+                    title: const Text('فعال‌سازی دائمی مکالمه'),
+                    subtitle: Text(_continuousEnabled
+                        ? 'فعال؛ بگو «مایکل» و سپس فرمانت را بیان کن. پس از پاسخ دوباره گوش می‌دهم.'
+                        : 'با روشن‌کردن این گزینه، مایکل در پیش‌زمینهٔ برنامه منتظر نام خودش می‌ماند.'),
                   ),
                 ],
               ),
@@ -310,6 +658,66 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                     _voiceDiagnostic,
                     textDirection: TextDirection.rtl,
                     style: const TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('انتخاب صدای آفلاین فارسی'),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    value: _selectedLocalVoice,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: _voice.localVoices.map((option) {
+                      final installed = _installedLocalVoices.contains(option.id);
+                      return DropdownMenuItem<String>(
+                        value: option.id,
+                        child: Text(
+                          '${option.name} · ${installed ? 'نصب شده' : 'حدود ۶۷ مگابایت'}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: _downloadingLocalVoice
+                        ? null
+                        : (id) {
+                            if (id != null) _selectLocalVoice(id);
+                          },
+                  ),
+                  const SizedBox(height: 8),
+                  if (_downloadingLocalVoice) ...[
+                    LinearProgressIndicator(value: _voiceDownloadProgress),
+                    const SizedBox(height: 4),
+                    Text(
+                      'دانلود: ${(_voiceDownloadProgress * 100).toStringAsFixed(0)}٪',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: (_downloadingLocalVoice ||
+                              _installedLocalVoices.contains(_selectedLocalVoice))
+                          ? null
+                          : _downloadSelectedLocalVoice,
+                      icon: _downloadingLocalVoice
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.download),
+                      label: Text(_installedLocalVoices.contains(_selectedLocalVoice)
+                          ? 'صدای انتخاب‌شده نصب است'
+                          : 'دانلود صدای انتخاب‌شده در مایکل'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'هر صدا جداگانه و فقط با درخواست تو دانلود می‌شود. پس از نصب، گفتار آن صدا بدون اینترنت کار می‌کند.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -356,6 +764,45 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                           : const Icon(Icons.record_voice_over),
                       label: const Text('آزمایش صدای فارسی مایکل'),
                     ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            _panel(
+              'حافظهٔ بلندمدت مایکل',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _memoryStatus,
+                    style: TextStyle(
+                      color: _memoryConnected ? Colors.lightGreenAccent : Colors.white70,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _memoryKey,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: const InputDecoration(
+                      hintText: 'کد دسترسی خصوصی حافظه',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _busy ? null : _connectMemory,
+                      icon: const Icon(Icons.cloud_sync),
+                      label: Text(_memoryConnected ? 'همگام‌سازی دوبارهٔ حافظه' : 'اتصال حافظهٔ موجود'),
+                    ),
+                  ),
+                  const Text(
+                    'اطلاعات در Supabase نگهداری می‌شود؛ کلید دسترسی فقط در فضای امن خود گوشی ذخیره می‌شود.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
                   ),
                 ],
               ),

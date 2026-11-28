@@ -2,8 +2,13 @@ name: Build Michael Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [michael-tts-platform-split-0.2.0]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/build-android.yml"
   push:
-    branches: [main]
+    branches: [michael-android-avacore-bridge-20261128]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
@@ -43,6 +48,9 @@ jobs:
               <queries>
                   <intent>
                       <action android:name="android.intent.action.TTS_SERVICE" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.speech.RecognitionService" />
                   </intent>
               </queries>
           """

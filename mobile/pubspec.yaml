@@ -13,6 +13,14 @@ dependencies:
   record: ^6.1.2
   path_provider: ^2.1.5
   flutter_tts: ^4.2.3
+  flutter_secure_storage: ^9.2.4
+  speech_to_text: ^7.3.0
+  audioplayers: ^6.5.0
+  sherpa_onnx: ^2.0.3
+  piper_phonemize: ^1.6.1
+  archive: ^4.0.7
+  crypto: ^3.0.6
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:
