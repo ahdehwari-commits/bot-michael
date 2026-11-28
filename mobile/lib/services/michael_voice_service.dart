@@ -63,10 +63,21 @@ class MichaelVoiceService {
           const avaCorePackage = 'com.github.opscalehub.avacore';
           if (installed.contains(avaCorePackage)) {
             await _tts.setEngine(avaCorePackage);
-            _engine = avaCorePackage;
+            final activeEngine = await _tts.getDefaultEngine;
+            if (activeEngine is String && activeEngine.isNotEmpty) {
+              _engine = activeEngine;
+            }
+            if (_engine != avaCorePackage) {
+              _ttsStatus =
+                  'درخواست انتخاب AvaCore ثبت شد، اما موتور فعال گزارش‌شده $_engine است؛ از موتور فعال سیستم استفاده می‌شود.';
+            } else {
+              _ttsStatus = 'موتور بومی AvaCore با موفقیت انتخاب و تأیید شد.';
+            }
           } else {
             final selected = await _tts.getDefaultEngine;
             if (selected is String && selected.isNotEmpty) _engine = selected;
+            _ttsStatus =
+                'AvaCore نصب نیست؛ از موتور پیش‌فرض اندروید ($_engine) استفاده می‌شود.';
           }
         } catch (_) {
           // Keep Android's current default if engine enumeration/selection fails.
