@@ -8,6 +8,8 @@ import 'services/michael_memory_service.dart';
 import 'services/michael_continuous_voice_service.dart';
 import 'services/michael_voice_service.dart';
 import 'services/robot_command_parser.dart';
+import 'services/michael_persian_speech.dart';
+import 'robot_lab_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -44,6 +46,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   final MichaelContinuousVoiceService _continuousVoice = MichaelContinuousVoiceService();
   final MichaelAiClient _ai = MichaelAiClient();
   final MichaelMemoryService _memory = MichaelMemoryService();
+  final MichaelWakePhraseProfile _wakeProfile = MichaelWakePhraseProfile();
   final TextEditingController _message = TextEditingController();
   final TextEditingController _memoryKey = TextEditingController();
   bool _memoryConnected = false;
@@ -90,23 +93,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     });
   }
 
-  String _normalizeWakeText(String value) => value
-      .replaceAll('ي', 'ی')
-      .replaceAll('ك', 'ک')
-      .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
-      .replaceAll('‌', ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+  String _normalizeWakeText(String value) => MichaelPersianSpeech.normalize(value);
 
-  String? _afterWakeWord(String value) {
-    final normalized = _normalizeWakeText(value);
-    // Speech recognition can return the wake name in several Persian forms.
-    final match = RegExp(
-      r'(?:^|[\s،,.!؟?])(مایکل|مایکال|مایک|میکائیل)(?=$|[\s،,.!؟?])',
-    ).firstMatch(normalized);
-    if (match == null) return null;
-    return normalized.substring(match.end).replaceFirst(RegExp(r'^[،,.!؟?\s]+'), '').trim();
+  Future<void> _loadWakeProfile() async {
+    try { await _wakeProfile.load(); } catch (_) { /* built-in aliases remain available */ }
   }
+
+  String? _afterWakeWord(String value) => _wakeProfile.remainderAfterWakeWord(value);
 
   Future<void> _setContinuousEnabled(bool enabled) async {
     _continuousRestartTimer?.cancel();
@@ -269,6 +262,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     super.initState();
     _initializeVoice();
     _initializeMemory();
+    _loadWakeProfile();
   }
 
   Future<void> _initializeMemory() async {
@@ -582,6 +576,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'آزمایشگاه شبیه‌سازی ربات',
+              icon: const Icon(Icons.precision_manufacturing_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const MichaelRobotLabPage()),
+              ),
+            ),
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 16),
               child: Icon(
