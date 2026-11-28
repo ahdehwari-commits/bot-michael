@@ -71,7 +71,7 @@ module.exports = async function handler(req, res) {
           contents,
           generationConfig: { temperature: 0.3, maxOutputTokens: 350 }
         })
-      }, 3200
+      }, 4500
     );
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
@@ -107,9 +107,10 @@ module.exports = async function handler(req, res) {
           { role: "user", content: message }
         ],
         temperature: 0.4,
-        max_completion_tokens: 350
+        reasoning_effort: "low",
+        max_completion_tokens: 700
       })
-    }, 4200);
+    }, 4500);
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
       const error = new Error(data.error?.message || "Groq request failed");
