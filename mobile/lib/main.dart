@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'services/michael_ai_client.dart';
+import 'services/michael_memory_service.dart';
 import 'services/michael_voice_service.dart';
 import 'services/robot_command_parser.dart';
 
@@ -38,7 +39,11 @@ class MichaelHomePage extends StatefulWidget {
 class _MichaelHomePageState extends State<MichaelHomePage> {
   final MichaelVoiceService _voice = MichaelVoiceService();
   final MichaelAiClient _ai = MichaelAiClient();
+  final MichaelMemoryService _memory = MichaelMemoryService();
   final TextEditingController _message = TextEditingController();
+  final TextEditingController _memoryKey = TextEditingController();
+  bool _memoryConnected = false;
+  String _memoryStatus = 'حافظه هنوز متصل نشده است';
 
   bool _recording = false;
   bool _busy = false;
@@ -79,6 +84,46 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   void initState() {
     super.initState();
     _initializeVoice();
+    _initializeMemory();
+  }
+
+  Future<void> _initializeMemory() async {
+    await _memory.initialize();
+    if (!mounted) return;
+    setState(() {
+      _memoryConnected = _memory.isConnected && _memory.memories.isNotEmpty;
+      _memoryStatus = _memory.isConnected
+          ? 'حافظه متصل است؛ ${_memory.memories.length} مورد بارگذاری شد'
+          : 'برای همگام‌سازی حافظه، کد دسترسی را وارد کن';
+    });
+  }
+
+  Future<void> _connectMemory() async {
+    try {
+      await _memory.connect(_memoryKey.text);
+      if (!mounted) return;
+      setState(() {
+        _memoryConnected = true;
+        _memoryStatus = 'حافظه متصل است؛ ${_memory.memories.length} مورد ذخیره‌شده';
+        _memoryKey.clear();
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _memoryStatus = 'اتصال حافظه ناموفق بود: $error');
+    }
+  }
+
+  Future<String> _askMichael(String text) async {
+    final memoryItem = MichaelMemoryService.extractInstruction(text);
+    if (memoryItem != null && memoryItem.isNotEmpty) {
+      if (!_memory.isConnected) {
+        return 'برای اینکه بتوانم این مورد را بین دفعات به خاطر بسپارم، ابتدا حافظهٔ بلندمدت را از بخش مربوط متصل کن.';
+      }
+      await _memory.remember(memoryItem);
+      if (mounted) setState(() => _memoryStatus = 'ذخیره شد؛ ${_memory.memories.length} مورد در حافظه');
+      return 'حتماً. این مورد را در حافظهٔ بلندمدتم ذخیره کردم و در گفت‌وگوهای بعدی هم به یاد خواهم داشت.';
+    }
+    return _ai.ask(text, memories: _memory.memories);
   }
 
   Future<void> _initializeVoice() async {
@@ -93,6 +138,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   @override
   void dispose() {
     _message.dispose();
+    _memoryKey.dispose();
     _voice.dispose();
     super.dispose();
   }
@@ -184,7 +230,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         await _speakAnswer(response);
       } else {
         setState(() => _status = 'در حال پرسیدن از هوش مصنوعی...');
-        final response = await _ai.ask(text);
+        final response = await _askMichael(text);
         if (!mounted) return;
         setState(() {
           _answer = response;
@@ -209,7 +255,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _transcript = text;
     });
     try {
-      final response = await _ai.ask(text);
+      final response = await _askMichael(text);
       if (!mounted) return;
       setState(() {
         _answer = response;
@@ -405,6 +451,39 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                     const SizedBox(height: 4),
                     Text(_answer),
                   ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            _panel(
+              'حافظهٔ بلندمدت مایکل',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_memoryStatus, style: const TextStyle(color: Colors.lightBlueAccent)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _memoryKey,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      hintText: 'کد دسترسی خصوصی حافظه',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _connectMemory,
+                      icon: const Icon(Icons.cloud_sync),
+                      label: Text(_memoryConnected ? 'همگام‌سازی دوباره حافظه' : 'اتصال حافظه'),
+                    ),
+                  ),
+                  Text('یادداشت‌ها: ${_memory.memories.length} از ۴۰؛ حداکثر ۵۰۰ نویسه برای هر مورد.',
+                    style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 4),
+                  const Text('کد دسترسی فقط روی همین گوشی ذخیره می‌شود؛ آن را در اختیار دیگران نگذارید.',
+                    style: TextStyle(fontSize: 12, color: Colors.white60)),
                 ],
               ),
             ),
