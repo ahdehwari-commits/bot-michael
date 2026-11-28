@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'services/michael_ai_client.dart';
+import 'services/michael_memory_service.dart';
 import 'services/michael_continuous_voice_service.dart';
 import 'services/michael_voice_service.dart';
 import 'services/robot_command_parser.dart';
@@ -42,7 +43,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   final MichaelVoiceService _voice = MichaelVoiceService();
   final MichaelContinuousVoiceService _continuousVoice = MichaelContinuousVoiceService();
   final MichaelAiClient _ai = MichaelAiClient();
+  final MichaelMemoryService _memory = MichaelMemoryService();
   final TextEditingController _message = TextEditingController();
+  final TextEditingController _memoryKey = TextEditingController();
+  bool _memoryConnected = false;
+  String _memoryStatus = 'حافظه هنوز متصل نشده است';
 
   bool _recording = false;
   bool _busy = false;
@@ -231,7 +236,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             ? 'فرمان توقف شناسایی شد؛ اتصال سخت‌افزار هنوز فعال نیست.'
             : 'فرمان شناسایی شد؛ اتصال کنترلر هنوز فعال نیست و حرکتی انجام نمی‌دهم.';
       } else {
-        response = await _ai.ask(text, history: _conversationHistory);
+        response = await _askMichael(text);
       }
       if (!mounted) return;
       _conversationHistory.addAll([
@@ -263,6 +268,62 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   void initState() {
     super.initState();
     _initializeVoice();
+    _initializeMemory();
+  }
+
+  Future<void> _initializeMemory() async {
+    try {
+      await _memory.initialize();
+      if (!mounted) return;
+      setState(() {
+        _memoryConnected = _memory.isConnected;
+        _memoryStatus = _memory.isConnected
+            ? 'حافظه متصل است؛ ${_memory.memories.length} مورد بارگذاری شد'
+            : 'برای همگام‌سازی حافظه، کد دسترسی را وارد کن';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _memoryStatus = 'حافظه در دسترس نیست؛ اتصال دوباره را امتحان کن: $error');
+    }
+  }
+
+  Future<void> _connectMemory() async {
+    try {
+      if (_memoryKey.text.trim().isNotEmpty) {
+        await _memory.connect(_memoryKey.text);
+        _memoryKey.clear();
+      } else if (_memory.isConnected) {
+        await _memory.load();
+      } else {
+        throw Exception('کد دسترسی حافظه را وارد کن.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _memoryConnected = true;
+        _memoryStatus = 'حافظه متصل است؛ ${_memory.memories.length} مورد ذخیره‌شده';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _memoryStatus = 'اتصال حافظه ناموفق بود: $error');
+    }
+  }
+
+  Future<String> _askMichael(String text) async {
+    final memoryItem = MichaelMemoryService.extractInstruction(text);
+    if (memoryItem != null && memoryItem.isNotEmpty) {
+      if (!_memory.isConnected) {
+        return 'برای اینکه این مورد بین دفعات و دستگاه‌ها به یادم بماند، ابتدا حافظهٔ بلندمدت را از بخش مربوط متصل کن.';
+      }
+      await _memory.remember(memoryItem);
+      if (mounted) {
+        setState(() {
+          _memoryConnected = true;
+          _memoryStatus = 'ذخیره شد؛ ${_memory.memories.length} مورد در حافظه';
+        });
+      }
+      return 'حتماً. این مورد را در حافظهٔ بلندمدتم ذخیره کردم و در گفت‌وگوهای بعدی هم به یاد خواهم داشت.';
+    }
+    return _ai.ask(text, history: _conversationHistory, memories: _memory.memories);
   }
 
   Future<void> _initializeVoice() async {
@@ -337,6 +398,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     _continuousRestartTimer?.cancel();
     _continuousVoice.dispose();
     _message.dispose();
+    _memoryKey.dispose();
     _voice.dispose();
     super.dispose();
   }
@@ -434,7 +496,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         await _speakAnswer(response);
       } else {
         setState(() => _status = 'در حال پرسیدن از هوش مصنوعی...');
-        final response = await _ai.ask(text, history: _conversationHistory);
+        final response = await _askMichael(text);
         if (!mounted) return;
         setState(() {
           _answer = response;
@@ -468,7 +530,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _transcript = text;
     });
     try {
-      final response = await _ai.ask(text, history: _conversationHistory);
+      final response = await _askMichael(text);
       if (!mounted) return;
       _conversationHistory.addAll([
         {'role': 'user', 'content': text},
@@ -702,6 +764,45 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                           : const Icon(Icons.record_voice_over),
                       label: const Text('آزمایش صدای فارسی مایکل'),
                     ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            _panel(
+              'حافظهٔ بلندمدت مایکل',
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _memoryStatus,
+                    style: TextStyle(
+                      color: _memoryConnected ? Colors.lightGreenAccent : Colors.white70,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _memoryKey,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: const InputDecoration(
+                      hintText: 'کد دسترسی خصوصی حافظه',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _busy ? null : _connectMemory,
+                      icon: const Icon(Icons.cloud_sync),
+                      label: Text(_memoryConnected ? 'همگام‌سازی دوبارهٔ حافظه' : 'اتصال حافظهٔ موجود'),
+                    ),
+                  ),
+                  const Text(
+                    'اطلاعات در Supabase نگهداری می‌شود؛ کلید دسترسی فقط در فضای امن خود گوشی ذخیره می‌شود.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
                   ),
                 ],
               ),
