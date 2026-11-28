@@ -17,3 +17,10 @@ This branch is a software-only model. No physical controller, HC-05, Arduino, ca
 - User-added wake aliases are stored locally; alias matching does not train acoustic recognition. Current speech_to_text listener is foreground-only, not true always-on offline wake detection.
 - Not implemented: Bluetooth SPP, Arduino firmware, real camera inference, depth calibration, background wake-word model, physical angle accuracy.
 - Test plan: parser unit tests, simulated motion/stop/search, A55 colloquial wake tests, then physical electrical measurements and watchdog verification before motor tests.
+
+
+## Vision geometry model added in 0.3.0
+- Camera calibration helper computes horizontal bearing from normalized image boxes.
+- Known-size pinhole range estimates are supported when object width and focal length are known.
+- Relative monocular depth converts to approximate meters only after reference-distance calibration.
+- These are geometry/calibration utilities, not an object-detection or depth neural network. Actual camera capture and ML inference remain pending.
