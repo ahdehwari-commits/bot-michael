@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -17,6 +19,9 @@ class MichaelVoiceService {
   final String baseUrl;
   final AudioRecorder _recorder = AudioRecorder();
   final FlutterTts _tts = FlutterTts();
+  final AudioPlayer _cloudPlayer = AudioPlayer();
+  Completer<void>? _nativeStarted;
+  Completer<void>? _nativeFinished;
   String? _recordingPath;
   Future<void>? _initialization;
   String _engine = 'نامشخص';
@@ -39,11 +44,14 @@ class MichaelVoiceService {
       }
       _tts.setStartHandler(() {
         _lastEngineEvent = 'رویداد شروع پخش دریافت شد';
-        _ttsStatus = 'در حال پخش صدا';
+        _ttsStatus = 'در حال پخش صدا با موتور بومی';
+        if (!(_nativeStarted?.isCompleted ?? true)) _nativeStarted!.complete();
       });
       _tts.setCompletionHandler(() {
         _lastEngineEvent = 'رویداد پایان پخش دریافت شد';
         _ttsStatus = 'پخش صدا تمام شد';
+        if (!(_nativeStarted?.isCompleted ?? true)) _nativeStarted!.complete();
+        if (!(_nativeFinished?.isCompleted ?? true)) _nativeFinished!.complete();
       });
       _tts.setCancelHandler(() {
         _lastEngineEvent = 'رویداد لغو پخش دریافت شد';
@@ -52,6 +60,9 @@ class MichaelVoiceService {
       _tts.setErrorHandler((message) {
         _lastEngineEvent = 'رویداد خطای موتور دریافت شد: $message';
         _ttsStatus = 'خطای موتور گفتار: $message';
+        final error = Exception('موتور $_engine خطا داد: $message');
+        if (!(_nativeStarted?.isCompleted ?? true)) _nativeStarted!.completeError(error);
+        if (!(_nativeFinished?.isCompleted ?? true)) _nativeFinished!.completeError(error);
       });
       _engine = 'موتور گفتار پیش‌فرض اندروید';
       if (Platform.isAndroid) {
@@ -105,7 +116,7 @@ class MichaelVoiceService {
     await initialize();
     _lastEngineEvent = 'در انتظار رویداد تازه از موتور';
     _ttsStatus = 'آزمایش تازه آغاز شد؛ هنوز شروع پخش تأیید نشده است';
-    await speak('سلام، من مایکل هستم. صدای فارسی من آماده است.');
+    await speakWithFallback('سلام، من مایکل هستم. صدای فارسی من آماده است.');
     await Future<void>.delayed(const Duration(seconds: 5));
     if (_lastEngineEvent == 'در انتظار رویداد تازه از موتور') {
       _ttsStatus = 'درخواست به موتور فرستاده شد، اما طی ۵ ثانیه رویداد شروع پخش دریافت نشد';
@@ -116,26 +127,80 @@ class MichaelVoiceService {
   Future<void> speak(String text) async {
     if (text.trim().isEmpty) return;
     await initialize();
+    await _tts.stop();
+    _nativeStarted = Completer<void>();
+    _nativeFinished = Completer<void>();
     try {
-      await _tts.stop();
-      // On Android, do not await the entire utterance here. Some engine/plugin
-      // combinations leave the plugin's speaking flag set while waiting for
-      // completion; the next request is then reported as result 0 (busy).
-      // Without awaitSpeakCompletion, flutter_tts returns 1 when the request
-      // is accepted, and its completion/error callbacks report playback state.
-      _ttsStatus = 'در حال ارسال متن فارسی به موتور $_engine';
-      // Request Android audio focus so the TTS engine can play through the
-      // normal media output path instead of competing with another audio owner.
+      _ttsStatus = 'در حال ارسال متن فارسی به موتور بومی $_engine';
       final result = await _tts.speak(text, focus: true);
-      // flutter_tts returns 1 when the request is accepted. A 0 can mean
-      // the plugin already has an active utterance; other values are failures.
       if (result != 1) {
         throw Exception('موتور $_engine درخواست پخش را نپذیرفت (کد: $result).');
       }
-      _ttsStatus = 'درخواست پخش با تمرکز صوتی و بلندی ۱۰۰٪ ارسال شد؛ منتظر تأیید شروع صدا';
+      // Do not treat an accepted request as successful playback. Wait for the
+      // native engine's actual start and completion callbacks.
+      await _nativeStarted!.future.timeout(const Duration(seconds: 4));
+      final playbackLimit = Duration(
+        seconds: (text.length ~/ 10 + 15).clamp(20, 65),
+      );
+      await _nativeFinished!.future.timeout(playbackLimit);
+      _ttsStatus = 'پخش کامل با موتور بومی $_engine تأیید شد';
     } catch (error) {
-      _ttsStatus = 'پخش فارسی ناموفق بود: $error';
+      _ttsStatus = 'پخش بومی ناموفق بود: $error';
       rethrow;
+    } finally {
+      _nativeStarted = null;
+      _nativeFinished = null;
+    }
+  }
+
+  Future<void> _speakCloud(String text) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/speech'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'text': text.trim()}),
+    ).timeout(const Duration(seconds: 25));
+    if (response.statusCode != 200) {
+      Map<String, dynamic> payload = {};
+      try {
+        final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+        if (decoded is Map<String, dynamic>) payload = decoded;
+      } catch (_) {}
+      throw Exception(payload['error'] ?? 'گفتار ابری ناموفق بود (کد ${response.statusCode})');
+    }
+    final bytes = response.bodyBytes;
+    if (bytes.length < 44 ||
+        String.fromCharCodes(bytes.sublist(0, 4)) != 'RIFF' ||
+        String.fromCharCodes(bytes.sublist(8, 12)) != 'WAVE') {
+      throw Exception('فایل WAV معتبر از سرویس گفتار ابری دریافت نشد');
+    }
+    await _cloudPlayer.stop();
+    final completed = _cloudPlayer.onPlayerComplete.first.timeout(
+      Duration(seconds: (text.length ~/ 10 + 20).clamp(25, 75)),
+    );
+    await _cloudPlayer.play(BytesSource(bytes));
+    await completed;
+  }
+
+  /// Native Android TTS is primary; Gemini cloud speech is the automatic
+  /// fallback. A failed pair never interrupts the text conversation loop.
+  Future<bool> speakWithFallback(String text) async {
+    if (text.trim().isEmpty) return true;
+    try {
+      await speak(text);
+      _ttsStatus = 'پخش بومی با موفقیت کامل شد';
+      return true;
+    } catch (nativeError) {
+      _ttsStatus = 'خطای موتور بومی؛ در حال سوییچ خودکار به گفتار ابری: $nativeError';
+      try {
+        await _speakCloud(text);
+        _ttsStatus = 'پخش با گفتار ابری Gemini پس از خطای موتور بومی موفق بود';
+        _lastEngineEvent = 'سوییچ خودکار از موتور بومی به گفتار ابری انجام شد';
+        return true;
+      } catch (cloudError) {
+        _ttsStatus = 'پخش بومی و ابری هر دو ناموفق بودند؛ مکالمه متنی ادامه می‌یابد. خطای بومی: $nativeError ؛ خطای ابری: $cloudError';
+        _lastEngineEvent = 'هر دو مسیر پخش صدا ناموفق شدند';
+        return false;
+      }
     }
   }
 
@@ -207,5 +272,6 @@ class MichaelVoiceService {
   Future<void> dispose() async {
     await _recorder.dispose();
     await _tts.stop();
+    await _cloudPlayer.dispose();
   }
 }
