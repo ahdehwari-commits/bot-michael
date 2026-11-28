@@ -83,7 +83,69 @@ try{Object.assign(state,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{}
 function save(){localStorage.setItem(STORE,JSON.stringify(state));}
 function log(s){state.logs.unshift(new Date().toLocaleTimeString('fa-IR')+' · '+s);state.logs=state.logs.slice(0,35);$('log').textContent=state.logs.join('\n');save();}
 function norm(s){return s.replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').replace(/[\u064B-\u065F\u0670]/g,'').replace(/‌/g,' ').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\s+/g,' ').trim().toLowerCase();}
-function renderVision(){const entries=state.visionLogs||[];$('visionCount').textContent=String(entries.length);$('visionLast').textContent=entries.length?new Date(entries[0].timestamp).toLocaleTimeString('fa-IR'):'—';$('visionStatus').textContent=entries.length?'ثبت‌شده':'آماده';$('visionReport').textContent=entries.length?entries.slice(0,18).map(e=>new Date(e.timestamp).toLocaleString('fa-IR')+' · '+e.source+' · '+e.label+' · امتیاز '+e.score+' · ناحیه '+(e.region||'نامشخص')+' · فاصله: '+(e.distance||'نامشخص')+' · '+e.note).join('\\n'):'هنوز گزارشی ثبت نشده است.';}\nfunction recordVision(entry){state.visionLogs=state.visionLogs||[];state.visionLogs.unshift({id:'v'+Date.now()+'-'+Math.random().toString(36).slice(2,7),timestamp:Date.now(),...entry});state.visionLogs=state.visionLogs.slice(0,250);save();renderVision();log('گزارش بینایی ثبت شد: '+entry.label+' ('+entry.source+')');}\nfunction analyzeFrame(){const video=$('camera');if(!stream||!video.videoWidth||!video.videoHeight){$('visionStatus').textContent='دوربین خاموش';recordVision({source:'camera',label:'تحلیل ناموفق',score:0,region:'—',distance:'نامشخص',note:'ابتدا دوربین را فعال کنید.'});return;}const w=96,h=64,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d',{willReadFrequently:true});try{ctx.drawImage(video,0,0,w,h);const px=ctx.getImageData(0,0,w,h).data,gray=new Float32Array(w*h);for(let i=0;i<w*h;i++)gray[i]=px[i*4]*.299+px[i*4+1]*.587+px[i*4+2]*.114;const cols=12,rows=8,cw=w/cols,ch=h/rows,cells=[];for(let gy=1;gy<rows-1;gy++)for(let gx=1;gx<cols-1;gx++){let edge=0,contrast=0,n=0;for(let y=Math.floor(gy*ch);y<Math.floor((gy+1)*ch);y++)for(let x=Math.floor(gx*cw);x<Math.floor((gx+1)*cw);x++){const i=y*w+x;edge+=Math.abs(gray[i+1]-gray[i-1])+Math.abs(gray[i+w]-gray[i-w]);contrast+=Math.abs(gray[i]-gray[i-1]);n++;}cells.push({gx,gy,score:Math.min(100,Math.round(edge/(Math.max(1,n)*2.8)*.72+contrast/Math.max(1,n)*.28))});}cells.sort((a,b)=>b.score-a.score);const picks=[];for(const c of cells){if(c.score<18)break;if(picks.every(p=>Math.abs(p.gx-c.gx)>1||Math.abs(p.gy-c.gy)>1))picks.push(c);if(picks.length===3)break;}if(!picks.length){recordVision({source:'camera heuristic',label:'فریم کم‌لبه/کم‌کنتراست',score:0,region:'کل تصویر',distance:'نامشخص',note:'کاندیدای واضحی با معیار ساده پیدا نشد؛ این به معنی خالی بودن مسیر نیست.'});return;}picks.forEach((p,i)=>recordVision({source:'camera heuristic',label:'کاندیدای بصری ناشناخته '+(i+1),score:p.score,region:'ستون '+(p.gx+1)+'، ردیف '+(p.gy+1)+' از شبکه ۱۲×۸',distance:'نامشخص',note:'ناحیه دارای لبه/کنتراست؛ هویت شیء و عمق از این تحلیل قابل تعیین نیست.'}));}catch(err){recordVision({source:'camera',label:'خطای تحلیل فریم',score:0,region:'—',distance:'نامشخص',note:String(err.message||err)});}}\nfunction downloadReport(content,type,name){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}\nfunction exportVisionJson(){downloadReport(JSON.stringify(state.visionLogs||[],null,2),'application/json;charset=utf-8','michael-vision-log.json');}\nfunction exportVisionCsv(){const rows=[['timestamp_iso','source','label','score','region','distance','note'],...(state.visionLogs||[]).map(e=>[new Date(e.timestamp).toISOString(),e.source,e.label,e.score,e.region,e.distance,e.note])];const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\\r\\n');downloadReport('\\uFEFF'+csv,'text/csv;charset=utf-8','michael-vision-log.csv');}\nfunction render(){ $('heading').textContent=Math.round(state.heading)+'°';$('motion').textContent=state.moving?'در حال حرکت':'متوقف';$('speakBtn').textContent='🔊 پاسخ صوتی: '+(state.speaking?'روشن':'خاموش');$('log').textContent=state.logs.join('\n')||'آزمایشگاه آماده است.'; $('training').textContent='بیدارباش‌ها: '+state.aliases.join('، ')+'\nعبارت‌های تمرینی: '+Object.entries(state.phrases).map(([k,v])=>k+' ← '+v).join(' | ');renderVision();}
+function renderVision(){
+ const entries=state.visionLogs||[];
+ $('visionCount').textContent=String(entries.length);
+ $('visionLast').textContent=entries.length?new Date(entries[0].timestamp).toLocaleTimeString('fa-IR'):'—';
+ $('visionStatus').textContent=entries.length?'ثبت‌شده':'آماده';
+ $('visionReport').textContent=entries.length?entries.slice(0,18).map(e=>new Date(e.timestamp).toLocaleString('fa-IR')+' · '+e.source+' · '+e.label+' · امتیاز '+e.score+' · ناحیه '+(e.region||'نامشخص')+' · فاصله: '+(e.distance||'نامشخص')+' · '+e.note).join('\n'):'هنوز گزارشی ثبت نشده است.';
+}
+function recordVision(entry){
+ state.visionLogs=state.visionLogs||[];
+ state.visionLogs.unshift({id:'v'+Date.now()+'-'+Math.random().toString(36).slice(2,7),timestamp:Date.now(),...entry});
+ state.visionLogs=state.visionLogs.slice(0,250);
+ save();renderVision();log('گزارش بینایی ثبت شد: '+entry.label+' ('+entry.source+')');
+}
+function analyzeFrame(){
+ const video=$('camera');
+ if(!stream||!video.videoWidth||!video.videoHeight){
+  $('visionStatus').textContent='دوربین خاموش';
+  recordVision({source:'camera',label:'تحلیل ناموفق',score:0,region:'—',distance:'نامشخص',note:'ابتدا دوربین را فعال کنید.'});
+  return;
+ }
+ const w=96,h=64,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ try{
+  ctx.drawImage(video,0,0,w,h);
+  const px=ctx.getImageData(0,0,w,h).data,gray=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++)gray[i]=px[i*4]*.299+px[i*4+1]*.587+px[i*4+2]*.114;
+  const cols=12,rows=8,cw=w/cols,ch=h/rows,cells=[];
+  for(let gy=1;gy<rows-1;gy++)for(let gx=1;gx<cols-1;gx++){
+   let edge=0,contrast=0,n=0;
+   for(let y=Math.floor(gy*ch);y<Math.floor((gy+1)*ch);y++)for(let x=Math.floor(gx*cw);x<Math.floor((gx+1)*cw);x++){
+    const i=y*w+x;
+    edge+=Math.abs(gray[i+1]-gray[i-1])+Math.abs(gray[i+w]-gray[i-w]);
+    contrast+=Math.abs(gray[i]-gray[i-1]);n++;
+   }
+   cells.push({gx,gy,score:Math.min(100,Math.round(edge/(Math.max(1,n)*2.8)*.72+contrast/Math.max(1,n)*.28))});
+  }
+  cells.sort((a,b)=>b.score-a.score);
+  const picks=[];
+  for(const c of cells){
+   if(c.score<18)break;
+   if(picks.every(p=>Math.abs(p.gx-c.gx)>1||Math.abs(p.gy-c.gy)>1))picks.push(c);
+   if(picks.length===3)break;
+  }
+  if(!picks.length){
+   recordVision({source:'camera heuristic',label:'فریم کم‌لبه/کم‌کنتراست',score:0,region:'کل تصویر',distance:'نامشخص',note:'کاندیدای واضحی با معیار ساده پیدا نشد؛ این به معنی خالی بودن مسیر نیست.'});
+   return;
+  }
+  picks.forEach((p,i)=>recordVision({source:'camera heuristic',label:'کاندیدای بصری ناشناخته '+(i+1),score:p.score,region:'ستون '+(p.gx+1)+'، ردیف '+(p.gy+1)+' از شبکه ۱۲×۸',distance:'نامشخص',note:'ناحیه دارای لبه/کنتراست؛ هویت شیء و عمق از این تحلیل قابل تعیین نیست.'}));
+ }catch(err){
+  recordVision({source:'camera',label:'خطای تحلیل فریم',score:0,region:'—',distance:'نامشخص',note:String(err.message||err)});
+ }
+}
+function downloadReport(content,type,name){
+ const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function exportVisionJson(){downloadReport(JSON.stringify(state.visionLogs||[],null,2),'application/json;charset=utf-8','michael-vision-log.json');}
+function exportVisionCsv(){
+ const rows=[['timestamp_iso','source','label','score','region','distance','note'],...(state.visionLogs||[]).map(e=>[new Date(e.timestamp).toISOString(),e.source,e.label,e.score,e.region,e.distance,e.note])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ downloadReport('\uFEFF'+csv,'text/csv;charset=utf-8','michael-vision-log.csv');
+}
+function render(){ $('heading').textContent=Math.round(state.heading)+'°';$('motion').textContent=state.moving?'در حال حرکت':'متوقف';$('speakBtn').textContent='🔊 پاسخ صوتی: '+(state.speaking?'روشن':'خاموش');$('log').textContent=state.logs.join('\n')||'آزمایشگاه آماده است.'; $('training').textContent='بیدارباش‌ها: '+state.aliases.join('، ')+'\nعبارت‌های تمرینی: '+Object.entries(state.phrases).map(([k,v])=>k+' ← '+v).join(' | ');renderVision();}
 function say(s){if(!state.speaking||!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(s);u.lang='fa-IR';speechSynthesis.cancel();speechSynthesis.speak(u);}
 function stop(){if(timer)clearInterval(timer);timer=null;state.moving=false;$('target').textContent='—';render();log('توقف مجازی؛ همه خروجی‌های شبیه‌سازی آزاد شدند.');}
 function rotate(deg){stop();const start=state.heading,target=(start+deg)%360;let elapsed=0;state.moving=true;$('target').textContent=deg+'°';render();timer=setInterval(()=>{elapsed+=50;const p=Math.min(1,elapsed/Math.max(450,deg*18));state.heading=(start+deg*p)%360;render();if(p>=1){clearInterval(timer);timer=null;state.moving=false;$('target').textContent='رسید';render();log('چرخش '+deg+' درجه در شبیه‌ساز کامل شد.');say('چرخش تمام شد');}},50);log('شروع چرخش مجازی '+deg+' درجه');}
