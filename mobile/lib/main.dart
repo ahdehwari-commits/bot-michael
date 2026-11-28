@@ -96,7 +96,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   String _normalizeWakeText(String value) => MichaelPersianSpeech.normalize(value);
 
   Future<void> _loadWakeProfile() async {
-    try { await _wakeProfile.load(); } catch (_) { /* built-in aliases remain available */ }
+    try { await _wakeProfile.load(); await MichaelPersianSpeech.loadCustomPhrases(); } catch (_) { /* built-in aliases remain available */ }
   }
 
   String? _afterWakeWord(String value) => _wakeProfile.remainderAfterWakeWord(value);
