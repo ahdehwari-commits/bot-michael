@@ -58,6 +58,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   String _transcript = '';
   String _answer = '';
   String _voiceDiagnostic = 'برای بررسی موتور گفتار، دکمه آزمایش صدا را بزن.';
+  String _selectedLocalVoice = 'ganji';
+  final Set<String> _installedLocalVoices = <String>{};
+  bool _downloadingLocalVoice = false;
+  double _voiceDownloadProgress = 0;
 
   Future<void> _copyVoiceDiagnostic() async {
     final report = 'گزارش عیب‌یابی صدای مایکل\n'
@@ -246,10 +250,68 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   Future<void> _initializeVoice() async {
     try {
+      await _voice.initializeLocalVoices();
+      final selected = _voice.selectedLocalVoiceId;
+      final installed = <String>{};
+      for (final option in _voice.localVoices) {
+        if (await _voice.isLocalVoiceInstalled(option.id)) installed.add(option.id);
+      }
       await _voice.initialize();
-      if (mounted) setState(() => _voiceDiagnostic = _voice.ttsStatus);
+      if (mounted) {
+        setState(() {
+          _selectedLocalVoice = selected;
+          _installedLocalVoices
+            ..clear()
+            ..addAll(installed);
+          _voiceDiagnostic = _voice.ttsStatus;
+        });
+      }
     } catch (error) {
       if (mounted) setState(() => _voiceDiagnostic = 'خطای آماده‌سازی صدا: $error');
+    }
+  }
+
+  Future<void> _selectLocalVoice(String id) async {
+    await _voice.selectLocalVoice(id);
+    if (!mounted) return;
+    setState(() {
+      _selectedLocalVoice = id;
+      _status = _installedLocalVoices.contains(id)
+          ? 'صدای انتخاب‌شده آماده است؛ از این پس گفتار آفلاین با همین صدا پخش می‌شود.'
+          : 'صدای انتخاب‌شده هنوز نصب نیست؛ آن را از همین بخش دانلود کن.';
+    });
+  }
+
+  Future<void> _downloadSelectedLocalVoice() async {
+    if (_downloadingLocalVoice || _installedLocalVoices.contains(_selectedLocalVoice)) return;
+    setState(() {
+      _downloadingLocalVoice = true;
+      _voiceDownloadProgress = 0;
+      _status = 'در حال دانلود مدل صدای فارسی؛ برنامه را نبند.';
+    });
+    try {
+      await _voice.downloadLocalVoice(
+        _selectedLocalVoice,
+        onProgress: (progress) {
+          if (mounted) setState(() => _voiceDownloadProgress = progress);
+        },
+      );
+      if (!mounted) return;
+      setState(() {
+        _installedLocalVoices.add(_selectedLocalVoice);
+        _voiceDownloadProgress = 1;
+        _status = 'مدل دانلود و صحت‌سنجی شد؛ صدای آفلاین آمادهٔ استفاده است.';
+        _voiceDiagnostic = 'صدای آفلاین ${_voice.selectedLocalVoiceId} نصب شد؛ گفتار بعدی به‌صورت محلی تولید می‌شود.';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _status = 'دانلود صدا ناموفق بود: $error';
+          _voiceDiagnostic = 'خطای دانلود مدل صدا: $error';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingLocalVoice = false);
     }
   }
 
@@ -517,6 +579,66 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                     _voiceDiagnostic,
                     textDirection: TextDirection.rtl,
                     style: const TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('انتخاب صدای آفلاین فارسی'),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    value: _selectedLocalVoice,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: _voice.localVoices.map((option) {
+                      final installed = _installedLocalVoices.contains(option.id);
+                      return DropdownMenuItem<String>(
+                        value: option.id,
+                        child: Text(
+                          '${option.name} · ${installed ? 'نصب شده' : 'حدود ۶۴ مگابایت'}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: _downloadingLocalVoice
+                        ? null
+                        : (id) {
+                            if (id != null) _selectLocalVoice(id);
+                          },
+                  ),
+                  const SizedBox(height: 8),
+                  if (_downloadingLocalVoice) ...[
+                    LinearProgressIndicator(value: _voiceDownloadProgress),
+                    const SizedBox(height: 4),
+                    Text(
+                      'دانلود: ${(_voiceDownloadProgress * 100).toStringAsFixed(0)}٪',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: (_downloadingLocalVoice ||
+                              _installedLocalVoices.contains(_selectedLocalVoice))
+                          ? null
+                          : _downloadSelectedLocalVoice,
+                      icon: _downloadingLocalVoice
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.download),
+                      label: Text(_installedLocalVoices.contains(_selectedLocalVoice)
+                          ? 'صدای انتخاب‌شده نصب است'
+                          : 'دانلود صدای انتخاب‌شده در مایکل'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'هر صدا جداگانه و فقط با درخواست تو دانلود می‌شود. پس از نصب، گفتار آن صدا بدون اینترنت کار می‌کند.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
                   Row(
