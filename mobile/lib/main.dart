@@ -142,7 +142,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   void _scheduleContinuousRestart({Duration delay = const Duration(milliseconds: 650)}) {
-    if (!_continuousEnabled || _busy) return;
+    if (!_continuousEnabled || _busy || _recording) return;
     _continuousRestartTimer?.cancel();
     _continuousRestartTimer = Timer(delay, () {
       if (mounted && _continuousEnabled && !_busy) _listenContinuously();
@@ -150,7 +150,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<void> _listenContinuously() async {
-    if (!_continuousEnabled || _busy || _continuousVoice.isListening) return;
+    if (!_continuousEnabled || _busy || _recording || _continuousVoice.isListening) return;
     try {
       await _continuousVoice.listen(onResult: _onContinuousResult);
       if (mounted && _continuousEnabled && !_busy) {
@@ -285,6 +285,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   Future<void> _setListeningEnabled(bool enabled) async {
     setState(() => _listeningEnabled = enabled);
+    if (!enabled && _continuousEnabled) await _setContinuousEnabled(false);
     if (!enabled && _recording) {
       await _voice.cancelListening();
       if (!mounted) return;
@@ -300,6 +301,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<void> _startRecording() async {
+    _continuousRestartTimer?.cancel();
     if (_continuousEnabled) await _continuousVoice.stop();
     if (!_listeningEnabled) {
       setState(() => _status = 'ابتدا اجازه شنیدن را روشن کن');
@@ -369,13 +371,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   Future<void> _sendText() async {
     final text = _message.text.trim();
     if (text.isEmpty || _busy) return;
+    _continuousRestartTimer?.cancel();
+    if (_continuousEnabled) await _continuousVoice.stop();
     setState(() {
       _busy = true;
       _status = 'در حال ارتباط با هوش مصنوعی...';
       _transcript = text;
     });
     try {
-      final response = await _ai.ask(text);
+      final response = await _ai.ask(text, history: _conversationHistory);
       if (!mounted) return;
       _conversationHistory.addAll([
         {'role': 'user', 'content': text},
