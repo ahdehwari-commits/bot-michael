@@ -28,7 +28,8 @@ jobs:
           });
           const source = html;
           for (const marker of [
-            'if(isAndroidChrome){',
+            '/* Android Chrome uses the same validated cloud WAV path',
+            "fetch('/api/speech'",
             "diag('tts_playback_started',{provider:'Android-local'",
             "diag('tts_playback_ended',{provider:'Android-local'",
             "scheduleWakeListening('answer-finished')"
