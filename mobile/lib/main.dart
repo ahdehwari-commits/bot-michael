@@ -301,8 +301,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<void> _startRecording() async {
+    if (_continuousEnabled) {
+      setState(() => _status = 'مکالمهٔ دائمی فعال است؛ برای صحبت، نام «مایکل» را صدا بزن.');
+      return;
+    }
     _continuousRestartTimer?.cancel();
-    if (_continuousEnabled) await _continuousVoice.stop();
     if (!_listeningEnabled) {
       setState(() => _status = 'ابتدا اجازه شنیدن را روشن کن');
       return;
