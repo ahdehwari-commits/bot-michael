@@ -1,0 +1,12 @@
+{
+  "name": "آزمایشگاه وب ربات مایکل",
+  "short_name": "مایکل",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "description": "آزمایشگاه سبک فرمان فارسی و شبیه‌سازی ربات مایکل"
+}
