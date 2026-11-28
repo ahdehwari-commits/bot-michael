@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "index.html"
+      - "web-lab/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 permissions:
@@ -27,6 +28,8 @@ jobs:
         run: |
           mkdir -p dist
           cp index.html dist/index.html
+          mkdir -p dist/lab
+          cp -R web-lab/. dist/lab/
           touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v5
         with:
