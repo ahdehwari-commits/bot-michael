@@ -51,6 +51,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   bool _testingVoice = false;
   bool _continuousEnabled = false;
   bool _wakeArmed = false;
+  bool _ignoreWakeEcho = false;
   Timer? _continuousRestartTimer;
   bool _handlingContinuousResult = false;
   final List<Map<String, String>> _conversationHistory = [];
@@ -108,6 +109,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       setState(() {
         _continuousEnabled = false;
         _wakeArmed = false;
+        _ignoreWakeEcho = false;
         _status = 'مکالمهٔ دائمی خاموش شد';
       });
       await _continuousVoice.stop();
@@ -123,6 +125,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       setState(() {
         _continuousEnabled = true;
         _wakeArmed = false;
+        _ignoreWakeEcho = false;
         _status = 'آماده‌باش فعال شد؛ نام مایکل را صدا بزن';
       });
       await _listenContinuously();
@@ -173,23 +176,37 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   void _onContinuousResult(String words, bool isFinal) {
-    if (!mounted || !_continuousEnabled || _busy || _handlingContinuousResult || !isFinal) return;
+    if (!mounted || !_continuousEnabled || _busy || _handlingContinuousResult) return;
     final text = _normalizeWakeText(words);
     if (text.isEmpty) return;
+
+    // Wake names are often delivered first as an interim result by Android.
+    // Arm immediately on that partial result instead of waiting for the
+    // recognizer's final result (which may arrive several seconds later).
     if (!_wakeArmed) {
       final remainder = _afterWakeWord(text);
       if (remainder == null) return;
       if (remainder.isEmpty) {
-        setState(() {
-          _wakeArmed = true;
-          _status = 'جانم؛ فرمانت را بگو';
-        });
-        _continuousVoice.stop();
-        _scheduleContinuousRestart(delay: const Duration(milliseconds: 350));
-      } else {
-        _processContinuousMessage(remainder);
+        if (!_wakeArmed) {
+          setState(() {
+            _wakeArmed = true;
+            _ignoreWakeEcho = !isFinal;
+            _status = 'جانم؛ فرمانت را بگو';
+          });
+        }
+        return;
       }
+      // Never send an incomplete interim command to the AI.
+      if (!isFinal) return;
+      _processContinuousMessage(remainder);
       return;
+    }
+
+    if (!isFinal) return;
+    if (_ignoreWakeEcho) {
+      _ignoreWakeEcho = false;
+      final wakeRemainder = _afterWakeWord(text);
+      if (wakeRemainder != null && wakeRemainder.isEmpty) return;
     }
     _processContinuousMessage(text);
   }

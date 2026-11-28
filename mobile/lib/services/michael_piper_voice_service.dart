@@ -113,35 +113,55 @@ class MichaelPiperVoiceService {
     final dir = await _voiceDirectory(id);
     await dir.parent.create(recursive: true);
     final tempArchive = File('${dir.parent.path}/${id}.tar.bz2.part');
-    if (await tempArchive.exists()) await tempArchive.delete();
 
     final client = http.Client();
     try {
-      final request = http.Request('GET', Uri.parse(option.url));
+      // Resume an interrupted download instead of throwing away the bytes
+      // already received. GitHub releases support HTTP Range requests.
+      var offset = await tempArchive.exists() ? await tempArchive.length() : 0;
+      if (offset >= option.sizeBytes) offset = 0;
+      final headers = <String, String>{};
+      if (offset > 0) headers['Range'] = 'bytes=$offset-';
+      final request = http.Request('GET', Uri.parse(option.url))
+        ..headers.addAll(headers);
       final response = await client.send(request).timeout(
         const Duration(seconds: 45),
       );
-      if (response.statusCode != 200) {
+
+      final append = offset > 0 && response.statusCode == 206;
+      if (response.statusCode != 200 && !append) {
         throw Exception('دریافت مدل صدا ناموفق بود: HTTP ${response.statusCode}');
       }
+      if (offset > 0 && !append) {
+        // Server ignored Range; restart cleanly with this full response.
+        offset = 0;
+      }
 
-      final sink = tempArchive.openWrite();
+      final sink = tempArchive.openWrite(
+        mode: append ? FileMode.append : FileMode.write,
+      );
       var received = 0;
-      final total = response.contentLength ?? option.sizeBytes;
+      final total = append
+          ? option.sizeBytes
+          : (response.contentLength ?? option.sizeBytes);
       try {
         await for (final chunk in response.stream) {
           sink.add(chunk);
           received += chunk.length;
-          onProgress((received / total).clamp(0.0, 1.0).toDouble());
+          onProgress(((offset + received) / total).clamp(0.0, 1.0).toDouble());
         }
       } finally {
         await sink.flush();
         await sink.close();
       }
 
+      if (await tempArchive.length() != option.sizeBytes) {
+        throw Exception('دانلود کامل نشد؛ بخش دریافت‌شده حفظ شد و با تلاش بعدی ادامه پیدا می‌کند.');
+      }
       final digest = await sha256.bind(tempArchive.openRead()).first;
       if (digest.toString().toLowerCase() != option.sha256) {
-        throw Exception('صحت فایل دانلودشده تأیید نشد؛ دانلود را دوباره انجام بده.');
+        await tempArchive.delete();
+        throw Exception('صحت فایل دانلودشده تأیید نشد؛ فایل ناقص حذف شد.');
       }
 
       final compressed = await tempArchive.readAsBytes();
@@ -176,7 +196,7 @@ class MichaelPiperVoiceService {
       await staging.rename(dir.path);
       onProgress(1);
     } catch (_) {
-      if (await tempArchive.exists()) await tempArchive.delete();
+      // Keep a valid partial archive so the next attempt can resume it.
       rethrow;
     } finally {
       client.close();

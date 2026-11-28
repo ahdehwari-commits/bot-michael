@@ -50,7 +50,7 @@ class MichaelContinuousVoiceService {
     await _speech.listen(
       localeId: _localeId,
       listenFor: const Duration(seconds: 50),
-      pauseFor: const Duration(seconds: 5),
+      pauseFor: const Duration(seconds: 3),
       partialResults: true,
       cancelOnError: false,
       listenMode: stt.ListenMode.dictation,
