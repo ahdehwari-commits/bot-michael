@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class MichaelMemoryService {
   static const String _endpoint =
       'https://nlzjtxsnjaslxqgtvsib.supabase.co/functions/v1/michael-memory';
   static const String _keyName = 'michael_owner_memory_key_v1';
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
 
   String _ownerKey = '';
   List<String> _memories = [];
@@ -14,8 +15,7 @@ class MichaelMemoryService {
   bool get isConnected => _ownerKey.isNotEmpty;
 
   Future<void> initialize() async {
-    final prefs = await SharedPreferences.getInstance();
-    _ownerKey = prefs.getString(_keyName) ?? '';
+    _ownerKey = await _secureStorage.read(key: _keyName) ?? '';
     if (_ownerKey.isNotEmpty) {
       try { await load(); } catch (_) {}
     }
@@ -25,8 +25,7 @@ class MichaelMemoryService {
     final cleaned = key.trim();
     if (cleaned.isEmpty) throw Exception('کد دسترسی حافظه را وارد کن.');
     _ownerKey = cleaned;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyName, cleaned);
+    await _secureStorage.write(key: _keyName, value: cleaned);
     await load();
   }
 
@@ -64,7 +63,7 @@ class MichaelMemoryService {
       if (decoded is Map<String, dynamic>) data = decoded;
     } catch (_) {}
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(data['error'] ?? 'خطای حافظه (\${response.statusCode})');
+      throw Exception(data['error'] ?? 'خطای حافظه (${response.statusCode})');
     }
     return data;
   }
