@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><meta name="description" content="آزمایشگاه سبک تحت وب ربات مایکل">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>آزمایشگاه وب مایکل</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#142238;--line:#2a405c;--txt:#edf4ff;--muted:#a9bad0;--blue:#4da3ff;--green:#61d6a4;--orange:#ffbd69;--red:#ff727c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 80% -10%,#1b3556 0%,transparent 60%),var(--bg);color:var(--txt);font:15px/1.7 Tahoma,Arial,sans-serif}
+.wrap{max-width:980px;margin:auto;padding:16px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#3e9dff,#735bff);display:grid;place-items:center;font-size:24px}.sub,.hint{color:var(--muted);font-size:12px}.pill{border:1px solid #28664f;color:#a8f2d1;background:#153b31;padding:5px 11px;border-radius:99px;font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}.card{background:linear-gradient(180deg,#17263c,#111d30);border:1px solid var(--line);border-radius:17px;padding:15px;min-width:0}.full{grid-column:1/-1}h2{font-size:17px;margin:0 0 10px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.btn,button,select,input{font:inherit}button{border:1px solid #385271;background:#203852;color:var(--txt);border-radius:11px;padding:10px 12px;cursor:pointer}button.primary{background:#174d80;border-color:#287fc3}button.good{background:#164b3b;border-color:#28765d}button.warn{background:#49351c;border-color:#8b672d}button.stop{background:#52242c;border-color:#8a3c48}button:disabled{opacity:.45;cursor:not-allowed}
+input,select{background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--txt);min-width:0;width:100%}.status{padding:9px 11px;background:#0c1727;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:13px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.metric{background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:9px}.metric b{display:block;font-size:19px}.metric span{color:var(--muted);font-size:11px}.log{max-height:160px;overflow:auto;background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:12px;color:var(--muted);white-space:pre-wrap}
+video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1px solid var(--line);border-radius:12px}.scene{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.object{background:#0c1727;border:1px solid var(--line);padding:9px;border-radius:10px;font-size:13px}.object b{display:block}.note{border-right:3px solid var(--orange);background:#392c1c;padding:9px 11px;border-radius:8px;color:#ffe0b3;font-size:12px;margin:8px 0}
+.footer{text-align:center;color:var(--muted);font-size:11px;padding:18px 0}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{padding:12px}.metrics{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><div class="brand"><div class="logo">🤖</div><div><strong style="font-size:21px">مایکل · آزمایشگاه وب</strong><div class="sub">مدل سبک برای تمرین فرمان، حسگر و بینایی</div></div></div><span class="pill">بدون سخت‌افزار · شبیه‌سازی</span></header>
+<div class="note">این نسخه فقط مدل نرم‌افزاری است. هیچ موتوری را کنترل نمی‌کند و فاصله‌ها و اشیای نمونه، داده واقعی دوربین نیستند.</div>
+<section class="grid">
+<div class="card">
+<h2>فرمان فارسی و بیدارباش</h2>
+<div class="status" id="voiceState">شنونده خاموش است؛ برای شروع، دکمه میکروفون را بزن.</div>
+<div class="row" style="margin-top:9px"><button class="primary" id="listenBtn">🎙 شروع شنیدن</button><button id="speakBtn">🔊 پاسخ صوتی: روشن</button></div>
+<div class="row" style="margin-top:9px"><input id="command" placeholder="مثلاً: مایکل، یه دور کامل بچرخ"><button class="primary" id="send">اجرا در شبیه‌ساز</button></div>
+<div class="row" style="margin-top:9px"><button data-cmd="برو جلو">برو جلو</button><button data-cmd="وایسا">وایسا</button><button data-cmd="۹۰ درجه به راست بچرخ">۹۰ درجه</button><button data-cmd="دنبال من بگرد">دنبال من بگرد</button></div>
+<div class="hint">تشخیص گفتار مرورگر ممکن است به اینترنت وابسته باشد و در پس‌زمینه/صفحه خاموش فعال نمی‌ماند.</div>
+</div>
+<div class="card">
+<h2>حرکت و ژیروسکوپ مجازی</h2>
+<div class="metrics"><div class="metric"><b id="heading">۰°</b><span>زاویه مجازی</span></div><div class="metric"><b id="motion">متوقف</b><span>وضعیت حرکت</span></div><div class="metric"><b id="target">—</b><span>هدف چرخش</span></div></div>
+<div class="row"><button data-turn="45">۴۵°</button><button data-turn="90">۹۰°</button><button data-turn="180">۱۸۰°</button><button data-turn="360">۳۶۰°</button></div>
+<div class="row" style="margin-top:8px"><button class="warn" id="scan">جست‌وجوی ۳۶۰ درجه</button><button class="stop" id="stop">توقف فوری</button></div>
+<div class="row" style="margin-top:8px"><button id="gyro">خواندن حسگر جهت‌یابی گوشی</button><span class="status" id="gyroState">حسگر واقعی هنوز فعال نشده</span></div>
+</div>
+<div class="card">
+<h2>دوربین گوشی</h2>
+<video id="camera" autoplay muted playsinline></video>
+<div class="row" style="margin-top:8px"><button class="primary" id="cameraOn">فعال‌سازی دوربین عقب</button><button id="cameraOff">خاموش کردن</button></div>
+<div class="hint" id="cameraState">تصویر فقط در مرورگر نمایش داده می‌شود؛ تشخیص اشیا هنوز به مدل بینایی واقعی متصل نیست.</div>
+</div>
+<div class="card">
+<h2>صحنه تمرینی و عمق‌سنجی</h2>
+<div class="scene" id="scene">
+<div class="object"><b>🧍 شخص</b>جهت نمونه: ۲۳۶° · فاصله نمونه: ۱٫۸ متر</div>
+<div class="object"><b>🪑 صندلی</b>جهت نمونه: روبه‌رو · فاصله: ۱٫۲ متر</div>
+<div class="object"><b>🛋 میز</b>جهت نمونه: راست · فاصله: ۲ متر</div>
+<div class="object"><b>🛏 بالش</b>جهت نمونه: چپ · فاصله: ۰٫۸ متر</div>
+<div class="object"><b>📺 تلویزیون</b>جهت نمونه: روبه‌رو · فاصله: ۲٫۵ متر</div>
+<div class="object"><b>⚠ مانع</b>کلاس عمومی مانع · فاصله نامشخص</div>
+</div>
+<div class="hint">اعداد بالا صرفاً داده آزمایشی‌اند. عمق واقعی از تصویر هنوز محاسبه نمی‌شود.</div>
+</div>
+<div class="card full">
+<h2>تمرین محلی واژه‌ها و عبارت‌های مایکل</h2>
+<div class="row"><input id="alias" placeholder="عبارت بیدارباش جایگزین؛ مثلاً مایکل جان"><button id="addAlias">افزودن بیدارباش</button></div>
+<div class="row" style="margin-top:8px"><input id="phrase" placeholder="عبارت محاوره‌ای؛ مثلاً برو دیگه"><select id="meaning"><option value="forward">حرکت به جلو</option><option value="stop">توقف</option><option value="turn90">چرخش ۹۰ درجه</option><option value="search">جست‌وجوی شخص</option><option value="scene">بررسی محیط</option></select><button id="addPhrase">ذخیره تمرین</button></div>
+<div class="hint">این بخش واژه‌نامه محلی مرورگر را می‌سازد؛ مدل آکوستیکی گفتار را آموزش نمی‌دهد. داده‌ها روی همین دستگاه می‌مانند.</div>
+<div class="log" id="training" style="margin-top:9px"></div>
+</div>
+<div class="card full"><h2>گزارش آزمایش</h2><div class="log" id="log">آزمایشگاه آماده است.</div></div>
+</section>
+<div class="footer">Michael Web Lab · PWA سبک · نسخه 0.1.0 · بدون کتابخانه یا مدل حجیم خارجی</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);const STORE='michael_web_lab_v1';let state={heading:0,moving:false,speaking:true,aliases:['مایکل','مایکال','مایک','میکائیل'],phrases:{},logs:[]};let timer=null,stream=null,recognition=null,gyroHandler=null;
+try{Object.assign(state,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{} 
+function save(){localStorage.setItem(STORE,JSON.stringify(state));}
+function log(s){state.logs.unshift(new Date().toLocaleTimeString('fa-IR')+' · '+s);state.logs=state.logs.slice(0,35);$('log').textContent=state.logs.join('\n');save();}
+function norm(s){return s.replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').replace(/[\u064B-\u065F\u0670]/g,'').replace(/‌/g,' ').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\s+/g,' ').trim().toLowerCase();}
+function render(){ $('heading').textContent=Math.round(state.heading)+'°';$('motion').textContent=state.moving?'در حال حرکت':'متوقف';$('speakBtn').textContent='🔊 پاسخ صوتی: '+(state.speaking?'روشن':'خاموش');$('log').textContent=state.logs.join('\n')||'آزمایشگاه آماده است.'; $('training').textContent='بیدارباش‌ها: '+state.aliases.join('، ')+'\nعبارت‌های تمرینی: '+Object.entries(state.phrases).map(([k,v])=>k+' ← '+v).join(' | ');}
+function say(s){if(!state.speaking||!('speechSynthesis'in window))return;const u=new SpeechSynthesisUtterance(s);u.lang='fa-IR';speechSynthesis.cancel();speechSynthesis.speak(u);}
+function stop(){if(timer)clearInterval(timer);timer=null;state.moving=false;$('target').textContent='—';render();log('توقف مجازی؛ همه خروجی‌های شبیه‌سازی آزاد شدند.');}
+function rotate(deg){stop();const start=state.heading,target=(start+deg)%360;let elapsed=0;state.moving=true;$('target').textContent=deg+'°';render();timer=setInterval(()=>{elapsed+=50;const p=Math.min(1,elapsed/Math.max(450,deg*18));state.heading=(start+deg*p)%360;render();if(p>=1){clearInterval(timer);timer=null;state.moving=false;$('target').textContent='رسید';render();log('چرخش '+deg+' درجه در شبیه‌ساز کامل شد.');say('چرخش تمام شد');}},50);log('شروع چرخش مجازی '+deg+' درجه');}
+function search(){stop();const start=state.heading;let n=0;state.moving=true;$('target').textContent='اسکن ۳۶۰°';render();timer=setInterval(()=>{n++;state.heading=(start+n*4)%360;render();if(n>=59){clearInterval(timer);timer=null;state.moving=false;$('target').textContent='پایان اسکن';render();log('اسکن مجازی کامل شد؛ شخص نمونه در زاویه '+Math.round((start+236)%360)+' درجه دیده شد.');say('یک شخص پیدا کردم؛ این فقط نتیجه صحنه شبیه‌سازی است.');}},70);}
+function parse(s){let t=norm(s);for(const [k,v] of Object.entries(state.phrases))if(t===norm(k))t=norm(v);if(/نرو|نچرخ|حرکت نکن|انجام نده/.test(t))return null;if(/وایسا|وایستا|نگه دار|توقف|ایست|بایست|استپ/.test(t))return 'stop';if(/دنبال من بگرد|دنبالم بگرد|شخص را پیدا کن|آدم پیدا کن/.test(t))return 'search';if(/محیط را بررسی کن|چی می بینی|اشیا را شناسایی کن/.test(t))return 'scene';if(/360|۳۶۰|یه دور کامل|یک دور کامل/.test(t))return 'turn360';if(/180|۱۸۰|نیم دور/.test(t))return 'turn180';if(/45|۴۵/.test(t)&&/بچرخ|چرخ/.test(t))return 'turn45';if(/90|۹۰|ربع دور/.test(t)&&/بچرخ|چرخ/.test(t))return 'turn90';if(/جلو|راه بیفت/.test(t))return 'forward';if(/عقب/.test(t))return 'back';if(/به چپ|چپ بچرخ/.test(t))return 'left';if(/به راست|راست بچرخ/.test(t))return 'right';return null;}
+function run(s){const t=norm(s);const wake=state.aliases.find(a=>t.includes(norm(a)));if(wake)s=t.slice(t.indexOf(norm(wake))+norm(wake).length).trim();const c=parse(s);if(!c){log('فرمان شناخته نشد یا به دلیل عبارت منفی رد شد: '+s);say('این فرمان را درست متوجه نشدم؛ یک بار دیگر می‌گی؟');return;}if(c==='stop'){stop();say('متوقف شدم');return;}if(c==='search'){search();return;}if(c==='scene'){log('درخواست بررسی صحنه؛ داده‌های اشیای نمایش‌داده‌شده نمونه هستند.');say('در مدل آزمایشی یک شخص، میز، صندلی، بالش و تلویزیون وجود دارد.');return;}if(c.startsWith('turn')){rotate(Number(c.slice(4)));return;}if(c==='forward'||c==='back'||c==='left'||c==='right'){log('فرمان '+c+' فقط ثبت شد؛ حرکت خطی در شبیه‌ساز ساده هنوز اجرا نمی‌شود.');say('فرمان ثبت شد؛ سخت‌افزار متصل نیست.');}}
+$('send').onclick=()=>{const s=$('command').value.trim();if(s){run(s);$('command').value='';}};$('command').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('send').click();}});document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>run(b.dataset.cmd));document.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>rotate(Number(b.dataset.turn)));$('stop').onclick=stop;$('scan').onclick=search;$('speakBtn').onclick=()=>{state.speaking=!state.speaking;render();save();};
+$('addAlias').onclick=()=>{const v=$('alias').value.trim();if(v&&!state.aliases.includes(norm(v))){state.aliases.push(norm(v));$('alias').value='';save();render();log('عبارت بیدارباش محلی افزوده شد.');}};
+$('addPhrase').onclick=()=>{const k=$('phrase').value.trim(),v=$('meaning').value;if(k){const map={forward:'برو جلو',stop:'وایسا',turn90:'۹۰ درجه بچرخ',search:'دنبال من بگرد',scene:'محیط را بررسی کن'};state.phrases[norm(k)]=map[v];$('phrase').value='';save();render();log('عبارت تمرینی محلی ذخیره شد.');}};
+$('listenBtn').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('voiceState').textContent='تشخیص گفتار این مرورگر پشتیبانی نمی‌شود.';return;}if(recognition){recognition.stop();recognition=null;$('listenBtn').textContent='🎙 شروع شنیدن';$('voiceState').textContent='شنونده خاموش است.';return;}recognition=new SR();recognition.lang='fa-IR';recognition.continuous=true;recognition.interimResults=false;recognition.onresult=e=>{const text=e.results[e.results.length-1][0].transcript;$('voiceState').textContent='شنیده شد: '+text;log('گفتار تشخیص داده شد: '+text);run(text);};recognition.onerror=e=>$('voiceState').textContent='خطای تشخیص گفتار: '+e.error;recognition.onend=()=>{recognition=null;$('listenBtn').textContent='🎙 شروع شنیدن';};recognition.start();$('listenBtn').textContent='⏹ توقف شنیدن';$('voiceState').textContent='در حال شنیدن فارسی؛ صفحه را باز نگه دار.';};
+$('cameraOn').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});$('camera').srcObject=stream;$('cameraState').textContent='دوربین فعال است؛ پردازش تصویر و تشخیص شیء هنوز متصل نیست.';}catch(e){$('cameraState').textContent='دسترسی دوربین ممکن نشد: '+e.message;}};
+$('cameraOff').onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('camera').srcObject=null;$('cameraState').textContent='دوربین خاموش است.';};
+$('gyro').onclick=async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('اجازه حسگر داده نشد');}gyroHandler=e=>{if(e.alpha!=null)$('gyroState').textContent='جهت گوشی: '+Math.round(e.alpha)+'° (خام)';};window.addEventListener('deviceorientation',gyroHandler);$('gyroState').textContent='حسگر فعال؛ عدد خام نیازمند کالیبراسیون است.';}catch(e){$('gyroState').textContent='حسگر در دسترس نیست: '+e.message;}};
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+render();
+</script></body></html>
