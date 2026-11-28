@@ -61,8 +61,11 @@ class MichaelVoiceService {
         _lastEngineEvent = 'رویداد خطای موتور دریافت شد: $message';
         _ttsStatus = 'خطای موتور گفتار: $message';
         final error = Exception('موتور $_engine خطا داد: $message');
-        if (!(_nativeStarted?.isCompleted ?? true)) _nativeStarted!.completeError(error);
-        if (!(_nativeFinished?.isCompleted ?? true)) _nativeFinished!.completeError(error);
+        if (!(_nativeStarted?.isCompleted ?? true)) {
+          _nativeStarted!.completeError(error);
+        } else if (!(_nativeFinished?.isCompleted ?? true)) {
+          _nativeFinished!.completeError(error);
+        }
       });
       _engine = 'موتور گفتار پیش‌فرض اندروید';
       if (Platform.isAndroid) {
@@ -140,7 +143,7 @@ class MichaelVoiceService {
       // native engine's actual start and completion callbacks.
       await _nativeStarted!.future.timeout(const Duration(seconds: 4));
       final playbackLimit = Duration(
-        seconds: (text.length ~/ 10 + 15).clamp(20, 65),
+        seconds: (text.length ~/ 10 + 15).clamp(20, 65).toInt(),
       );
       await _nativeFinished!.future.timeout(playbackLimit);
       _ttsStatus = 'پخش کامل با موتور بومی $_engine تأیید شد';
@@ -175,7 +178,7 @@ class MichaelVoiceService {
     }
     await _cloudPlayer.stop();
     final completed = _cloudPlayer.onPlayerComplete.first.timeout(
-      Duration(seconds: (text.length ~/ 10 + 20).clamp(25, 75)),
+      Duration(seconds: (text.length ~/ 10 + 20).clamp(25, 75).toInt()),
     );
     await _cloudPlayer.play(BytesSource(bytes));
     await completed;
