@@ -1,0 +1,38 @@
+name: Validate Michael Android web voice
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [michael-android-web-tts-continuous-20261128]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check API JavaScript syntax
+        run: |
+          for file in api/*.js; do node --check "$file"; done
+      - name: Check inline browser JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline script found');
+          scripts.forEach((match, index) => {
+            new Function(match[1]);
+            console.log('Inline script ' + (index + 1) + ': syntax OK');
+          });
+          const source = html;
+          for (const marker of [
+            'if(isAndroidChrome){',
+            "diag('tts_playback_started',{provider:'Android-local'",
+            "diag('tts_playback_ended',{provider:'Android-local'",
+            "scheduleWakeListening('answer-finished')"
+          ]) {
+            if (!source.includes(marker)) throw new Error('Missing voice-path marker: ' + marker);
+          }
+          NODE
