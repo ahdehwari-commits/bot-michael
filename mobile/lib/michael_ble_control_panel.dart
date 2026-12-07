@@ -91,7 +91,7 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
 
   Future<void> _clearEmergencyStop() async {
     try {
-      await _transport.setEmergencyStop(false);
+      await widget.transport.setEmergencyStop(false);
       if (mounted) setState(() => _message = 'درخواست آزادسازی توقف ارسال شد؛ وضعیت واقعی را از Telemetry بررسی کن.');
     } catch (error) {
       if (mounted) setState(() => _message = 'آزادسازی توقف ناموفق بود: $error');
