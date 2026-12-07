@@ -10,6 +10,7 @@ import 'services/michael_voice_service.dart';
 import 'services/robot_command_parser.dart';
 import 'services/michael_persian_speech.dart';
 import 'robot_lab_page.dart';
+import 'michael_ble_control_panel.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -649,6 +650,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 ],
               ),
             ),
+            const SizedBox(height: 10),
+            const MichaelBleControlPanel(),
             const SizedBox(height: 10),
             _panel(
               'صدای فارسی و موتور گفتار',
