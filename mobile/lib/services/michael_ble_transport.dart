@@ -111,38 +111,34 @@ class MichaelBleTransport {
     if (_disposed) throw StateError('BLE transport has been disposed.');
     if (isConnected) return;
 
-    final supported = await FlutterBluePlus.isSupported;
-    if (!supported) {
-      _setStatus(MichaelBleStatus.error);
-      throw StateError('این دستگاه از BLE پشتیبانی نمی‌کند.');
-    }
-
     _setStatus(MichaelBleStatus.scanning);
-    final adapter = await FlutterBluePlus.adapterState
-        .firstWhere((state) => state == BluetoothAdapterState.on)
-        .timeout(const Duration(seconds: 8),
-            onTimeout: () => throw StateError('بلوتوث گوشی خاموش یا مجوز آن غیرفعال است.'));
-
-    if (adapter != BluetoothAdapterState.on) {
-      _setStatus(MichaelBleStatus.error);
-      throw StateError('بلوتوث گوشی آماده نیست.');
-    }
-
-    final found = Completer<BluetoothDevice>();
-    await _scanSubscription?.cancel();
-    _scanSubscription = FlutterBluePlus.onScanResults.listen((results) {
-      for (final result in results) {
-        final advertisedName = result.advertisementData.advName;
-        final hasService = result.advertisementData.serviceUuids
-            .contains(Guid(michaelBleServiceUuid));
-        if (advertisedName == 'Michael-Robot' || hasService) {
-          if (!found.isCompleted) found.complete(result.device);
-          break;
-        }
-      }
-    });
-
     try {
+      final supported = await FlutterBluePlus.isSupported;
+      if (!supported) {
+        throw StateError('این دستگاه از BLE پشتیبانی نمی‌کند.');
+      }
+
+      await FlutterBluePlus.adapterState
+          .firstWhere((state) => state == BluetoothAdapterState.on)
+          .timeout(
+            const Duration(seconds: 8),
+            onTimeout: () => throw StateError('بلوتوث گوشی خاموش یا مجوز آن غیرفعال است.'),
+          );
+
+      final found = Completer<BluetoothDevice>();
+      await _scanSubscription?.cancel();
+      _scanSubscription = FlutterBluePlus.onScanResults.listen((results) {
+        for (final result in results) {
+          final advertisedName = result.advertisementData.advName;
+          final hasService = result.advertisementData.serviceUuids
+              .contains(Guid(michaelBleServiceUuid));
+          if (advertisedName == 'Michael-Robot' || hasService) {
+            if (!found.isCompleted) found.complete(result.device);
+            break;
+          }
+        }
+      });
+
       await FlutterBluePlus.startScan(
         withServices: [Guid(michaelBleServiceUuid)],
         timeout: scanTimeout,
@@ -171,8 +167,7 @@ class MichaelBleTransport {
       _telemetryCharacteristic = characteristic(michaelBleTelemetryUuid);
       _safetyCharacteristic = characteristic(michaelBleSafetyUuid);
 
-      _connectionSubscription =
-          device.connectionState.listen((state) {
+      _connectionSubscription = device.connectionState.listen((state) {
         if (state == BluetoothConnectionState.disconnected) {
           unawaited(_handleLinkLost());
         }
@@ -197,8 +192,25 @@ class MichaelBleTransport {
       _startHeartbeat();
       await sendStop();
     } catch (_) {
-      await FlutterBluePlus.stopScan();
+      try {
+        await FlutterBluePlus.stopScan();
+      } catch (_) {
+        // Scanning may not have started.
+      }
       _heartbeatTimer?.cancel();
+      final device = _device;
+      _device = null;
+      if (device != null) {
+        try {
+          await device.disconnect();
+        } catch (_) {
+          // Keep the original connection error.
+        }
+      }
+      _commandCharacteristic = null;
+      _heartbeatCharacteristic = null;
+      _telemetryCharacteristic = null;
+      _safetyCharacteristic = null;
       _setStatus(MichaelBleStatus.error);
       rethrow;
     } finally {
