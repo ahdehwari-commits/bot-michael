@@ -9,6 +9,7 @@ import 'services/michael_continuous_voice_service.dart';
 import 'services/michael_voice_service.dart';
 import 'services/robot_command_parser.dart';
 import 'services/michael_persian_speech.dart';
+import 'services/michael_ble_transport.dart';
 import 'robot_lab_page.dart';
 import 'michael_ble_control_panel.dart';
 
@@ -48,6 +49,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   final MichaelAiClient _ai = MichaelAiClient();
   final MichaelMemoryService _memory = MichaelMemoryService();
   final MichaelWakePhraseProfile _wakeProfile = MichaelWakePhraseProfile();
+  final MichaelBleTransport _bleTransport = MichaelBleTransport();
   final TextEditingController _message = TextEditingController();
   final TextEditingController _memoryKey = TextEditingController();
   bool _memoryConnected = false;
@@ -226,9 +228,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       final command = MichaelCommandParser.parse(text);
       String response;
       if (command != null) {
-        response = command.type == MichaelCommandType.stop
-            ? 'فرمان توقف شناسایی شد؛ اتصال سخت‌افزار هنوز فعال نیست.'
-            : 'فرمان شناسایی شد؛ اتصال کنترلر هنوز فعال نیست و حرکتی انجام نمی‌دهم.';
+        response = await _handleParsedCommand(command);
       } else {
         response = await _askMichael(text);
       }
@@ -321,6 +321,25 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     return _ai.ask(text, history: _conversationHistory, memories: _memory.memories);
   }
 
+  Future<String> _handleParsedCommand(MichaelCommand command) async {
+    if (command.type == MichaelCommandType.stop) {
+      if (!_bleTransport.isConnected) {
+        return 'فرمان توقف شناسایی شد؛ ربات از طریق BLE متصل نیست. اگر لینک قبلاً قطع شده باشد، watchdog روی ESP32 باید موتورها را متوقف کند.';
+      }
+      try {
+        await _bleTransport.sendStop();
+        return 'فرمان STOP از طریق BLE به کنترلر مایکل ارسال شد.';
+      } catch (error) {
+        return 'ارسال STOP از طریق BLE ناموفق بود: $error';
+      }
+    }
+
+    if (!_bleTransport.isConnected) {
+      return 'فرمان حرکتی شناسایی شد؛ اتصال BLE برقرار نیست و هیچ حرکتی انجام نمی‌شود.';
+    }
+    return 'فرمان حرکتی شناسایی شد؛ اتصال BLE برقرار است، اما خروجی موتورها تا تأیید سخت‌افزار قفل است.';
+  }
+
   Future<void> _initializeVoice() async {
     try {
       await _voice.initializeLocalVoices();
@@ -395,6 +414,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     _message.dispose();
     _memoryKey.dispose();
     _voice.dispose();
+    unawaited(_bleTransport.dispose());
     super.dispose();
   }
 
@@ -481,9 +501,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       final command = MichaelCommandParser.parse(text);
       if (command != null) {
-        final response = command.type == MichaelCommandType.stop
-            ? 'فرمان توقف شناسایی شد؛ اما اتصال سخت‌افزار هنوز فعال نیست.'
-            : 'فرمان حرکتی شناسایی شد؛ هنوز به کنترلر وصل نیستم و هیچ حرکتی انجام نشده است.';
+        final response = await _handleParsedCommand(command);
         setState(() {
           _answer = response;
           _status = 'فرمان محلی شناسایی شد؛ اجرا غیرفعال است';
@@ -651,7 +669,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               ),
             ),
             const SizedBox(height: 10),
-            const MichaelBleControlPanel(),
+            MichaelBleControlPanel(transport: _bleTransport),
             const SizedBox(height: 10),
             _panel(
               'صدای فارسی و موتور گفتار',
