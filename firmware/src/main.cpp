@@ -60,7 +60,7 @@ uint8_t gLastCommandSequence = 0;
 bool gHaveHeartbeatSequence = false;
 uint8_t gLastHeartbeatSequence = 0;
 uint32_t gLastTelemetryMs = 0;
-Reason gReason = Reason::Boot;
+volatile Reason gReason = Reason::Boot;
 
 static uint8_t crc8(const uint8_t* data, size_t length) {
   uint8_t crc = 0;
