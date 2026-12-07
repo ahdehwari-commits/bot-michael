@@ -347,7 +347,14 @@ class MichaelBleTransport {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
     final device = _device;
-    if (device != null) await device.disconnect();
+    _device = null;
+    if (device != null) {
+      try {
+        await device.disconnect();
+      } catch (_) {
+        // The link may already have been dropped by the peripheral.
+      }
+    }
     await _handleLinkLost();
   }
 
