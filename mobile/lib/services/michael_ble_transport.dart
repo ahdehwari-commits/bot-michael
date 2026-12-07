@@ -92,6 +92,7 @@ class MichaelBleTransport {
   int _commandSequence = 0;
   int _heartbeatSequence = 0;
   bool _heartbeatWriteInProgress = false;
+  bool _handlingLinkLoss = false;
   bool _disposed = false;
 
   Stream<MichaelBleStatus> get statusStream => _statusController.stream;
@@ -308,14 +309,29 @@ class MichaelBleTransport {
   }
 
   Future<void> _handleLinkLost() async {
+    if (_handlingLinkLoss) return;
+    _handlingLinkLoss = true;
+    final device = _device;
+    _device = null;
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
+    await _telemetrySubscription?.cancel();
+    _telemetrySubscription = null;
+    await _connectionSubscription?.cancel();
+    _connectionSubscription = null;
     _commandCharacteristic = null;
     _heartbeatCharacteristic = null;
     _telemetryCharacteristic = null;
     _safetyCharacteristic = null;
-    _device = null;
+    if (device != null) {
+      try {
+        await device.disconnect();
+      } catch (_) {
+        // The peripheral may already have disconnected.
+      }
+    }
     if (!_disposed) _setStatus(MichaelBleStatus.disconnected);
+    _handlingLinkLoss = false;
     // No phone-side STOP can be guaranteed after link loss. ESP32 watchdog
     // must stop all motors locally when the 500ms heartbeat expires.
   }
