@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'michael_ble_protocol.dart';
 
@@ -106,6 +108,19 @@ class MichaelBleTransport {
     if (!_disposed) _statusController.add(value);
   }
 
+  Future<void> _requestAndroidBlePermissions() async {
+    if (!Platform.isAndroid) return;
+    final statuses = await <Permission>[
+      Permission.bluetoothScan,
+      Permission.bluetoothConnect,
+    ].request();
+    if (statuses.values.any((status) => !status.isGranted)) {
+      throw StateError(
+        'مجوزهای اسکن و اتصال BLE داده نشده‌اند؛ از تنظیمات برنامه، دسترسی Nearby devices را فعال کن.',
+      );
+    }
+  }
+
   Future<void> scanAndConnect({
     Duration scanTimeout = const Duration(seconds: 10),
   }) async {
@@ -114,6 +129,7 @@ class MichaelBleTransport {
 
     _setStatus(MichaelBleStatus.scanning);
     try {
+      await _requestAndroidBlePermissions();
       final supported = await FlutterBluePlus.isSupported;
       if (!supported) {
         throw StateError('این دستگاه از BLE پشتیبانی نمی‌کند.');
