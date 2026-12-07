@@ -1,7 +1,7 @@
 # تنظیمات BLE در اپلیکیشن مایکل (Android و iOS)
 
 ## بسته Flutter
-اپلیکیشن از `flutter_blue_plus 2.3.16` استفاده می‌کند. این بسته فقط BLE/GATT را پیاده‌سازی می‌کند و Bluetooth Classic/SPP را پشتیبانی نمی‌کند. برای استفاده شخصی رایگان است؛ استفاده تجاری تابع مجوز تجاری ناشر است.
+اپلیکیشن از `flutter_blue_plus 2.3.16` برای BLE/GATT و `permission_handler 11.3.1` برای درخواست مجوزهای زمان اجرا استفاده می‌کند. بسته اول فقط BLE را پیاده‌سازی می‌کند و Bluetooth Classic/SPP را پشتیبانی نمی‌کند. استفاده شخصی از flutter_blue_plus رایگان است؛ استفاده تجاری تابع مجوز تجاری ناشر است.
 
 ## Android (Samsung A55)
 در فایل `android/app/src/main/AndroidManifest.xml` داخل عنصر `manifest` و پیش از `application` اضافه شود:
@@ -28,7 +28,7 @@
     android:maxSdkVersion="28" />
 ```
 
-حداقل Android SDK باید 21 باشد. در Android 12 به بعد، مجوزهای BLUETOOTH_SCAN و BLUETOOTH_CONNECT باید در زمان اجرا نیز مدیریت شوند؛ در Android 11 و پایین‌تر، مجوز مکان برای اسکن BLE لازم است. اگر مجوز یا Bluetooth خاموش باشد، اپ باید اتصال را غیرفعال نشان دهد و هیچ فرمان حرکتی ارسال نکند.
+حداقل Android SDK باید 21 باشد. در Android 12 به بعد، کد transport با permission_handler مجوزهای BLUETOOTH_SCAN و BLUETOOTH_CONNECT را درخواست می‌کند. در Android 11 و پایین‌تر، مجوز مکان برای اسکن BLE لازم است و مسیر سازگاری آن هنوز پیاده‌سازی نشده؛ هدف فعلی آزمایش روی Samsung A55 با Android 12 یا بالاتر است. اگر مجوز یا Bluetooth خاموش باشد، اپ باید اتصال را غیرفعال نشان دهد و هیچ فرمان حرکتی ارسال نکند.
 
 ## iOS
 در `ios/Runner/Info.plist` داخل `dict` اضافه شود:
