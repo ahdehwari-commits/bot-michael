@@ -6,14 +6,15 @@ import 'services/michael_ble_protocol.dart';
 import 'services/michael_ble_transport.dart';
 
 class MichaelBleControlPanel extends StatefulWidget {
-  const MichaelBleControlPanel({super.key});
+  const MichaelBleControlPanel({super.key, required this.transport});
+
+  final MichaelBleTransport transport;
 
   @override
   State<MichaelBleControlPanel> createState() => _MichaelBleControlPanelState();
 }
 
 class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
-  final MichaelBleTransport _transport = MichaelBleTransport();
   StreamSubscription<MichaelBleStatus>? _statusSubscription;
   StreamSubscription<MichaelBleTelemetry>? _telemetrySubscription;
 
@@ -25,11 +26,11 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
   @override
   void initState() {
     super.initState();
-    _statusSubscription = _transport.statusStream.listen((status) {
+    _statusSubscription = widget.transport.statusStream.listen((status) {
       if (!mounted) return;
       setState(() => _status = status);
     });
-    _telemetrySubscription = _transport.telemetryStream.listen((telemetry) {
+    _telemetrySubscription = widget.transport.telemetryStream.listen((telemetry) {
       if (!mounted) return;
       setState(() => _telemetry = telemetry);
     });
@@ -42,7 +43,7 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
       _message = 'در حال جست‌وجوی دستگاه BLE با نام Michael-Robot...';
     });
     try {
-      await _transport.scanAndConnect();
+      await widget.transport.scanAndConnect();
       if (!mounted) return;
       setState(() => _message =
           'اتصال BLE برقرار شد. کنترل حرکت تا تأیید سیم‌کشی سخت‌افزار قفل است.');
@@ -58,7 +59,7 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await _transport.disconnect();
+      await widget.transport.disconnect();
       if (mounted) {
         setState(() => _message =
             'ارتباط قطع شد؛ Firmware باید پس از قطع لینک، موتورها را مستقل متوقف کند.');
@@ -72,7 +73,7 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
 
   Future<void> _stop() async {
     try {
-      await _transport.sendStop();
+      await widget.transport.sendStop();
       if (mounted) setState(() => _message = 'فرمان STOP از طریق BLE ارسال شد.');
     } catch (error) {
       if (mounted) setState(() => _message = 'ارسال STOP ناموفق بود: $error');
@@ -81,7 +82,7 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
 
   Future<void> _latchEmergencyStop() async {
     try {
-      await _transport.setEmergencyStop(true);
+      await widget.transport.setEmergencyStop(true);
       if (mounted) setState(() => _message = 'توقف اضطراری نرم‌افزاری قفل شد.');
     } catch (error) {
       if (mounted) setState(() => _message = 'ثبت توقف اضطراری ناموفق بود: $error');
@@ -116,7 +117,6 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
   void dispose() {
     _statusSubscription?.cancel();
     _telemetrySubscription?.cancel();
-    unawaited(_transport.dispose());
     super.dispose();
   }
 
