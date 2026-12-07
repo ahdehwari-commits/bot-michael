@@ -1,8 +1,7 @@
 /// Wire-format codec for Michael's BLE GATT control service.
 ///
-/// This file is deliberately transport-agnostic: it encodes/decodes the
-/// application payload only. It does not open a Bluetooth Classic/SPP socket,
-/// scan, connect, or drive hardware.
+/// This file encodes application payloads only. It does not scan, connect,
+/// open Bluetooth Classic/SPP, or drive hardware.
 enum MichaelBleMode { stop, drive, arm }
 
 class MichaelBleCommandFrame {
@@ -31,14 +30,17 @@ class MichaelBleCommandFrame {
         if (left != 0 || right != 0 || arm != 0) {
           throw ArgumentError('STOP requires all motor speeds to be zero.');
         }
+        break;
       case MichaelBleMode.drive:
         if (arm != 0) {
           throw ArgumentError('DRIVE cannot activate the arm motor.');
         }
+        break;
       case MichaelBleMode.arm:
         if (left != 0 || right != 0) {
           throw ArgumentError('ARM cannot activate either wheel motor.');
         }
+        break;
     }
 
     final payload = <int>[
@@ -65,6 +67,7 @@ class MichaelBleHeartbeatFrame {
 
   final int sequence;
 
+  /// Three bytes: protocol version, sequence, CRC-8.
   List<int> encode() {
     _checkByte(sequence, 'sequence');
     final payload = <int>[0x01, sequence];
@@ -75,7 +78,7 @@ class MichaelBleHeartbeatFrame {
 class MichaelBleCrc8 {
   const MichaelBleCrc8._();
 
-  /// CRC-8/SMBUS-style polynomial 0x07, init 0x00, no reflection, xorout 0.
+  /// CRC-8/SMBUS parameters: poly 0x07, init 0x00, refin/refout false, xorout 0.
   static int compute(List<int> bytes) {
     var crc = 0;
     for (final byte in bytes) {
