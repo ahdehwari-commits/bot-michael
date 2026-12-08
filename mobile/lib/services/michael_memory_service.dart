@@ -10,14 +10,19 @@ class MichaelMemoryService {
 
   String _ownerKey = '';
   List<String> _memories = [];
+  bool _verified = false;
 
   List<String> get memories => List.unmodifiable(_memories);
-  bool get isConnected => _ownerKey.isNotEmpty;
+  // A saved key is not proof that the server accepted it or that sync worked.
+  bool get hasSavedKey => _ownerKey.isNotEmpty;
+  bool get isConnected => _verified && _ownerKey.isNotEmpty;
 
   Future<void> initialize() async {
     _ownerKey = await _secureStorage.read(key: _keyName) ?? '';
+    _verified = false;
     if (_ownerKey.isNotEmpty) {
-      try { await load(); } catch (_) {}
+      // Do not swallow this error: the UI must not report a false connection.
+      await load();
     }
   }
 
@@ -26,14 +31,17 @@ class MichaelMemoryService {
     if (cleaned.isEmpty) throw Exception('کد دسترسی حافظه را وارد کن.');
     // Validate against the existing Supabase function before storing the key.
     final loaded = await _loadWithKey(cleaned);
+    await _secureStorage.write(key: _keyName, value: cleaned);
     _ownerKey = cleaned;
     _memories = loaded;
-    await _secureStorage.write(key: _keyName, value: cleaned);
+    _verified = true;
   }
 
   Future<void> load() async {
     if (_ownerKey.isEmpty) throw Exception('کد دسترسی حافظه تنظیم نشده است.');
-    _memories = await _loadWithKey(_ownerKey);
+    final loaded = await _loadWithKey(_ownerKey);
+    _memories = loaded;
+    _verified = true;
   }
 
   Future<List<String>> _loadWithKey(String key) async {
@@ -41,10 +49,11 @@ class MichaelMemoryService {
       headers: {'x-michael-owner-key': key})
       .timeout(const Duration(seconds: 20));
     final data = _decode(response);
-    return (data['memories'] is List)
-      ? (data['memories'] as List).whereType<String>()
-          .map((e) => e.trim()).where((e) => e.isNotEmpty).take(40).toList()
-      : [];
+    if (data['memories'] is! List) {
+      throw Exception('پاسخ سرور حافظه ساختار معتبری ندارد؛ همگام‌سازی تأیید نشد.');
+    }
+    return (data['memories'] as List).whereType<String>()
+      .map((e) => e.trim()).where((e) => e.isNotEmpty).take(40).toList();
   }
 
   Future<bool> remember(String text) async {
@@ -58,7 +67,10 @@ class MichaelMemoryService {
       headers: {'Content-Type': 'application/json', 'x-michael-owner-key': _ownerKey},
       body: jsonEncode({'memories': bounded}))
       .timeout(const Duration(seconds: 20));
-    _decode(response);
+    final data = _decode(response);
+    if (data['saved'] != true) {
+      throw Exception('سرور ذخیره حافظه را تأیید نکرد؛ اطلاعات محلی به‌روزرسانی نشد.');
+    }
     _memories = bounded;
     return true;
   }
@@ -70,17 +82,27 @@ class MichaelMemoryService {
       if (decoded is Map<String, dynamic>) data = decoded;
     } catch (_) {}
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(data['error'] ?? 'خطای حافظه (${response.statusCode})');
+      final message = data['error']?.toString();
+      final detail = data['detail']?.toString();
+      final status = data['status']?.toString();
+      final parts = <String>[
+        if (message != null && message.isNotEmpty) message,
+        if (status != null && status.isNotEmpty) 'کد داخلی: $status',
+        if (detail != null && detail.isNotEmpty) 'جزئیات: $detail',
+      ];
+      throw Exception(parts.isNotEmpty
+        ? '${response.statusCode}: ${parts.join(' | ')}'
+        : 'خطای سرور حافظه: HTTP ${response.statusCode}');
     }
     return data;
   }
 
   static String? extractInstruction(String message) {
-    final text = message.replaceAll('\u200c', ' ').trim();
-    final suffix = RegExp(r'^(.+?)\s+(?:را|رو)\s+(?:به\s*خاطر|بخاطر)\s*بسپار[.!؟،]*$', caseSensitive: false).firstMatch(text);
+    final text = message.replaceAll('\\u200c', ' ').trim();
+    final suffix = RegExp(r'^(.+?)\\s+(?:را|رو)\\s+(?:به\\s*خاطر|بخاطر)\\s*بسپار[.!؟،]*$', caseSensitive: false).firstMatch(text);
     if (suffix != null) return suffix.group(1)?.trim();
     final prefix = RegExp(
-      r'(?:به\s*خاطر|بخاطر)\s*بسپار\s*[:：،-]?\s*(.+)|(?:یادت\s*(?:بماند|باشه)|فراموش\s*نکن|ذخیره\s*کن)\s*[:：،-]?\s*(.+)',
+      r'(?:به\\s*خاطر|بخاطر)\\s*بسپار\\s*[:：،-]?\\s*(.+)|(?:یادت\\s*(?:بماند|باشه)|فراموش\\s*نکن|ذخیره\\s*کن)\\s*[:：،-]?\\s*(.+)',
       caseSensitive: false,
     ).firstMatch(text);
     return (prefix?.group(1) ?? prefix?.group(2))?.trim();
