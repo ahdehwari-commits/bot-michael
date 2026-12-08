@@ -300,7 +300,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _memoryStatus = 'اتصال حافظه ناموفق بود: $error');
+      setState(() {
+        _memoryConnected = _memory.isConnected;
+        _memoryStatus = 'اتصال حافظه ناموفق بود: $error';
+      });
     }
   }
 
@@ -310,10 +313,20 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       if (!_memory.isConnected) {
         return 'برای اینکه این مورد بین دفعات و دستگاه‌ها به یادم بماند، ابتدا حافظهٔ بلندمدت را از بخش مربوط متصل کن.';
       }
-      await _memory.remember(memoryItem);
+      try {
+        await _memory.remember(memoryItem);
+      } catch (error) {
+        if (mounted) {
+          setState(() {
+            _memoryConnected = _memory.isConnected;
+            _memoryStatus = 'ذخیره‌سازی/همگام‌سازی ناموفق بود؛ وضعیت اتصال تأیید نشده است: $error';
+          });
+        }
+        rethrow;
+      }
       if (mounted) {
         setState(() {
-          _memoryConnected = true;
+          _memoryConnected = _memory.isConnected;
           _memoryStatus = 'ذخیره شد؛ ${_memory.memories.length} مورد در حافظه';
         });
       }
