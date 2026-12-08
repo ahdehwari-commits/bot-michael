@@ -287,7 +287,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       if (_memoryKey.text.trim().isNotEmpty) {
         await _memory.connect(_memoryKey.text);
         _memoryKey.clear();
-      } else if (_memory.isConnected) {
+      } else if (_memory.hasSavedKey) {
+        // Retry with the securely stored key even when the previous sync failed.
         await _memory.load();
       } else {
         throw Exception('کد دسترسی حافظه را وارد کن.');
