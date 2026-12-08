@@ -39,9 +39,16 @@ class MichaelMemoryService {
 
   Future<void> load() async {
     if (_ownerKey.isEmpty) throw Exception('کد دسترسی حافظه تنظیم نشده است.');
-    final loaded = await _loadWithKey(_ownerKey);
-    _memories = loaded;
-    _verified = true;
+    // A previous successful sync must not make a failed retry look connected.
+    _verified = false;
+    try {
+      final loaded = await _loadWithKey(_ownerKey);
+      _memories = loaded;
+      _verified = true;
+    } catch (_) {
+      _verified = false;
+      rethrow;
+    }
   }
 
   Future<List<String>> _loadWithKey(String key) async {
@@ -63,16 +70,23 @@ class MichaelMemoryService {
     final boundedValue = value.length > 500 ? value.substring(0, 500) : value;
     final next = [..._memories, boundedValue];
     final bounded = next.length > 40 ? next.sublist(next.length - 40) : next;
-    final response = await http.post(Uri.parse(_endpoint),
-      headers: {'Content-Type': 'application/json', 'x-michael-owner-key': _ownerKey},
-      body: jsonEncode({'memories': bounded}))
-      .timeout(const Duration(seconds: 20));
-    final data = _decode(response);
-    if (data['saved'] != true) {
-      throw Exception('سرور ذخیره حافظه را تأیید نکرد؛ اطلاعات محلی به‌روزرسانی نشد.');
+    try {
+      final response = await http.post(Uri.parse(_endpoint),
+        headers: {'Content-Type': 'application/json', 'x-michael-owner-key': _ownerKey},
+        body: jsonEncode({'memories': bounded}))
+        .timeout(const Duration(seconds: 20));
+      final data = _decode(response);
+      if (data['saved'] != true) {
+        throw Exception('سرور ذخیره حافظه را تأیید نکرد؛ اطلاعات محلی به‌روزرسانی نشد.');
+      }
+      _memories = bounded;
+      return true;
+    } catch (_) {
+      // Keep the last known memories in memory, but stop presenting the
+      // connection as healthy until a fresh GET verifies it again.
+      _verified = false;
+      rethrow;
     }
-    _memories = bounded;
-    return true;
   }
 
   Map<String, dynamic> _decode(http.Response response) {
