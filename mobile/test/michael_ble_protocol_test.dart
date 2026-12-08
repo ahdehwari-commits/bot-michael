@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:michael_mobile/services/michael_ble_protocol.dart';
+import 'package:michael_mobile/services/robot_command_parser.dart';
 
 void main() {
   group('Michael BLE protocol v1', () {
@@ -83,5 +84,35 @@ void main() {
         throwsArgumentError,
       );
     });
+  group('Michael Persian command parser', () {
+    test('recognizes basic movement and STOP', () {
+      expect(MichaelCommandParser.parse('مایکل برو جلو')?.type,
+          MichaelCommandType.moveForward);
+      expect(MichaelCommandParser.parse('برو عقب')?.type,
+          MichaelCommandType.moveBackward);
+      expect(MichaelCommandParser.parse('به چپ')?.type,
+          MichaelCommandType.turnLeft);
+      expect(MichaelCommandParser.parse('به راست')?.type,
+          MichaelCommandType.turnRight);
+      expect(MichaelCommandParser.parse('برو جلو، توقف کن')?.type,
+          MichaelCommandType.stop);
+    });
+
+    test('recognizes arm and Persian-digit rotation commands', () {
+      expect(MichaelCommandParser.parse('بازو را بالا ببر')?.type,
+          MichaelCommandType.armUp);
+      expect(MichaelCommandParser.parse('بازو پایین')?.type,
+          MichaelCommandType.armDown);
+      final rotate = MichaelCommandParser.parse('مایکل ۱۸۰ درجه بچرخ');
+      expect(rotate?.type, MichaelCommandType.rotate);
+      expect(rotate?.degrees, 180);
+    });
+
+    test('does not interpret negated movement as a command', () {
+      expect(MichaelCommandParser.parse('حرکت نکن'), isNull);
+      expect(MichaelCommandParser.parse('نرو جلو'), isNull);
+    });
+  });
+
   });
 }
