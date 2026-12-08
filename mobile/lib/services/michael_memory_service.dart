@@ -98,11 +98,11 @@ class MichaelMemoryService {
   }
 
   static String? extractInstruction(String message) {
-    final text = message.replaceAll('\\u200c', ' ').trim();
-    final suffix = RegExp(r'^(.+?)\\s+(?:را|رو)\\s+(?:به\\s*خاطر|بخاطر)\\s*بسپار[.!؟،]*$', caseSensitive: false).firstMatch(text);
+    final text = message.replaceAll('\u200c', ' ').trim();
+    final suffix = RegExp(r'^(.+?)\s+(?:را|رو)\s+(?:به\s*خاطر|بخاطر)\s*بسپار[.!؟،]*$', caseSensitive: false).firstMatch(text);
     if (suffix != null) return suffix.group(1)?.trim();
     final prefix = RegExp(
-      r'(?:به\\s*خاطر|بخاطر)\\s*بسپار\\s*[:：،-]?\\s*(.+)|(?:یادت\\s*(?:بماند|باشه)|فراموش\\s*نکن|ذخیره\\s*کن)\\s*[:：،-]?\\s*(.+)',
+      r'(?:به\s*خاطر|بخاطر)\s*بسپار\s*[:：،-]?\s*(.+)|(?:یادت\s*(?:بماند|باشه)|فراموش\s*نکن|ذخیره\s*کن)\s*[:：،-]?\s*(.+)',
       caseSensitive: false,
     ).firstMatch(text);
     return (prefix?.group(1) ?? prefix?.group(2))?.trim();
