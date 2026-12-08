@@ -9,7 +9,9 @@ import 'services/michael_continuous_voice_service.dart';
 import 'services/michael_voice_service.dart';
 import 'services/robot_command_parser.dart';
 import 'services/michael_persian_speech.dart';
+import 'services/michael_ble_transport.dart';
 import 'robot_lab_page.dart';
+import 'michael_ble_control_panel.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -47,6 +49,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   final MichaelAiClient _ai = MichaelAiClient();
   final MichaelMemoryService _memory = MichaelMemoryService();
   final MichaelWakePhraseProfile _wakeProfile = MichaelWakePhraseProfile();
+  final MichaelBleTransport _bleTransport = MichaelBleTransport();
   final TextEditingController _message = TextEditingController();
   final TextEditingController _memoryKey = TextEditingController();
   bool _memoryConnected = false;
@@ -225,9 +228,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       final command = MichaelCommandParser.parse(text);
       String response;
       if (command != null) {
-        response = command.type == MichaelCommandType.stop
-            ? 'فرمان توقف شناسایی شد؛ اتصال سخت‌افزار هنوز فعال نیست.'
-            : 'فرمان شناسایی شد؛ اتصال کنترلر هنوز فعال نیست و حرکتی انجام نمی‌دهم.';
+        response = await _handleParsedCommand(command);
       } else {
         response = await _askMichael(text);
       }
@@ -286,7 +287,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       if (_memoryKey.text.trim().isNotEmpty) {
         await _memory.connect(_memoryKey.text);
         _memoryKey.clear();
-      } else if (_memory.isConnected) {
+      } else if (_memory.hasSavedKey) {
+        // Retry with the securely stored key even when the previous sync failed.
         await _memory.load();
       } else {
         throw Exception('کد دسترسی حافظه را وارد کن.');
@@ -298,7 +300,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() => _memoryStatus = 'اتصال حافظه ناموفق بود: $error');
+      setState(() {
+        _memoryConnected = _memory.isConnected;
+        _memoryStatus = 'اتصال حافظه ناموفق بود: $error';
+      });
     }
   }
 
@@ -308,16 +313,45 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       if (!_memory.isConnected) {
         return 'برای اینکه این مورد بین دفعات و دستگاه‌ها به یادم بماند، ابتدا حافظهٔ بلندمدت را از بخش مربوط متصل کن.';
       }
-      await _memory.remember(memoryItem);
+      try {
+        await _memory.remember(memoryItem);
+      } catch (error) {
+        if (mounted) {
+          setState(() {
+            _memoryConnected = _memory.isConnected;
+            _memoryStatus = 'ذخیره‌سازی/همگام‌سازی ناموفق بود؛ وضعیت اتصال تأیید نشده است: $error';
+          });
+        }
+        rethrow;
+      }
       if (mounted) {
         setState(() {
-          _memoryConnected = true;
+          _memoryConnected = _memory.isConnected;
           _memoryStatus = 'ذخیره شد؛ ${_memory.memories.length} مورد در حافظه';
         });
       }
       return 'حتماً. این مورد را در حافظهٔ بلندمدتم ذخیره کردم و در گفت‌وگوهای بعدی هم به یاد خواهم داشت.';
     }
     return _ai.ask(text, history: _conversationHistory, memories: _memory.memories);
+  }
+
+  Future<String> _handleParsedCommand(MichaelCommand command) async {
+    if (command.type == MichaelCommandType.stop) {
+      if (!_bleTransport.isConnected) {
+        return 'فرمان توقف شناسایی شد؛ ربات از طریق BLE متصل نیست. اگر لینک قبلاً قطع شده باشد، watchdog روی ESP32 باید موتورها را متوقف کند.';
+      }
+      try {
+        await _bleTransport.sendStop();
+        return 'فرمان STOP از طریق BLE به کنترلر مایکل ارسال شد.';
+      } catch (error) {
+        return 'ارسال STOP از طریق BLE ناموفق بود: $error';
+      }
+    }
+
+    if (!_bleTransport.isConnected) {
+      return 'فرمان حرکتی شناسایی شد؛ اتصال BLE برقرار نیست و هیچ حرکتی انجام نمی‌شود.';
+    }
+    return 'فرمان حرکتی شناسایی شد؛ اتصال BLE برقرار است، اما خروجی موتورها تا تأیید سخت‌افزار قفل است.';
   }
 
   Future<void> _initializeVoice() async {
@@ -394,6 +428,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     _message.dispose();
     _memoryKey.dispose();
     _voice.dispose();
+    unawaited(_bleTransport.dispose());
     super.dispose();
   }
 
@@ -480,9 +515,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       final command = MichaelCommandParser.parse(text);
       if (command != null) {
-        final response = command.type == MichaelCommandType.stop
-            ? 'فرمان توقف شناسایی شد؛ اما اتصال سخت‌افزار هنوز فعال نیست.'
-            : 'فرمان حرکتی شناسایی شد؛ هنوز به کنترلر وصل نیستم و هیچ حرکتی انجام نشده است.';
+        final response = await _handleParsedCommand(command);
         setState(() {
           _answer = response;
           _status = 'فرمان محلی شناسایی شد؛ اجرا غیرفعال است';
@@ -649,6 +682,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 ],
               ),
             ),
+            const SizedBox(height: 10),
+            MichaelBleControlPanel(transport: _bleTransport),
             const SizedBox(height: 10),
             _panel(
               'صدای فارسی و موتور گفتار',
