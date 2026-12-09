@@ -243,7 +243,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       setState(() {
         _answer = response;
-        _status = '${_providerStatus()}؛ در حال پخش گفتار...';
+        final source = command == null ? _providerStatus() : 'فرمان محلی';
+        _status = '$source؛ در حال پخش گفتار...';
       });
       await _speakAnswer(response);
     } catch (error) {
@@ -309,6 +310,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<String> _askMichael(String text) async {
+    _ai.lastProvider = null;
+    _ai.lastFallback = false;
+    _ai.lastFallbackReason = null;
     final memoryItem = MichaelMemoryService.extractInstruction(text);
     if (memoryItem != null && memoryItem.isNotEmpty) {
       if (!_memory.isConnected) {
