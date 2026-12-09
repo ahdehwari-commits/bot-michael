@@ -14,7 +14,7 @@ class MichaelVoiceService {
   MichaelVoiceService({
     this.baseUrl = const String.fromEnvironment(
       'MICHAEL_API_BASE_URL',
-      defaultValue: 'https://bot-michael-ecru.vercel.app',
+      defaultValue: 'https://bot-michael-ilh8g5koj-ahdehwari.vercel.app',
     ),
   });
 
