@@ -50,7 +50,7 @@ jobs:
               if permission not in s:
                   s = s.replace(
                       "<application",
-                      f'    <uses-permission android:name="{permission}" />\\n    <application',
+                      f'    <uses-permission android:name="{permission}" />\n    <application',
                       1,
                   )
           if "android.intent.action.TTS_SERVICE" not in s:
@@ -64,7 +64,7 @@ jobs:
                   </intent>
               </queries>
               """
-              s = s.replace("<application", queries + "\\n    <application", 1)
+              s = s.replace("<application", queries + "\n    <application", 1)
           s = s.replace('android:label="michael_mobile"', 'android:label="مایکل"')
           p.write_text(s)
           generated_test = Path('test/widget_test.dart')
