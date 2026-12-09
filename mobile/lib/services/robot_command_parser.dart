@@ -7,8 +7,8 @@ class MichaelCommandParser {
   if(t.isEmpty)return null;
   if(_has(t,['نرو','نچرخ','حرکت نکن','حرکت نده','نکن','انجام نده','لازم نیست حرکت']))return null;
   if(_has(t,['توقف','ایست','بایست','استپ','صبر کن','همین جا بمان','حرکت را متوقف کن','موتورها را قطع کن']))return const MichaelCommand(MichaelCommandType.stop);
-  if(_has(t,['دنبال من بگرد','دنبالم بگرد','شخص را پیدا کن','آدم پیدا کن']))return const MichaelCommand(MichaelCommandType.searchPerson);
-  if(_has(t,['چی می بینی','چه چیزهایی می بینی','محیط را بررسی کن','اشیا را شناسایی کن']))return const MichaelCommand(MichaelCommandType.identifyScene);
+  if(_has(t,['دنبال من بگرد','دنبالم بگرد','شخص را پیدا کن','آدم پیدا کن','یک شخص پیدا کن','یه نفر پیدا کن','دنبال شخص بگرد']))return const MichaelCommand(MichaelCommandType.searchPerson);
+  if(_has(t,['چی می بینی','چه چیزهایی می بینی','محیط را بررسی کن','اشیا را شناسایی کن','اشیا را پیدا کن','شیء را پیدا کن','چه چیزی اینجاست','اطراف را بررسی کن']))return const MichaelCommand(MichaelCommandType.identifyScene);
   if(_has(t,['بازو بالا','دست بالا','بازو را بالا','بازوتو بالا']))return const MichaelCommand(MichaelCommandType.armUp);
   if(_has(t,['بازو پایین','دست پایین','بازو را پایین','بازوتو پایین']))return const MichaelCommand(MichaelCommandType.armDown);
   if(_has(t,['چرخش','بچرخ','دور خودت','به راست بچرخ','به چپ بچرخ','یه دور','نیم دور','ربع دور'])){

@@ -12,6 +12,7 @@ import 'services/michael_persian_speech.dart';
 import 'services/michael_ble_transport.dart';
 import 'robot_lab_page.dart';
 import 'michael_ble_control_panel.dart';
+import 'michael_vision_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -242,7 +243,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       setState(() {
         _answer = response;
-        _status = 'پاسخ آماده شد؛ در حال پخش گفتار...';
+        final source = command == null ? _providerStatus() : 'فرمان محلی';
+        _status = '$source؛ در حال پخش گفتار...';
       });
       await _speakAnswer(response);
     } catch (error) {
@@ -308,6 +310,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<String> _askMichael(String text) async {
+    _ai.lastProvider = null;
+    _ai.lastFallback = false;
+    _ai.lastFallbackReason = null;
     final memoryItem = MichaelMemoryService.extractInstruction(text);
     if (memoryItem != null && memoryItem.isNotEmpty) {
       if (!_memory.isConnected) {
@@ -335,7 +340,24 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     return _ai.ask(text, history: _conversationHistory, memories: _memory.memories);
   }
 
+  String _providerStatus() {
+    final provider = _ai.lastProvider;
+    if (provider == null || provider.isEmpty) return 'پاسخ آماده شد';
+    return _ai.lastFallback ? 'پاسخ از $provider (مسیر پشتیبان)' : 'پاسخ از $provider';
+  }
+
   Future<String> _handleParsedCommand(MichaelCommand command) async {
+    if (command.type == MichaelCommandType.searchPerson ||
+        command.type == MichaelCommandType.identifyScene) {
+      if (mounted) {
+        unawaited(Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const MichaelVisionPage()),
+        ));
+      }
+      return command.type == MichaelCommandType.searchPerson
+          ? 'صفحه بینایی باز شد؛ دوربین را به محیط بگیر و عکس بگیر تا چهره‌های قابل مشاهده را جست‌وجو کنم.'
+          : 'صفحه بینایی باز شد؛ عکس بگیر تا چهره‌ها و دسته‌بندی‌های عمومی اشیا را روی گوشی بررسی کنم.';
+    }
     if (command.type == MichaelCommandType.stop) {
       if (!_bleTransport.isConnected) {
         return 'فرمان توقف شناسایی شد؛ ربات از طریق BLE متصل نیست. اگر لینک قبلاً قطع شده باشد، watchdog روی ESP32 باید موتورها را متوقف کند.';
@@ -527,7 +549,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         if (!mounted) return;
         setState(() {
           _answer = response;
-          _status = 'پاسخ دریافت شد';
+          _status = _providerStatus();
         });
         await _speakAnswer(response);
       }
@@ -568,7 +590,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       setState(() {
         _answer = response;
-        _status = 'پاسخ متنی دریافت شد';
+        _status = _providerStatus();
       });
       final resumeWakeListening = _continuousEnabled;
       final speechTask = _speakAnswer(response);
@@ -609,6 +631,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'بینایی واقعی دوربین و تشخیص افراد و اشیا',
+              icon: const Icon(Icons.camera_alt_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const MichaelVisionPage()),
+              ),
+            ),
             IconButton(
               tooltip: 'آزمایشگاه شبیه‌سازی ربات',
               icon: const Icon(Icons.precision_manufacturing_outlined),

@@ -1,0 +1,42 @@
+name: Build Michael ESP32 Firmware
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [michael-robotics-economy-upgrade-20261207]
+    paths:
+      - "firmware/**"
+      - ".github/workflows/build-esp32.yml"
+concurrency:
+  group: michael-esp32-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-esp32:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout private repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: python -m pip install --disable-pip-version-check platformio==6.1.18
+
+      - name: Compile ESP32 NodeMCU-32S firmware
+        run: pio run -d firmware
+
+      - name: Upload safe BLE firmware binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-esp32-nodemcu32s-safe-ble
+          path: firmware/.pio/build/nodemcu32s/firmware.bin
+          if-no-files-found: error
+          retention-days: 14

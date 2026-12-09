@@ -12,6 +12,10 @@ class MichaelAiClient {
 
   final String baseUrl;
 
+  String? lastProvider;
+  bool lastFallback = false;
+  String? lastFallbackReason;
+
   Future<String> ask(String message, {List<Map<String, String>> history = const [], List<String> memories = const []}) async {
     // Keep compatibility with the currently deployed chat endpoint, which may
     // ignore the optional "memories" field. Put a bounded memory preface in the
@@ -51,6 +55,9 @@ class MichaelAiClient {
     if (response.statusCode != 200) {
       throw Exception(payload['error'] ?? 'ارتباط با هوش مصنوعی برقرار نشد (کد ${response.statusCode})');
     }
+    lastProvider = payload['provider'] as String?;
+    lastFallback = payload['fallback'] == true;
+    lastFallbackReason = payload['fallbackReason'] as String?;
     return (payload['answer'] as String?) ?? '';
   }
 }

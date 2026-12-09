@@ -164,7 +164,7 @@ class MichaelBleTransport {
       await FlutterBluePlus.stopScan();
       _setStatus(MichaelBleStatus.connecting);
 
-      await device.connect(timeout: const Duration(seconds: 12));
+      await device.connect(timeout: const Duration(seconds: 12), license: License.nonprofit);
       _device = device;
 
       final services = await device.discoverServices();
