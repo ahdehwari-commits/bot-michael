@@ -40,6 +40,6 @@
 Android نیازمند CAMERA، RECORD_AUDIO، INTERNET و مجوزهای BLE است. برای پوسته native iOS باید کلیدهای NSCameraUsageDescription، NSMicrophoneUsageDescription و NSBluetoothAlwaysUsageDescription در Info.plist تنظیم شوند.
 
 ## کلیدهای سرور
-کلیدهای Groq و Gemini فقط در Vercel Environment Variables با نوع Sensitive/Encrypted ذخیره شوند. هیچ کلید API یا کلید مالک Supabase نباید داخل کد موبایل یا مخزن قرار گیرد.
+کلیدهای Groq و Gemini برای مسیرهای موبایل در پروژه Vercel با APIهای chat/transcribe/speech ذخیره شده‌اند؛ در این شاخه آدرس هر سه سرویس یکسان و روی deployment دارای هر سه endpoint تنظیم شده است. کلیدها فقط در Vercel Environment Variables با نوع Sensitive/Encrypted نگهداری شوند. هیچ کلید API یا کلید مالک Supabase نباید داخل کد موبایل یا مخزن قرار گیرد.
 
 معیارهای تکمیل و آزمون در سند معماری یکپارچه ثبت شده‌اند.
