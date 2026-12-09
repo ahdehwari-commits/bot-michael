@@ -32,6 +32,30 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
 
+      - name: Add missing CameraX futures dependency
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
+          app_gradle = next((p for p in candidates if p.exists()), None)
+          if app_gradle is None:
+              raise SystemExit("Generated Android app Gradle file was not found")
+          content = app_gradle.read_text()
+          if "androidx.concurrent:concurrent-futures" not in content:
+              if app_gradle.suffix == ".kts":
+                  dependency = '    implementation("androidx.concurrent:concurrent-futures:1.2.0")\\n'
+              else:
+                  dependency = "    implementation 'androidx.concurrent:concurrent-futures:1.2.0'\\n"
+              if "dependencies {" not in content:
+                  content += "\\ndependencies {\\n" + dependency + "}\\n"
+              else:
+                  content = content.replace("dependencies {", "dependencies {\\n" + dependency, 1)
+              app_gradle.write_text(content)
+          print(f"Configured CameraX futures dependency in {app_gradle}")
+          PY
+
       - name: Configure Android permissions and TTS visibility
         working-directory: mobile
         shell: bash
