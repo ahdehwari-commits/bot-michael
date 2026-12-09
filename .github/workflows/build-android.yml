@@ -46,6 +46,7 @@ jobs:
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.CAMERA" />
               <queries>
                   <intent>
                       <action android:name="android.intent.action.TTS_SERVICE" />
@@ -64,6 +65,10 @@ jobs:
       - name: Resolve Flutter dependencies
         working-directory: mobile
         run: flutter pub get
+
+      - name: Run Flutter unit tests
+        working-directory: mobile
+        run: flutter test
 
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
