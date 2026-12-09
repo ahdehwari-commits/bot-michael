@@ -32,3 +32,11 @@ jobs:
 
       - name: Compile ESP32 NodeMCU-32S firmware
         run: pio run -d firmware
+
+      - name: Upload safe BLE firmware binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-esp32-nodemcu32s-safe-ble
+          path: firmware/.pio/build/nodemcu32s/firmware.bin
+          if-no-files-found: error
+          retention-days: 14
