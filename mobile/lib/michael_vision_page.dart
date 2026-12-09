@@ -148,7 +148,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
                   icon: _working
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.center_focus_strong),
-                  label: Text(_working ? 'در حال تشخیص...' : 'عکس بگیر و افراد و اشیا را پیدا کن'),
+                  label: Text(_working ? 'در حال تشخیص...' : 'عکس بگیر و چهره‌ها و اشیا را پیدا کن'),
                 )),
                 const SizedBox(height: 8),
                 Text(_status, style: const TextStyle(color: Colors.lightBlueAccent)),
