@@ -7,12 +7,6 @@ on:
     paths:
       - "firmware/**"
       - ".github/workflows/build-esp32.yml"
-  push:
-    branches: [michael-integrated-ai-vision-20261209]
-    paths:
-      - "firmware/**"
-      - ".github/workflows/build-esp32.yml"
-
 permissions:
   contents: read
 
