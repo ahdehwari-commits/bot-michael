@@ -7,6 +7,10 @@ on:
     paths:
       - "firmware/**"
       - ".github/workflows/build-esp32.yml"
+concurrency:
+  group: michael-esp32-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
