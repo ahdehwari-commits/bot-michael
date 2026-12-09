@@ -42,11 +42,19 @@ jobs:
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          additions = """
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.RECORD_AUDIO" />
-              <uses-permission android:name="android.permission.CAMERA" />
-              <uses-permission android:name="android.permission.CAMERA" />
+          for permission in [
+              "android.permission.INTERNET",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.CAMERA",
+          ]:
+              if permission not in s:
+                  s = s.replace(
+                      "<application",
+                      f'    <uses-permission android:name="{permission}" />\\n    <application',
+                      1,
+                  )
+          if "android.intent.action.TTS_SERVICE" not in s:
+              queries = """
               <queries>
                   <intent>
                       <action android:name="android.intent.action.TTS_SERVICE" />
@@ -55,9 +63,8 @@ jobs:
                       <action android:name="android.speech.RecognitionService" />
                   </intent>
               </queries>
-          """
-          if "android.permission.RECORD_AUDIO" not in s:
-              s = s.replace("<application", additions + "\n    <application", 1)
+              """
+              s = s.replace("<application", queries + "\\n    <application", 1)
           s = s.replace('android:label="michael_mobile"', 'android:label="مایکل"')
           p.write_text(s)
           PY
