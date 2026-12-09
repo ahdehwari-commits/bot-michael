@@ -67,6 +67,9 @@ jobs:
               s = s.replace("<application", queries + "\\n    <application", 1)
           s = s.replace('android:label="michael_mobile"', 'android:label="مایکل"')
           p.write_text(s)
+          generated_test = Path('test/widget_test.dart')
+          if generated_test.exists() and 'material_ui' in generated_test.read_text():
+              generated_test.unlink()
           PY
 
       - name: Resolve Flutter dependencies
