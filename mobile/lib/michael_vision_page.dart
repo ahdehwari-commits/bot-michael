@@ -1,6 +1,7 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:google_mlkit_commons/google_mlkit_commons.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
 
 /// First on-device vision milestone. Images remain on the phone.
@@ -83,14 +84,14 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       final lines = <String>[];
       for (var i = 0; i < faces.length; i++) {
         final face = faces[i];
-        final tracking = face.trackingId == null ? '' : ' · رهگیری \${face.trackingId}';
-        lines.add('چهره \${i + 1}$tracking · کادر \${face.boundingBox.width.round()}×\${face.boundingBox.height.round()} پیکسل');
+        final tracking = face.trackingId == null ? '' : ' · رهگیری ${face.trackingId}';
+        lines.add('چهره ${i + 1}$tracking · کادر ${face.boundingBox.width.round()}×${face.boundingBox.height.round()} پیکسل');
       }
       for (var i = 0; i < objects.length; i++) {
         final labels = objects[i].labels
-            .map((label) => '\${label.text} (\${(label.confidence * 100).round()}٪)')
+            .map((label) => '${label.text} (${(label.confidence * 100).round()}٪)')
             .toList();
-        lines.add('ناحیه \${i + 1}: \${labels.isEmpty ? 'بدون برچسب معنایی' : labels.join('، ')}');
+        lines.add('ناحیه ${i + 1}: ${labels.isEmpty ? 'بدون برچسب معنایی' : labels.join('، ')}');
       }
       setState(() {
         _faceCount = faces.length;
