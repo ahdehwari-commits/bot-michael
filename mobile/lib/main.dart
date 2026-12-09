@@ -12,6 +12,7 @@ import 'services/michael_persian_speech.dart';
 import 'services/michael_ble_transport.dart';
 import 'robot_lab_page.dart';
 import 'michael_ble_control_panel.dart';
+import 'michael_vision_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -609,6 +610,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'بینایی واقعی دوربین و تشخیص افراد و اشیا',
+              icon: const Icon(Icons.camera_alt_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const MichaelVisionPage()),
+              ),
+            ),
             IconButton(
               tooltip: 'آزمایشگاه شبیه‌سازی ربات',
               icon: const Icon(Icons.precision_manufacturing_outlined),
