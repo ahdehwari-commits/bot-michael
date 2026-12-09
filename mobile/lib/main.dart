@@ -337,6 +337,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<String> _handleParsedCommand(MichaelCommand command) async {
+    if (command.type == MichaelCommandType.searchPerson ||
+        command.type == MichaelCommandType.identifyScene) {
+      if (mounted) {
+        unawaited(Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const MichaelVisionPage()),
+        ));
+      }
+      return command.type == MichaelCommandType.searchPerson
+          ? 'صفحه بینایی باز شد؛ دوربین را به محیط بگیر و عکس بگیر تا چهره‌های قابل مشاهده را جست‌وجو کنم.'
+          : 'صفحه بینایی باز شد؛ عکس بگیر تا چهره‌ها و دسته‌بندی‌های عمومی اشیا را روی گوشی بررسی کنم.';
+    }
     if (command.type == MichaelCommandType.stop) {
       if (!_bleTransport.isConnected) {
         return 'فرمان توقف شناسایی شد؛ ربات از طریق BLE متصل نیست. اگر لینک قبلاً قطع شده باشد، watchdog روی ESP32 باید موتورها را متوقف کند.';
