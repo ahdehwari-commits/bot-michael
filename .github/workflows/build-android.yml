@@ -7,12 +7,6 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
-  push:
-    branches: [michael-android-avacore-bridge-20261128, michael-android-vision-voice-lab-0.3.0, michael-integrated-ai-vision-20261209]
-    paths:
-      - "mobile/**"
-      - ".github/workflows/build-android.yml"
-
 permissions:
   contents: read
 
