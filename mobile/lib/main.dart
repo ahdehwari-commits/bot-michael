@@ -243,7 +243,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       setState(() {
         _answer = response;
-        _status = 'پاسخ آماده شد؛ در حال پخش گفتار...';
+        _status = '${_providerStatus()}؛ در حال پخش گفتار...';
       });
       await _speakAnswer(response);
     } catch (error) {
@@ -334,6 +334,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       return 'حتماً. این مورد را در حافظهٔ بلندمدتم ذخیره کردم و در گفت‌وگوهای بعدی هم به یاد خواهم داشت.';
     }
     return _ai.ask(text, history: _conversationHistory, memories: _memory.memories);
+  }
+
+  String _providerStatus() {
+    final provider = _ai.lastProvider;
+    if (provider == null || provider.isEmpty) return 'پاسخ آماده شد';
+    return _ai.lastFallback ? 'پاسخ از $provider (مسیر پشتیبان)' : 'پاسخ از $provider';
   }
 
   Future<String> _handleParsedCommand(MichaelCommand command) async {
@@ -539,7 +545,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         if (!mounted) return;
         setState(() {
           _answer = response;
-          _status = 'پاسخ دریافت شد';
+          _status = _providerStatus();
         });
         await _speakAnswer(response);
       }
@@ -580,7 +586,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       setState(() {
         _answer = response;
-        _status = 'پاسخ متنی دریافت شد';
+        _status = _providerStatus();
       });
       final resumeWakeListening = _continuousEnabled;
       final speechTask = _speakAnswer(response);
