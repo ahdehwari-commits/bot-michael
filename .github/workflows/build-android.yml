@@ -93,7 +93,7 @@ jobs:
               }
           }
           '''
-              root_gradle.write_text(root_content.rstrip() + "\\n" + block)
+              root_gradle.write_text(root_content.rstrip() + "\n" + block)
           print(f"Configured CameraX compile dependency in {root_gradle}") 
           PY
 
