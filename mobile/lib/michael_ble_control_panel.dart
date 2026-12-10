@@ -98,6 +98,20 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
     }
   }
 
+  Color get _statusColor {
+    switch (_status) {
+      case MichaelBleStatus.disconnected:
+        return Colors.white70;
+      case MichaelBleStatus.scanning:
+      case MichaelBleStatus.connecting:
+        return const Color(0xFFFFC078);
+      case MichaelBleStatus.connected:
+        return const Color(0xFF62D7C4);
+      case MichaelBleStatus.error:
+        return const Color(0xFFFF8585);
+    }
+  }
+
   String get _statusLabel {
     switch (_status) {
       case MichaelBleStatus.disconnected:
@@ -125,9 +139,16 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
     final connected = _status == MichaelBleStatus.connected;
     final telemetry = _telemetry;
 
+    final statusColor = _statusColor;
+
     return Card(
+      color: const Color(0xFF111C2B),
+      elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: Color(0xFF26364B)),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -135,26 +156,54 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
           children: [
             Row(
               children: [
-                const Icon(Icons.bluetooth, color: Colors.lightBlueAccent),
-                const SizedBox(width: 8),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF8EA8FF).withOpacity(0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.bluetooth_rounded, color: Color(0xFF8EA8FF)),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'ارتباط BLE ربات مایکل',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
-                Text(
-                  _statusLabel,
-                  style: TextStyle(
-                    color: connected ? Colors.lightGreenAccent : Colors.white70,
-                    fontWeight: FontWeight.w600,
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: statusColor.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: statusColor.withOpacity(0.35)),
+                  ),
+                  child: Text(
+                    _statusLabel,
+                    style: TextStyle(
+                      color: statusColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(_message, style: const TextStyle(color: Colors.white70)),
             const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0C1625),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Text(
+                _message,
+                style: const TextStyle(color: Colors.white70, height: 1.45),
+              ),
+            ),
+            const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
