@@ -26,11 +26,36 @@ class MichaelApp extends StatelessWidget {
         theme: ThemeData(
           brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF76B7FF),
+            seedColor: const Color(0xFF62D7C4),
             brightness: Brightness.dark,
+          ).copyWith(
+            primary: const Color(0xFF62D7C4),
+            secondary: const Color(0xFF8EA8FF),
+            surface: const Color(0xFF111C2B),
           ),
-          scaffoldBackgroundColor: const Color(0xFF0A1020),
-          cardColor: const Color(0xFF171F30),
+          scaffoldBackgroundColor: const Color(0xFF080E19),
+          cardColor: const Color(0xFF111C2B),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            surfaceTintColor: Colors.transparent,
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xFF0C1625),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+              borderSide: BorderSide(color: Color(0xFF26364B)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+              borderSide: BorderSide(color: Color(0xFF62D7C4), width: 1.4),
+            ),
+          ),
           useMaterial3: true,
         ),
         home: const MichaelHomePage(),
@@ -655,8 +680,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
           ],
         ),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           children: [
+            _heroPanel(),
+            const SizedBox(height: 14),
             _panel(
               'کنترل‌های اصلی',
               Column(
@@ -959,16 +986,171 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     );
   }
 
+  Widget _heroPanel() => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [
+              Color(0xFF173E4A),
+              Color(0xFF172A40),
+              Color(0xFF121B2C),
+            ],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: const Color(0xFF315365)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x33000000),
+              blurRadius: 22,
+              offset: Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF62D7C4).withOpacity(0.14),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFF62D7C4).withOpacity(0.45)),
+                  ),
+                  child: const Icon(
+                    Icons.smart_toy_rounded,
+                    color: Color(0xFF62D7C4),
+                    size: 29,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'مایکل',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 23,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'دستیار هوشمند صوتی و رباتیک',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_busy)
+                  const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFF62D7C4),
+                    ),
+                  )
+                else
+                  const Icon(Icons.verified_user_outlined, color: Color(0xFF62D7C4)),
+              ],
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'وضعیت سامانه',
+              style: TextStyle(
+                color: Colors.white70,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _statusPill(
+                  Icons.hearing_rounded,
+                  _continuousEnabled ? 'آماده شنیدن' : 'شنود خاموش',
+                  _continuousEnabled ? const Color(0xFF62D7C4) : Colors.white70,
+                ),
+                _statusPill(
+                  Icons.memory_rounded,
+                  _memoryConnected ? 'حافظه متصل' : 'حافظه متصل نیست',
+                  _memoryConnected ? const Color(0xFF62D7C4) : Colors.white70,
+                ),
+                _statusPill(
+                  Icons.bluetooth_rounded,
+                  _bleTransport.isConnected ? 'BLE متصل' : 'BLE قطع',
+                  _bleTransport.isConnected ? const Color(0xFF8EA8FF) : Colors.white70,
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  Widget _statusPill(IconData icon, String label, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: color.withOpacity(0.30)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: color),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      );
+
   Widget _panel(String title, Widget child) => Card(
+        color: const Color(0xFF111C2B),
+        elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: Color(0xFF26364B)),
+        ),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(17),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(height: 9),
+              Container(
+                width: 34,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF62D7C4),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(height: 12),
               child,
             ],
           ),
