@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -154,3 +154,20 @@ jobs:
           path: mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
           if-no-files-found: error
           retention-days: 14
+          # GitHub artifact storage can be exhausted independently of repository storage.
+          # The release asset below is the durable fallback download path.
+          continue-on-error: true
+
+      - name: Publish ARM64 APK as a private prerelease asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk"
+          test -s "$APK"
+          TAG="michael-android-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$TAG" "$APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Michael Android ARM64 build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automated ARM64 debug APK. Commit: ${GITHUB_SHA}" \
+            --prerelease
