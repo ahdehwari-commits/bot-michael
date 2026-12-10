@@ -53,7 +53,43 @@ jobs:
               else:
                   content = content.replace("dependencies {", "dependencies {\n" + dependency, 1)
               app_gradle.write_text(content)
-          print(f"Configured CameraX futures dependency in {app_gradle}")
+          # CameraX is compiled as its own Gradle subproject. Adding the
+          # dependency only to :app does not put it on CameraX's compile classpath.
+          root_candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
+          root_gradle = next((p for p in root_candidates if p.exists()), None)
+          if root_gradle is None:
+              raise SystemExit("Generated Android root Gradle file was not found")
+          root_content = root_gradle.read_text()
+          marker = "// MICHAEL_CAMERAX_FUTURES_DEPENDENCY"
+          if marker not in root_content:
+              if root_gradle.suffix == ".kts":
+                  block = '''
+          // MICHAEL_CAMERAX_FUTURES_DEPENDENCY
+          subprojects {
+              if (name == "camera_android_camerax") {
+                  afterEvaluate {
+                      if (configurations.findByName("implementation") != null) {
+                          dependencies.add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
+                      }
+                  }
+              }
+          }
+          '''
+              else:
+                  block = '''
+          // MICHAEL_CAMERAX_FUTURES_DEPENDENCY
+          subprojects { cameraProject ->
+              if (cameraProject.name == "camera_android_camerax") {
+                  cameraProject.afterEvaluate {
+                      if (cameraProject.configurations.findByName("implementation") != null) {
+                          cameraProject.dependencies.add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
+                      }
+                  }
+              }
+          }
+          '''
+              root_gradle.write_text(root_content.rstrip() + "\\n" + block)
+          print(f"Configured CameraX compile dependency in {root_gradle}") 
           PY
 
       - name: Configure Android permissions and TTS visibility
