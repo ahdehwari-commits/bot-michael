@@ -149,6 +149,7 @@ jobs:
 
       - name: Upload ARM64 APK artifact
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: michael-android-arm64-debug-apk
           path: mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
@@ -156,7 +157,6 @@ jobs:
           retention-days: 14
           # GitHub artifact storage can be exhausted independently of repository storage.
           # The release asset below is the durable fallback download path.
-          continue-on-error: true
 
       - name: Publish ARM64 APK as a private prerelease asset
         env:
