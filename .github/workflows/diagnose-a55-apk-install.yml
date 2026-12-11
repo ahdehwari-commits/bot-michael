@@ -1,0 +1,176 @@
+name: Diagnose Michael A55 APK Install
+
+on:
+  push:
+    branches:
+      - diagnose-a55-apk-install-20261211
+    paths:
+      - ".github/workflows/diagnose-a55-apk-install.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout diagnostic branch
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform files
+        working-directory: mobile
+        run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
+
+      - name: Add CameraX futures dependency
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
+          app_gradle = next((p for p in candidates if p.exists()), None)
+          if app_gradle is None:
+              raise SystemExit("Generated Android app Gradle file was not found")
+          content = app_gradle.read_text()
+          if "androidx.concurrent:concurrent-futures" not in content:
+              dep = '    implementation("androidx.concurrent:concurrent-futures:1.2.0")\\n' if app_gradle.suffix == ".kts" else "    implementation 'androidx.concurrent:concurrent-futures:1.2.0'\\n"
+              content = content.replace("dependencies {", "dependencies {\\n" + dep, 1) if "dependencies {" in content else content + "\\ndependencies {\\n" + dep + "}\\n"
+              app_gradle.write_text(content)
+          root_candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
+          root_gradle = next((p for p in root_candidates if p.exists()), None)
+          if root_gradle is None:
+              raise SystemExit("Generated Android root Gradle file was not found")
+          root_content = root_gradle.read_text()
+          marker = "// MICHAEL_CAMERAX_FUTURES_DEPENDENCY"
+          if marker not in root_content:
+              if root_gradle.suffix == ".kts":
+                  block = """
+          // MICHAEL_CAMERAX_FUTURES_DEPENDENCY
+          subprojects {
+              if (name == "camera_android_camerax") {
+                  afterEvaluate {
+                      if (configurations.findByName("implementation") != null) {
+                          dependencies.add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
+                      }
+                  }
+              }
+          }
+          """
+              else:
+                  block = """
+          // MICHAEL_CAMERAX_FUTURES_DEPENDENCY
+          subprojects { cameraProject ->
+              if (cameraProject.name == "camera_android_camerax") {
+                  cameraProject.afterEvaluate {
+                      if (cameraProject.configurations.findByName("implementation") != null) {
+                          cameraProject.dependencies.add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
+                      }
+                  }
+              }
+          }
+          """
+              root_gradle.write_text(root_content.rstrip() + "\\n" + block)
+          PY
+
+      - name: Configure Android manifest
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          for permission in ["android.permission.INTERNET", "android.permission.RECORD_AUDIO", "android.permission.CAMERA"]:
+              if permission not in s:
+                  s = s.replace("<application", f'    <uses-permission android:name="{permission}" />\\n    <application', 1)
+          if "android.intent.action.TTS_SERVICE" not in s:
+              queries = """
+              <queries>
+                  <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+                  <intent><action android:name="android.speech.RecognitionService" /></intent>
+              </queries>
+              """
+              s = s.replace("<application", queries + "\\n    <application", 1)
+          s = s.replace('android:label="michael_mobile"', 'android:label="مایکل"')
+          p.write_text(s)
+          generated_test = Path("test/widget_test.dart")
+          if generated_test.exists() and "material_ui" in generated_test.read_text():
+              generated_test.unlink()
+          PY
+
+      - name: Resolve dependencies and run tests
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter test
+
+      - name: Build ARM64 debug APK (no release)
+        working-directory: mobile
+        run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+
+      - name: Inspect APK package, SDK, signature and integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk"
+          test -s "$APK"
+          REPORT="$RUNNER_TEMP/apk-diagnostics.txt"
+          : > "$REPORT"
+          {
+            echo "MICHAEL A55 APK INSTALL DIAGNOSTICS"
+            echo "Commit: $GITHUB_SHA"
+            echo "Built at (UTC): $(date -u +%FT%TZ)"
+            echo
+            echo "== FILE =="
+            ls -lh "$APK"
+            stat -c 'Bytes: %s' "$APK"
+            sha256sum "$APK"
+            echo
+            echo "== ZIP INTEGRITY =="
+            unzip -t "$APK" | tail -n 2
+            echo
+            echo "== ANDROID SDK TOOLS =="
+            find "$ANDROID_HOME/build-tools" -type f \\( -name aapt -o -name apksigner \\) 2>/dev/null | sort
+            AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt 2>/dev/null | sort | tail -n 1)"
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner 2>/dev/null | sort | tail -n 1)"
+            APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer 2>/dev/null | sort | tail -n 1)"
+            if [ -n "$AAPT" ]; then
+              echo
+              echo "== AAPT BADGING (package/version/SDK) =="
+              "$AAPT" dump badging "$APK" | head -n 8
+            fi
+            if [ -n "$APKANALYZER" ]; then
+              echo
+              echo "== APK ANALYZER =="
+              for item in application-id min-sdk target-sdk version-code version-name; do
+                printf '%s: ' "$item"
+                "$APKANALYZER" manifest "$item" "$APK" 2>&1 || true
+              done
+            fi
+            if [ -n "$APKSIGNER" ]; then
+              echo
+              echo "== SIGNATURE VERIFICATION =="
+              "$APKSIGNER" verify --verbose --print-certs "$APK"
+            else
+              echo "WARNING: apksigner not found"
+            fi
+            echo
+            echo "== ABI CONTENTS =="
+            unzip -l "$APK" | grep -E 'lib/[^/]+/|classes.dex|AndroidManifest.xml' | head -n 30 || true
+          } 2>&1 | tee "$REPORT"
+          cp "$REPORT" apk-diagnostics.txt
+
+      - name: Publish small text diagnostics only
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-a55-apk-diagnostics
+          path: apk-diagnostics.txt
+          if-no-files-found: error
+          retention-days: 7
