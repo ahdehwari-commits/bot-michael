@@ -28,58 +28,7 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
 
-      - name: Add CameraX futures dependency
-        working-directory: mobile
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
-          app_gradle = next((p for p in candidates if p.exists()), None)
-          if app_gradle is None:
-              raise SystemExit("Generated Android app Gradle file was not found")
-          content = app_gradle.read_text()
-          if "androidx.concurrent:concurrent-futures" not in content:
-              dep = '    implementation("androidx.concurrent:concurrent-futures:1.2.0")\n' if app_gradle.suffix == ".kts" else "    implementation 'androidx.concurrent:concurrent-futures:1.2.0'\n"
-              content = content.replace("dependencies {", "dependencies {\n" + dep, 1) if "dependencies {" in content else content + "\ndependencies {\n" + dep + "}\n"
-              app_gradle.write_text(content)
-          root_candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
-          root_gradle = next((p for p in root_candidates if p.exists()), None)
-          if root_gradle is None:
-              raise SystemExit("Generated Android root Gradle file was not found")
-          root_content = root_gradle.read_text()
-          marker = "// MICHAEL_CAMERAX_FUTURES_DEPENDENCY"
-          if marker not in root_content:
-              if root_gradle.suffix == ".kts":
-                  block = """
-          // MICHAEL_CAMERAX_FUTURES_DEPENDENCY
-          subprojects {
-              if (name == "camera_android_camerax") {
-                  afterEvaluate {
-                      if (configurations.findByName("implementation") != null) {
-                          dependencies.add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
-                      }
-                  }
-              }
-          }
-          """
-              else:
-                  block = """
-          // MICHAEL_CAMERAX_FUTURES_DEPENDENCY
-          subprojects { cameraProject ->
-              if (cameraProject.name == "camera_android_camerax") {
-                  cameraProject.afterEvaluate {
-                      if (cameraProject.configurations.findByName("implementation") != null) {
-                          cameraProject.dependencies.add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
-                      }
-                  }
-              }
-          }
-          """
-              root_gradle.write_text(root_content.rstrip() + "\n" + block)
-          PY
-
-      - name: Configure Android manifest
+      - name: Configure Android permissions and TTS visibility (match release workflow)
         working-directory: mobile
         shell: bash
         run: |
@@ -87,22 +36,19 @@ jobs:
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          for permission in ["android.permission.INTERNET", "android.permission.RECORD_AUDIO", "android.permission.CAMERA"]:
-              if permission not in s:
-                  s = s.replace("<application", f'    <uses-permission android:name="{permission}" />\n    <application', 1)
-          if "android.intent.action.TTS_SERVICE" not in s:
-              queries = """
+          additions = """
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <queries>
-                  <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
-                  <intent><action android:name="android.speech.RecognitionService" /></intent>
+                  <intent>
+                      <action android:name="android.intent.action.TTS_SERVICE" />
+                  </intent>
               </queries>
-              """
-              s = s.replace("<application", queries + "\n    <application", 1)
+          """
+          if "android.permission.RECORD_AUDIO" not in s:
+              s = s.replace("<application", additions + "\\n    <application", 1)
           s = s.replace('android:label="michael_mobile"', 'android:label="مایکل"')
           p.write_text(s)
-          generated_test = Path("test/widget_test.dart")
-          if generated_test.exists() and "material_ui" in generated_test.read_text():
-              generated_test.unlink()
           PY
 
       - name: Resolve dependencies and run tests
