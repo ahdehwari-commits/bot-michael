@@ -40,8 +40,8 @@ jobs:
               raise SystemExit("Generated Android app Gradle file was not found")
           content = app_gradle.read_text()
           if "androidx.concurrent:concurrent-futures" not in content:
-              dep = '    implementation("androidx.concurrent:concurrent-futures:1.2.0")\\n' if app_gradle.suffix == ".kts" else "    implementation 'androidx.concurrent:concurrent-futures:1.2.0'\\n"
-              content = content.replace("dependencies {", "dependencies {\\n" + dep, 1) if "dependencies {" in content else content + "\\ndependencies {\\n" + dep + "}\\n"
+              dep = '    implementation("androidx.concurrent:concurrent-futures:1.2.0")\n' if app_gradle.suffix == ".kts" else "    implementation 'androidx.concurrent:concurrent-futures:1.2.0'\n"
+              content = content.replace("dependencies {", "dependencies {\n" + dep, 1) if "dependencies {" in content else content + "\ndependencies {\n" + dep + "}\n"
               app_gradle.write_text(content)
           root_candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
           root_gradle = next((p for p in root_candidates if p.exists()), None)
@@ -76,7 +76,7 @@ jobs:
               }
           }
           """
-              root_gradle.write_text(root_content.rstrip() + "\\n" + block)
+              root_gradle.write_text(root_content.rstrip() + "\n" + block)
           PY
 
       - name: Configure Android manifest
@@ -89,7 +89,7 @@ jobs:
           s = p.read_text()
           for permission in ["android.permission.INTERNET", "android.permission.RECORD_AUDIO", "android.permission.CAMERA"]:
               if permission not in s:
-                  s = s.replace("<application", f'    <uses-permission android:name="{permission}" />\\n    <application', 1)
+                  s = s.replace("<application", f'    <uses-permission android:name="{permission}" />\n    <application', 1)
           if "android.intent.action.TTS_SERVICE" not in s:
               queries = """
               <queries>
@@ -97,7 +97,7 @@ jobs:
                   <intent><action android:name="android.speech.RecognitionService" /></intent>
               </queries>
               """
-              s = s.replace("<application", queries + "\\n    <application", 1)
+              s = s.replace("<application", queries + "\n    <application", 1)
           s = s.replace('android:label="michael_mobile"', 'android:label="مایکل"')
           p.write_text(s)
           generated_test = Path("test/widget_test.dart")
