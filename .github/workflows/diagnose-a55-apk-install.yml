@@ -168,6 +168,31 @@ jobs:
           } 2>&1 | tee "$REPORT"
           cp "$REPORT" apk-diagnostics.txt
 
+      - name: Compare previous released APK (version 122)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIR="$RUNNER_TEMP/release-122"
+          mkdir -p "$DIR"
+          gh release download michael-android-122-1 --repo "$GITHUB_REPOSITORY" --pattern app-arm64-v8a-debug.apk --dir "$DIR"
+          APK="$DIR/app-arm64-v8a-debug.apk"
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort | tail -n 1)"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort | tail -n 1)"
+          {
+            echo
+            echo "== PREVIOUS RELEASE APK 122 COMPARISON =="
+            ls -lh "$APK"
+            stat -c 'Bytes: %s' "$APK"
+            sha256sum "$APK"
+            echo "-- package/version/SDK --"
+            "$AAPT" dump badging "$APK" | head -n 8
+            echo "-- signature --"
+            "$APKSIGNER" verify --verbose --print-certs "$APK"
+          } | tee -a apk-diagnostics.txt
+
       - name: Publish diagnostics in workflow summary
         if: always()
         shell: bash
