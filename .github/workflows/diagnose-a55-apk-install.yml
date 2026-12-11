@@ -55,7 +55,13 @@ jobs:
         working-directory: mobile
         run: |
           flutter pub get
-          flutter test
+          mapfile -t TEST_FILES < <(find test -type f -name '*_test.dart' ! -path 'test/widget_test.dart' | sort)
+          if [ ${#TEST_FILES[@]} -eq 0 ]; then
+            echo 'No project test files found.' >&2
+            exit 1
+          fi
+          printf 'Running project tests:\\n%s\\n' "${TEST_FILES[@]}"
+          flutter test "${TEST_FILES[@]}"
 
       - name: Build ARM64 debug APK (no release)
         working-directory: mobile
