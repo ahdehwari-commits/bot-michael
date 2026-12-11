@@ -137,7 +137,8 @@ jobs:
             unzip -t "$APK" | tail -n 2
             echo
             echo "== ANDROID SDK TOOLS =="
-            find "$ANDROID_HOME/build-tools" -type f \\( -name aapt -o -name apksigner \\) 2>/dev/null | sort
+            find "$ANDROID_HOME/build-tools" -type f -name aapt -print 2>/dev/null | sort
+            find "$ANDROID_HOME/build-tools" -type f -name apksigner -print 2>/dev/null | sort
             AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt 2>/dev/null | sort | tail -n 1)"
             APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner 2>/dev/null | sort | tail -n 1)"
             APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer 2>/dev/null | sort | tail -n 1)"
