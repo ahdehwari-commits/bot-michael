@@ -168,10 +168,12 @@ jobs:
           } 2>&1 | tee "$REPORT"
           cp "$REPORT" apk-diagnostics.txt
 
-      - name: Publish small text diagnostics only
-        uses: actions/upload-artifact@v4
-        with:
-          name: michael-a55-apk-diagnostics
-          path: apk-diagnostics.txt
-          if-no-files-found: error
-          retention-days: 7
+      - name: Publish diagnostics in workflow summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -s apk-diagnostics.txt ]; then
+            cat apk-diagnostics.txt >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "APK diagnostics report was not generated." >> "$GITHUB_STEP_SUMMARY"
+          fi
