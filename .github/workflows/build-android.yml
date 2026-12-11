@@ -2,8 +2,13 @@ name: Build Michael Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [michael-ui-ble-enhancement-20261210]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/build-android.yml"
   pull_request:
-    branches: [michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207]
+    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
@@ -12,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -45,15 +50,51 @@ jobs:
           content = app_gradle.read_text()
           if "androidx.concurrent:concurrent-futures" not in content:
               if app_gradle.suffix == ".kts":
-                  dependency = '    implementation("androidx.concurrent:concurrent-futures:1.2.0")\\n'
+                  dependency = '    implementation("androidx.concurrent:concurrent-futures:1.2.0")\n'
               else:
-                  dependency = "    implementation 'androidx.concurrent:concurrent-futures:1.2.0'\\n"
+                  dependency = "    implementation 'androidx.concurrent:concurrent-futures:1.2.0'\n"
               if "dependencies {" not in content:
-                  content += "\\ndependencies {\\n" + dependency + "}\\n"
+                  content += "\ndependencies {\n" + dependency + "}\n"
               else:
-                  content = content.replace("dependencies {", "dependencies {\\n" + dependency, 1)
+                  content = content.replace("dependencies {", "dependencies {\n" + dependency, 1)
               app_gradle.write_text(content)
-          print(f"Configured CameraX futures dependency in {app_gradle}")
+          # CameraX is compiled as its own Gradle subproject. Adding the
+          # dependency only to :app does not put it on CameraX's compile classpath.
+          root_candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
+          root_gradle = next((p for p in root_candidates if p.exists()), None)
+          if root_gradle is None:
+              raise SystemExit("Generated Android root Gradle file was not found")
+          root_content = root_gradle.read_text()
+          marker = "// MICHAEL_CAMERAX_FUTURES_DEPENDENCY"
+          if marker not in root_content:
+              if root_gradle.suffix == ".kts":
+                  block = '''
+          // MICHAEL_CAMERAX_FUTURES_DEPENDENCY
+          subprojects {
+              if (name == "camera_android_camerax") {
+                  afterEvaluate {
+                      if (configurations.findByName("implementation") != null) {
+                          dependencies.add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
+                      }
+                  }
+              }
+          }
+          '''
+              else:
+                  block = '''
+          // MICHAEL_CAMERAX_FUTURES_DEPENDENCY
+          subprojects { cameraProject ->
+              if (cameraProject.name == "camera_android_camerax") {
+                  cameraProject.afterEvaluate {
+                      if (cameraProject.configurations.findByName("implementation") != null) {
+                          cameraProject.dependencies.add("implementation", "androidx.concurrent:concurrent-futures:1.2.0")
+                      }
+                  }
+              }
+          }
+          '''
+              root_gradle.write_text(root_content.rstrip() + "\n" + block)
+          print(f"Configured CameraX compile dependency in {root_gradle}") 
           PY
 
       - name: Configure Android permissions and TTS visibility
@@ -104,12 +145,29 @@ jobs:
 
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
-        run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ecru.vercel.app
+        run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
 
       - name: Upload ARM64 APK artifact
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: michael-android-arm64-debug-apk
           path: mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
           if-no-files-found: error
           retention-days: 14
+          # GitHub artifact storage can be exhausted independently of repository storage.
+          # The release asset below is the durable fallback download path.
+
+      - name: Publish ARM64 APK as a private prerelease asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk"
+          test -s "$APK"
+          TAG="michael-android-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$TAG" "$APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Michael Android ARM64 build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automated ARM64 debug APK. Commit: ${GITHUB_SHA}" \
+            --prerelease
