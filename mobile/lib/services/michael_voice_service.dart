@@ -175,35 +175,46 @@ class MichaelVoiceService {
     await completed;
   }
 
-  /// Native Android TTS is primary; Gemini cloud speech is the automatic
-  /// fallback. A failed pair never interrupts the text conversation loop.
+  /// Offline Ganji/Amir is primary. If it fails, explicitly switch to
+  /// Google's on-device Android TTS engine; do not silently use cloud speech.
+  Future<bool> _speakWithGoogleTts(String text) async {
+    final engines = await _tts.getEngines;
+    final available = engines is List &&
+        engines.any((engine) => engine.toString() == 'com.google.android.tts');
+    if (!available) {
+      throw Exception('موتور Google Text-to-Speech روی دستگاه نصب یا فعال نیست.');
+    }
+    await _tts.setEngine('com.google.android.tts');
+    _engine = 'Google Text-to-Speech (com.google.android.tts)';
+    final language = await _tts.setLanguage('fa-IR');
+    _languageResult = 'Google TTS؛ setLanguage=$language';
+    await speak(text);
+  }
+
+  /// Local Persian voice first; Google TTS is the explicit device fallback.
+  /// If both fail, keep the text conversation alive without cloud audio.
   Future<bool> speakWithFallback(String text) async {
     if (text.trim().isEmpty) return true;
-    if (await _localVoices.isInstalled(_localVoices.selectedVoiceId)) {
-      try {
-        _ttsStatus = 'در حال گفتار آفلاین فارسی با صدای ${_localVoices.selectedVoiceName}';
-        await _localVoices.speak(text);
-        _ttsStatus = 'گفتار آفلاین با صدای ${_localVoices.selectedVoiceName} کامل شد';
-        _lastEngineEvent = 'پخش محلی Sherpa-ONNX تأیید شد';
-        return true;
-      } catch (localError) {
-        _ttsStatus = 'موتور آفلاین خطا داد؛ تلاش با موتور سیستم: $localError';
-      }
-    }
     try {
-      await speak(text);
-      _ttsStatus = 'پخش بومی با موفقیت کامل شد';
+      if (!await _localVoices.isInstalled(_localVoices.selectedVoiceId)) {
+        throw Exception('مدل صدای محلی ${_localVoices.selectedVoiceName} نصب نیست.');
+      }
+      _ttsStatus = 'در حال گفتار آفلاین فارسی با صدای ${_localVoices.selectedVoiceName}';
+      await _localVoices.speak(text);
+      _ttsStatus = 'گفتار آفلاین با صدای ${_localVoices.selectedVoiceName} کامل شد';
+      _lastEngineEvent = 'پخش محلی Sherpa-ONNX تأیید شد';
       return true;
-    } catch (nativeError) {
-      _ttsStatus = 'خطای موتور بومی؛ در حال سوییچ خودکار به گفتار ابری: $nativeError';
+    } catch (localError) {
+      _ttsStatus = 'صدای محلی ناموفق بود؛ در حال انتقال به Google TTS: $localError';
       try {
-        await _speakCloud(text);
-        _ttsStatus = 'پخش با گفتار ابری Gemini پس از خطای موتور بومی موفق بود';
-        _lastEngineEvent = 'سوییچ خودکار از موتور بومی به گفتار ابری انجام شد';
+        await initialize();
+        await _speakWithGoogleTts(text);
+        _ttsStatus = 'پخش با موتور Google TTS موفق بود';
+        _lastEngineEvent = 'سوییچ از صدای محلی به Google TTS تأیید شد';
         return true;
-      } catch (cloudError) {
-        _ttsStatus = 'پخش بومی و ابری هر دو ناموفق بودند؛ مکالمه متنی ادامه می‌یابد. خطای بومی: $nativeError ؛ خطای ابری: $cloudError';
-        _lastEngineEvent = 'هر دو مسیر پخش صدا ناموفق شدند';
+      } catch (googleError) {
+        _ttsStatus = 'صدای محلی و Google TTS هر دو ناموفق بودند؛ مکالمه متنی ادامه می‌یابد. خطای محلی: $localError ؛ خطای Google: $googleError';
+        _lastEngineEvent = 'هر دو مسیر صدای محلی و Google TTS ناموفق شدند';
         return false;
       }
     }
