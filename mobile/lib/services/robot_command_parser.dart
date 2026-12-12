@@ -56,7 +56,8 @@ class MichaelCommandParser {
       return null;
     }
 
-    if (_matchesCommand(text, const [
+    if (RegExp(r'(^| )(توقف|ایست|بایست|وایسا|وایستا|استپ|صبر کن|نگه دار)( |$)').hasMatch(text) ||
+        _matchesCommand(text, const [
       'توقف',
       'ایست',
       'بایست',
