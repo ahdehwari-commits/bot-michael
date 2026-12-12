@@ -7,6 +7,9 @@ void main() {
       expect(MichaelCommandParser.parse('برو جلو')?.type, MichaelCommandType.moveForward);
       expect(MichaelCommandParser.parse('مایکل برو جلو')?.type, MichaelCommandType.moveForward);
       expect(MichaelCommandParser.parse('یه کم برو عقب')?.type, MichaelCommandType.moveBackward);
+      expect(MichaelCommandParser.parse('به چپ')?.type, MichaelCommandType.turnLeft);
+      expect(MichaelCommandParser.parse('به راست')?.type, MichaelCommandType.turnRight);
+      expect(MichaelCommandParser.parse('بازو را بالا ببر')?.type, MichaelCommandType.armUp);
       expect(MichaelCommandParser.parse('وایسا')?.type, MichaelCommandType.stop);
       expect(MichaelCommandParser.parse('وایستا')?.type, MichaelCommandType.stop);
       expect(MichaelCommandParser.parse('نگه دار')?.type, MichaelCommandType.stop);
