@@ -63,7 +63,7 @@ class MichaelCommandParser {
 
     if (_matches(text, const [
       'بازو بالا', 'دست بالا', 'بازو را بالا', 'بازوتو بالا',
-      'بازو رو بالا ببر', 'دستت رو بالا ببر',
+      'بازو رو بالا ببر', 'بازو را بالا ببر', 'دستت رو بالا ببر',
     ])) return const MichaelCommand(MichaelCommandType.armUp);
 
     if (_matches(text, const [
@@ -92,22 +92,22 @@ class MichaelCommandParser {
 
     if (_matches(text, const [
       'برو جلو', 'بیا جلو', 'حرکت به جلو', 'حرکت کن', 'راه بیفت',
-      'یه کم برو جلو', 'کمی برو جلو', 'به جلو حرکت کن',
+      'یه کم برو جلو', 'کمی برو جلو', 'یه کم حرکت به جلو', 'کمی حرکت به جلو', 'به جلو حرکت کن',
     ])) return const MichaelCommand(MichaelCommandType.moveForward);
 
     if (_matches(text, const [
       'برو عقب', 'برگرد عقب', 'حرکت به عقب', 'یه کم برو عقب',
-      'کمی برو عقب', 'به عقب حرکت کن',
+      'کمی برو عقب', 'یه کم حرکت به عقب', 'کمی حرکت به عقب', 'به عقب حرکت کن',
     ])) return const MichaelCommand(MichaelCommandType.moveBackward);
 
     if (_matches(text, const [
       'به چپ بپیچ', 'به چپ بچرخ', 'بپیچ چپ', 'برو سمت چپ',
-      'به چپ حرکت کن',
+      'به چپ حرکت کن', 'به چپ',
     ])) return const MichaelCommand(MichaelCommandType.turnLeft);
 
     if (_matches(text, const [
       'به راست بپیچ', 'به راست بچرخ', 'بپیچ راست', 'برو سمت راست',
-      'به راست حرکت کن',
+      'به راست حرکت کن', 'به راست',
     ])) return const MichaelCommand(MichaelCommandType.turnRight);
 
     return null;
