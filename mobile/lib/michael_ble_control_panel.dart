@@ -46,7 +46,7 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
       await widget.transport.scanAndConnect();
       if (!mounted) return;
       setState(() => _message =
-          'اتصال BLE برقرار شد. کنترل حرکت تا تأیید سیم‌کشی سخت‌افزار قفل است.');
+          'ارتباط BLE برقرار شد؛ قفل ثابت نرم‌افزار برداشته شده است. فرمان حرکت فقط با تأیید زنده Firmware، نگاشت سخت‌افزار، heartbeat و آزادبودن توقف اضطراری ارسال می‌شود.');
     } catch (error) {
       if (!mounted) return;
       setState(() => _message = 'اتصال BLE برقرار نشد: $error');
@@ -251,7 +251,7 @@ class _MichaelBleControlPanelState extends State<MichaelBleControlPanel> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'قفل ایمنی فعال: فرمان حرکت تا تأیید برد، درایورها و سیم‌کشی ارسال نمی‌شود.',
+                'قفل ایمنی پویا: فرمان حرکت با تله‌متری معتبر Firmware و تأیید نگاشت فعال می‌شود؛ در غیر این صورت فقط STOP مجاز است.',
                 style: TextStyle(color: Colors.orangeAccent, fontSize: 12),
               ),
             ],
