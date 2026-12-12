@@ -92,7 +92,10 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       final target = _selectedLens == CameraLensDirection.back
           ? CameraLensDirection.front
           : CameraLensDirection.back;
-      final selected = cameras.where((item) => item.lensDirection == target).firstOrNull;
+      CameraDescription? selected;
+      for (final item in cameras) {
+        if (item.lensDirection == target) { selected = item; break; }
+      }
       if (selected == null) {
         throw Exception(target == CameraLensDirection.front
             ? 'دوربین جلو روی این دستگاه پیدا نشد.'
