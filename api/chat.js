@@ -7,8 +7,35 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
+  const diagnosticId = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const diagnosticStartedAt = Date.now();
+  const diag = (event, details = {}) => {
+    console.log("[MICHAEL_CHAT_DIAG]", JSON.stringify({
+      id: diagnosticId,
+      event,
+      at: new Date().toISOString(),
+      ...details
+    }));
+  };
+  // Log only request metadata and the final HTTP status; never log message text,
+  // conversation history, memory contents, credentials, or authorization headers.
+  diag("request_received", {
+    method: req.method,
+    path: String(req.url || "").split("?")[0].slice(0, 120)
+  });
+  if (typeof res.on === "function") {
+    res.on("finish", () => diag("response_finished", {
+      status: res.statusCode,
+      durationMs: Date.now() - diagnosticStartedAt
+    }));
+  }
+
   const geminiKey = process.env.GEMINI_API_KEY;
   const groqKey = process.env.GROQ_API_KEY;
+  diag("provider_keys_configured", {
+    gemini: Boolean(geminiKey),
+    groq: Boolean(groqKey)
+  });
   if (!geminiKey && !groqKey) {
     return res.status(503).json({ error: "کلید Gemini یا Groq در تنظیمات سرور ثبت نشده است." });
   }
@@ -18,6 +45,13 @@ module.exports = async function handler(req, res) {
   if (!message || message.length > 3000) {
     return res.status(400).json({ error: "message must contain 1 to 3000 characters" });
   }
+
+  diag("request_validated", {
+    messageCharacters: message.length,
+    historyItems: Array.isArray(body.history) ? body.history.length : 0,
+    memoryItems: Array.isArray(body.memories) ? body.memories.length : 0,
+    memoryContextMode: body.memoryContextMode === "client" ? "client" : "server_or_unspecified"
+  });
 
   const history = Array.isArray(body.history)
     ? body.history
@@ -52,6 +86,29 @@ module.exports = async function handler(req, res) {
       return await fetch(url, { ...options, signal: controller.signal });
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  async function runProvider(name, operation) {
+    const startedAt = Date.now();
+    diag("provider_started", { provider: name });
+    try {
+      const answer = await operation();
+      diag("provider_succeeded", {
+        provider: name,
+        durationMs: Date.now() - startedAt,
+        answerCharacters: typeof answer === "string" ? answer.length : 0
+      });
+      return answer;
+    } catch (error) {
+      diag("provider_failed", {
+        provider: name,
+        durationMs: Date.now() - startedAt,
+        errorName: String(error && error.name || "Error").slice(0, 80),
+        upstreamStatus: Number.isFinite(Number(error && error.status)) ? Number(error.status) : null,
+        providerCode: String(error && error.providerCode || "").slice(0, 80)
+      });
+      throw error;
     }
   }
 
@@ -142,7 +199,7 @@ module.exports = async function handler(req, res) {
   if (geminiKey && Date.now() < geminiUnavailableUntil) {
     if (groqKey) {
       try {
-        const answer = await askGroq();
+        const answer = await runProvider("Groq", askGroq);
         return res.status(200).json({ answer, provider: "Groq", fallback: true, fallbackReason: "Gemini cooldown: " + geminiUnavailableReason });
       } catch (groqError) {
         return res.status(502).json({ error: "Gemini موقتاً در حالت توقف است و Groq هم پاسخ نداد: " + String(groqError.message || "خطا"), provider: "none", fallback: false });
@@ -153,7 +210,7 @@ module.exports = async function handler(req, res) {
 
   if (geminiKey) {
     try {
-      const answer = await askGemini();
+      const answer = await runProvider("Gemini", askGemini);
       return res.status(200).json({ answer, provider: "Gemini", fallback: false });
     } catch (geminiError) {
       const status = Number(geminiError.status || 0);
@@ -184,7 +241,7 @@ module.exports = async function handler(req, res) {
       // configuration errors so the robot can keep responding, while exposing
       // the provider switch in response metadata for diagnostics.
       try {
-        const answer = await askGroq();
+        const answer = await runProvider("Groq", askGroq);
         return res.status(200).json({
           answer,
           provider: "Groq",
@@ -205,7 +262,7 @@ module.exports = async function handler(req, res) {
 
   // If no Gemini key is configured, Groq remains a working fallback/legacy path.
   try {
-    const answer = await askGroq();
+    const answer = await runProvider("Groq", askGroq);
     return res.status(200).json({ answer, provider: "Groq", fallback: true, fallbackReason: "Gemini key not configured" });
   } catch (error) {
     return res.status(502).json({ error: error.message || "هر دو سرویس در دسترس نیستند." });
