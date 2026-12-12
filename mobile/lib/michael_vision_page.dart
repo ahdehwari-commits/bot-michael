@@ -16,6 +16,7 @@ class MichaelVisionPage extends StatefulWidget {
 
 class _MichaelVisionPageState extends State<MichaelVisionPage> {
   CameraController? _camera;
+  CameraLensDirection _selectedLens = CameraLensDirection.back;
   late final ObjectDetector _objectDetector;
   late final FaceDetector _faceDetector;
   final _referenceWidth = TextEditingController(text: '0.20');
@@ -67,6 +68,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       }
       setState(() {
         _camera = controller;
+        _selectedLens = selected.lensDirection;
         _initializing = false;
         _status = 'دوربین آماده است؛ ابتدا یک عکس واقعی ثبت کن.';
       });
@@ -75,6 +77,51 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
         _initializing = false;
         _status = 'راه‌اندازی دوربین ناموفق بود: $error';
       });
+    }
+  }
+
+
+  Future<void> _switchCamera() async {
+    if (_working || _camera == null) return;
+    setState(() {
+      _working = true;
+      _status = 'در حال تغییر دوربین...';
+    });
+    try {
+      final cameras = await availableCameras();
+      final target = _selectedLens == CameraLensDirection.back
+          ? CameraLensDirection.front
+          : CameraLensDirection.back;
+      final selected = cameras.where((item) => item.lensDirection == target).firstOrNull;
+      if (selected == null) {
+        throw Exception(target == CameraLensDirection.front
+            ? 'دوربین جلو روی این دستگاه پیدا نشد.'
+            : 'دوربین پشت روی این دستگاه پیدا نشد.');
+      }
+      final previous = _camera;
+      _camera = null;
+      await previous?.dispose();
+      final controller = CameraController(
+        selected, ResolutionPreset.medium, enableAudio: false,
+      );
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() {
+        _camera = controller;
+        _selectedLens = selected.lensDirection;
+        _status = _selectedLens == CameraLensDirection.front
+            ? 'دوربین جلو فعال است؛ برای آزمایش چهره مناسب است.'
+            : 'دوربین پشت فعال است؛ برای آزمایش اشیا و عمق مناسب است.';
+      });
+    } catch (error) {
+      if (mounted) setState(() {
+        _status = 'تغییر دوربین ناموفق بود: $error';
+      });
+    } finally {
+      if (mounted) setState(() => _working = false);
     }
   }
 
@@ -235,6 +282,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('مرحله ۱ · دوربین واقعی', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text('دوربین فعال: ${_selectedLens == CameraLensDirection.front ? 'جلو (آزمایش چهره)' : 'پشت (آزمایش اشیا و فاصله)'}'),
                 const SizedBox(height: 10),
                 AspectRatio(
                   aspectRatio: 4 / 3,
@@ -248,6 +296,12 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                  onPressed: camera == null || _working ? null : _switchCamera,
+                  icon: const Icon(Icons.cameraswitch),
+                  label: const Text('تغییر دوربین جلو / پشت'),
+                )),
+                const SizedBox(height: 8),
                 SizedBox(width: double.infinity, child: FilledButton.icon(
                   onPressed: camera == null || _working ? null : _capturePhoto,
                   icon: const Icon(Icons.camera_alt),
