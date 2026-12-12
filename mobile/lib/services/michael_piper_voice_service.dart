@@ -195,12 +195,15 @@ class MichaelPiperVoiceService {
       if (await dir.exists()) await dir.delete(recursive: true);
       await staging.rename(dir.path);
       onProgress(1);
+      // Remove the downloaded archive only after checksum validation,
+      // extraction, and atomic installation have all completed.
+      if (await tempArchive.exists()) await tempArchive.delete();
     } catch (_) {
-      // Keep a valid partial archive so the next attempt can resume it.
+      // Preserve an interrupted partial archive so the next attempt can resume it.
+      // A checksum mismatch is already deleted explicitly above.
       rethrow;
     } finally {
       client.close();
-      if (await tempArchive.exists()) await tempArchive.delete();
     }
   }
 
