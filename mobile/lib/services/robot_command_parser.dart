@@ -119,7 +119,7 @@ class MichaelCommandParser {
       return const MichaelCommand(MichaelCommandType.armDown);
     }
 
-    final rotationVerb = RegExp(r'(بچرخ|بچرخون|دور خودت بچرخ)').hasMatch(text);
+    final rotationVerb = RegExp(r'(بچرخ|بچرخون|چرخش|دور خودت)').hasMatch(text);
     if (rotationVerb) {
       final match = RegExp(r'(?<![0-9])(45|90|180|360)(?![0-9])').firstMatch(text);
       final hasHalfTurn = text.contains('نیم دور');
@@ -135,7 +135,67 @@ class MichaelCommandParser {
                   ? 180
                   : 90;
       if (match != null || hasHalfTurn || hasFullTurn || hasQuarterTurn ||
-          RegExp(r'^(بچرخ|بچرخون|دور خودت بچرخ)( سمت (چپ|راست))?$').hasMatch(text)) {
+          RegExp(r'^(بچرخ|بچرخون|چرخش|دور خودت)( سمت (چپ|راست))?) {
+        return MichaelCommand(MichaelCommandType.rotate, degrees: degrees);
+      }
+      return null;
+    }
+
+    if (_matchesCommand(text, const [
+      'برو جلو',
+      'بیا جلو',
+      'حرکت به جلو',
+      'حرکت کن',
+      'راه بیفت',
+      'یه کم برو جلو',
+      'کمی برو جلو',
+      'به جلو حرکت کن',
+    ])) {
+      return const MichaelCommand(MichaelCommandType.moveForward);
+    }
+
+    if (_matchesCommand(text, const [
+      'برو عقب',
+      'برگرد عقب',
+      'حرکت به عقب',
+      'یه کم برو عقب',
+      'کمی برو عقب',
+      'به عقب حرکت کن',
+    ])) {
+      return const MichaelCommand(MichaelCommandType.moveBackward);
+    }
+
+    if (_matchesCommand(text, const [
+      'به چپ بپیچ',
+      'به چپ بچرخ',
+      'بپیچ چپ',
+      'برو سمت چپ',
+      'به چپ حرکت کن',
+    ])) {
+      return const MichaelCommand(MichaelCommandType.turnLeft);
+    }
+
+    if (_matchesCommand(text, const [
+      'به راست بپیچ',
+      'به راست بچرخ',
+      'بپیچ راست',
+      'برو سمت راست',
+      'به راست حرکت کن',
+    ])) {
+      return const MichaelCommand(MichaelCommandType.turnRight);
+    }
+
+    return null;
+  }
+
+  static bool _matchesCommand(String text, List<String> phrases) {
+    return phrases.any((phrase) =>
+        text == phrase ||
+        text == '$phrase لطفا' ||
+        text == 'لطفا $phrase');
+  }
+}
+).hasMatch(text)) {
         return MichaelCommand(MichaelCommandType.rotate, degrees: degrees);
       }
       return null;
