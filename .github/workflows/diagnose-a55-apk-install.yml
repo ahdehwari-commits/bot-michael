@@ -1,6 +1,7 @@
 name: Diagnose Michael A55 APK Install
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - diagnose-a55-apk-install-20261211
