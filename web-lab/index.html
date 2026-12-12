@@ -102,7 +102,7 @@ const $=id=>document.getElementById(id);const STORE='michael_web_lab_v1';let sta
 try{Object.assign(state,JSON.parse(localStorage.getItem(STORE)||'{}'));}catch{} 
 function save(){localStorage.setItem(STORE,JSON.stringify(state));}
 function log(s){state.logs.unshift(new Date().toLocaleTimeString('fa-IR')+' · '+s);state.logs=state.logs.slice(0,35);$('log').textContent=state.logs.join('\n');save();}
-function norm(s){return s.replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').replace(/[\u064B-\u065F\u0670]/g,'').replace(/‌/g,' ').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\s+/g,' ').trim().toLowerCase();}
+function norm(s){return s.replace(/[ي]/g,'ی').replace(/[ك]/g,'ک').replace(/[\u064B-\u065F\u0670]/g,'').replace(/‌/g,' ').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[،,.!?؟]+/g,' ').replace(/\s+/g,' ').trim().toLowerCase();}
 function renderVision(){
  const entries=state.visionLogs||[];
  $('visionCount').textContent=String(entries.length);
