@@ -66,14 +66,10 @@ class MichaelBleTelemetry {
 
 /// BLE-only central transport for the Michael robot.
 ///
-/// Movement is intentionally locked until the physical board/driver mapping
-/// has been verified. STOP and the emergency-stop latch remain available.
+/// Motion is gated by live firmware telemetry. The old compile-time lock is
+/// removed; firmware must still confirm mapping, fresh heartbeat and released E-stop.
 class MichaelBleTransport {
   MichaelBleTransport();
-
-  // Do not change to true until the actual NodeMCU 32S and both driver boards
-  // have been inspected and the motor wiring/current limits are verified.
-  static const bool _hardwareMappingVerified = false;
 
   final StreamController<MichaelBleStatus> _statusController =
       StreamController<MichaelBleStatus>.broadcast();
@@ -96,6 +92,7 @@ class MichaelBleTransport {
   bool _heartbeatWriteInProgress = false;
   bool _handlingLinkLoss = false;
   bool _disposed = false;
+  MichaelBleTelemetry? _latestTelemetry;
 
   Stream<MichaelBleStatus> get statusStream => _statusController.stream;
   Stream<MichaelBleTelemetry> get telemetryStream =>
@@ -200,6 +197,7 @@ class MichaelBleTransport {
           _telemetryCharacteristic!.onValueReceived.listen((bytes) {
         final telemetry = MichaelBleTelemetry.tryDecode(bytes);
         if (telemetry != null && !_disposed) {
+          _latestTelemetry = telemetry;
           _telemetryController.add(telemetry);
         }
       });
@@ -273,10 +271,22 @@ class MichaelBleTransport {
     await characteristic.write(frame, withoutResponse: false);
   }
 
-  Future<void> sendDrive({required int left, required int right}) async {
-    if (!_hardwareMappingVerified) {
-      throw StateError('حرکت تا تأیید سیم‌کشی سخت‌افزار قفل است.');
+  void _ensureMotionPermitted() {
+    if (!isConnected) throw StateError('کنترلر مایکل از طریق BLE متصل نیست.');
+    final telemetry = _latestTelemetry;
+    if (telemetry == null || !telemetry.linkConnected || !telemetry.heartbeatFresh) {
+      throw StateError('تله‌متری معتبر یا ضربان زنده Firmware دریافت نشده است.');
     }
+    if (!telemetry.hardwareMappingVerified) {
+      throw StateError('Firmware هنوز نگاشت سخت‌افزار را تأیید نکرده است.');
+    }
+    if (telemetry.emergencyStopLatched) {
+      throw StateError('توقف اضطراری فعال است؛ ابتدا علت را بررسی و توقف را آزاد کن.');
+    }
+  }
+
+  Future<void> sendDrive({required int left, required int right}) async {
+    _ensureMotionPermitted();
     await _sendMotion(MichaelBleCommandFrame(
       sequence: _nextCommandSequence(),
       mode: MichaelBleMode.drive,
@@ -286,9 +296,7 @@ class MichaelBleTransport {
   }
 
   Future<void> sendArm({required int speed}) async {
-    if (!_hardwareMappingVerified) {
-      throw StateError('حرکت تا تأیید سیم‌کشی سخت‌افزار قفل است.');
-    }
+    _ensureMotionPermitted();
     await _sendMotion(MichaelBleCommandFrame(
       sequence: _nextCommandSequence(),
       mode: MichaelBleMode.arm,
@@ -335,6 +343,7 @@ class MichaelBleTransport {
     _telemetrySubscription = null;
     await _connectionSubscription?.cancel();
     _connectionSubscription = null;
+    _latestTelemetry = null;
     _commandCharacteristic = null;
     _heartbeatCharacteristic = null;
     _telemetryCharacteristic = null;
