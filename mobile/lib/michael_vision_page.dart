@@ -44,7 +44,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       enableLandmarks: true,
       enableContours: true,
       enableClassification: true,
-      enableTracking: true,
+      enableTracking: false,
     ));
     _initializeCamera();
   }
@@ -58,7 +58,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
         orElse: () => cameras.first,
       );
       final controller = CameraController(
-        selected, ResolutionPreset.high, enableAudio: false,
+        selected, ResolutionPreset.medium, enableAudio: false,
       );
       await controller.initialize();
       if (!mounted) {
@@ -129,9 +129,12 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
             ? 'نامشخص'
             : '${(face.leftEyeOpenProbability! * 100).round()}٪';
         final tracking = face.trackingId == null ? '' : ' · شناسه رهگیری موقت ${face.trackingId}';
-        final landmarks = face.landmarks.keys.map((point) => point.name).join('، ');
+        final landmarkCount = face.landmarks.length;
+        final faceDistance = _calibratedLabel == 'چهره' && _focalLengthPixels != null && _calibratedWidthMeters != null && face.boundingBox.width > 0
+            ? ' · فاصله تخمینی ${(_focalLengthPixels! * _calibratedWidthMeters! / face.boundingBox.width).toStringAsFixed(2)} متر (کالیبراسیون چهره)'
+            : '';
         lines.add(
-          'چهره ${i + 1}$tracking · کادر ${face.boundingBox.width.round()}×${face.boundingBox.height.round()} پیکسل · زاویه افقی $yaw° · چرخش $roll° · لبخند $smile · چشم چپ باز $leftEye · نقاط چهره: ${landmarks.isEmpty ? 'ثبت نشد' : landmarks}',
+          'چهره ${i + 1}$tracking · کادر ${face.boundingBox.width.round()}×${face.boundingBox.height.round()} پیکسل · زاویه افقی $yaw° · چرخش $roll° · لبخند $smile · چشم چپ باز $leftEye · تعداد نقاط کلیدی چهره: $landmarkCount$faceDistance',
         );
       }
 
@@ -182,16 +185,18 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
     }
     setState(() {
       _working = true;
-      _status = 'برای کالیبراسیون، اندازه کادر اولین شیء عکس بررسی می‌شود...';
+      _status = 'برای کالیبراسیون، اندازه کادر اولین شیء یا چهره عکس بررسی می‌شود...';
     });
     try {
-      final objects = await _objectDetector.processImage(InputImage.fromFilePath(picture.path));
-      if (objects.isEmpty || objects.first.boundingBox.width <= 0) {
-        throw Exception('در این عکس شیئی برای کالیبراسیون پیدا نشد.');
-      }
-      final first = objects.first;
-      final label = first.labels.isEmpty ? 'شیء بدون برچسب' : first.labels.first.text;
-      final focal = first.boundingBox.width * distance / width;
+      final input = InputImage.fromFilePath(picture.path);
+      final objects = await _objectDetector.processImage(input);
+      final faces = objects.isEmpty ? await _faceDetector.processImage(input) : const <Face>[];
+      final pixelWidth = objects.isNotEmpty ? objects.first.boundingBox.width : faces.isNotEmpty ? faces.first.boundingBox.width : 0.0;
+      if (pixelWidth <= 0) throw Exception('در این عکس شیء یا چهره مناسبی برای کالیبراسیون پیدا نشد.');
+      final label = objects.isNotEmpty
+          ? (objects.first.labels.isEmpty ? 'شیء بدون برچسب' : objects.first.labels.first.text)
+          : 'چهره';
+      final focal = pixelWidth * distance / width;
       if (!mounted) return;
       setState(() {
         _calibratedLabel = label;
@@ -296,7 +301,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('مرحله ۳ · کالیبراسیون فاصله با اندازه واقعی', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                const Text('یک شیء مشخص را در عکس بگذار. عرض واقعی آن را با خط‌کش و فاصله دوربین تا شیء را با متر اندازه بگیر. مایکل از اندازه پیکسلی همان شیء، فاصله تقریبی نمونه‌های بعدی از همان نوع را محاسبه می‌کند.'),
+                const Text('یک شیء مشخص یا یک چهره را در عکس بگذار. عرض واقعی همان هدف را با خط‌کش و فاصله دوربین تا آن را با متر اندازه بگیر. مایکل از اندازه پیکسلی همان هدف، فاصله تقریبی نمونه‌های بعدی از همان نوع را محاسبه می‌کند.'),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _referenceWidth,
