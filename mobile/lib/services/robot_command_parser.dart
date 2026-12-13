@@ -27,7 +27,7 @@ class MichaelCommandParser {
         .replaceAll('۶', '6').replaceAll('۷', '7').replaceAll('۸', '8')
         .replaceAll('۹', '9')
         .replaceAll(RegExp(r'[،.!؟?]+'), ' ')
-        .replaceAll(RegExp(r'\\s+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (text.isEmpty) return null;
 
@@ -113,7 +113,18 @@ class MichaelCommandParser {
     return null;
   }
 
-  static bool _matches(String text, List<String> phrases) =>
-      phrases.any((phrase) => text == phrase ||
-          text == '$phrase لطفا' || text == 'لطفا $phrase');
+  static bool _matches(String text, List<String> phrases) {
+    final cleaned = text
+        .replaceFirst(RegExp(r'^(لطفا|لطفاً|خواهشا|خواهش می‌کنم)\\s+'), '')
+        .replaceFirst(RegExp(r'\\s+(لطفا|لطفاً|خواهشا)
+}
+), '')
+        .trim();
+    return phrases.any((phrase) =>
+        cleaned == phrase ||
+        cleaned == '$phrase لطفا' ||
+        cleaned == 'لطفا $phrase' ||
+        cleaned == '$phrase لطفاً' ||
+        cleaned == 'لطفاً $phrase');
+  }
 }
