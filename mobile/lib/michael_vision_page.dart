@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
@@ -49,12 +50,14 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
   String? _calibratedLabel;
   double? _focalLengthPixels;
   double? _calibratedWidthMeters;
+  double? _calibrationImageWidthPx;
+  String? _calibrationCameraKey;
 
   @override
   void initState() {
     super.initState();
     _objectDetector = ObjectDetector(options: ObjectDetectorOptions(
-      mode: DetectionMode.single,
+      mode: DetectionMode.stream,
       classifyObjects: true,
       multipleObjects: true,
     ));
@@ -165,19 +168,27 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       final objects = await _objectDetector.processImage(input);
       final faces = await _faceDetector.processImage(input);
       final labels = <String>[];
+      final rotatedWidth = rotation == InputImageRotation.rotation90deg ||
+              rotation == InputImageRotation.rotation270deg
+          ? image.height.toDouble()
+          : image.width.toDouble();
       for (final face in faces.take(5)) {
         final id = face.trackingId == null ? 'بدون شناسه' : 'رهگیری ${face.trackingId}';
-        final centerX = (face.boundingBox.center.dx / image.width * 100).clamp(0, 100).round();
+        final centerX = (face.boundingBox.center.dx / rotatedWidth * 100).clamp(0, 100).round();
         final centerY = (face.boundingBox.center.dy / image.height * 100).clamp(0, 100).round();
-        labels.add('چهره · $id · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی');
+        final distance = _liveDistanceForWidth(face.boundingBox.width, rotatedWidth, 'چهره');
+        final distanceText = distance == null ? '' : ' · فاصله تقریبی ${distance.toStringAsFixed(2)} متر';
+        labels.add('چهره · $id · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی$distanceText');
       }
       for (final object in objects.take(5)) {
         final label = object.labels.isEmpty ? 'شیء' : object.labels.first.text;
         final confidence = object.labels.isEmpty
             ? '' : ' ${(object.labels.first.confidence * 100).round()}٪';
-        final centerX = (object.boundingBox.center.dx / image.width * 100).clamp(0, 100).round();
+        final centerX = (object.boundingBox.center.dx / rotatedWidth * 100).clamp(0, 100).round();
         final centerY = (object.boundingBox.center.dy / image.height * 100).clamp(0, 100).round();
-        labels.add('$label$confidence · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی');
+        final distance = _liveDistanceForWidth(object.boundingBox.width, rotatedWidth, label);
+        final distanceText = distance == null ? '' : ' · فاصله تقریبی ${distance.toStringAsFixed(2)} متر';
+        labels.add('$label$confidence · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی$distanceText');
       }
       if (!mounted) return;
       setState(() {
@@ -191,6 +202,21 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
     } finally {
       _processingLiveFrame = false;
     }
+  }
+
+  double? _liveDistanceForWidth(double boxWidth, double frameWidth, String label) {
+    final camera = _camera;
+    if (camera == null ||
+        _calibrationCameraKey != _cameraKey(camera.description) ||
+        _calibrationImageWidthPx == null ||
+        _calibratedWidthMeters == null ||
+        _focalLengthPixels == null ||
+        boxWidth <= 0 ||
+        label.toLowerCase() != _calibratedLabel?.toLowerCase()) {
+      return null;
+    }
+    final focalForFrame = _focalLengthPixels! * frameWidth / _calibrationImageWidthPx!;
+    return focalForFrame * _calibratedWidthMeters! / boxWidth;
   }
 
   InputImageRotation? _liveImageRotation(CameraController camera) {
@@ -464,11 +490,18 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
           ? (objects.first.labels.isEmpty ? 'شیء بدون برچسب' : objects.first.labels.first.text)
           : 'چهره';
       final focal = pixelWidth * distance / width;
+      final codec = await ui.instantiateImageCodec(await File(picture.path).readAsBytes());
+      final decodedFrame = await codec.getNextFrame();
+      final calibrationImageWidth = decodedFrame.image.width.toDouble();
+      decodedFrame.image.dispose();
+      codec.dispose();
       if (!mounted) return;
       setState(() {
         _calibratedLabel = label;
         _focalLengthPixels = focal;
         _calibratedWidthMeters = width;
+        _calibrationImageWidthPx = calibrationImageWidth;
+        _calibrationCameraKey = _camera == null ? null : _cameraKey(_camera!.description);
         _status = 'کالیبراسیون ثبت شد: $label با عرض واقعی ${width.toStringAsFixed(2)} متر و فاصله ${distance.toStringAsFixed(2)} متر.';
       });
     } catch (error) {
