@@ -114,17 +114,13 @@ class MichaelCommandParser {
   }
 
   static bool _matches(String text, List<String> phrases) {
-    final cleaned = text
-        .replaceFirst(RegExp(r'^(لطفا|لطفاً|خواهشا|خواهش می‌کنم)\\s+'), '')
-        .replaceFirst(RegExp(r'\\s+(لطفا|لطفاً|خواهشا)
-}
-), '')
-        .trim();
-    return phrases.any((phrase) =>
-        cleaned == phrase ||
-        cleaned == '$phrase لطفا' ||
-        cleaned == 'لطفا $phrase' ||
-        cleaned == '$phrase لطفاً' ||
-        cleaned == 'لطفاً $phrase');
+    var cleaned = text.trim();
+    for (final prefix in const ['لطفا ', 'لطفاً ', 'خواهشا ', 'خواهش می‌کنم ']) {
+      if (cleaned.startsWith(prefix)) { cleaned = cleaned.substring(prefix.length).trim(); break; }
+    }
+    for (final suffix in const [' لطفا', ' لطفاً', ' خواهشا']) {
+      if (cleaned.endsWith(suffix)) { cleaned = cleaned.substring(0, cleaned.length - suffix.length).trim(); break; }
+    }
+    return phrases.any((phrase) => cleaned == phrase);
   }
 }
