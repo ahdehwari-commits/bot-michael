@@ -89,6 +89,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   bool _continuousEnabled = false;
   bool _wakeArmed = false;
   bool _ignoreWakeEcho = false;
+  bool _announcingWake = false;
+  Timer? _wakeCommandTimeout;
   Timer? _continuousRestartTimer;
   bool _handlingContinuousResult = false;
   final List<Map<String, String>> _conversationHistory = [];
@@ -135,6 +137,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     if (!enabled) {
       setState(() {
         _continuousEnabled = false;
+        _wakeCommandTimeout?.cancel();
         _wakeArmed = false;
         _ignoreWakeEcho = false;
         _status = 'مکالمهٔ دائمی خاموش شد';
@@ -166,7 +169,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   void _onContinuousStatus(String status) {
-    if (!mounted || !_continuousEnabled || _busy) return;
+    if (!mounted || !_continuousEnabled || _busy || _announcingWake) return;
     if (status == 'notListening' || status == 'done') {
       _scheduleContinuousRestart();
     }
@@ -179,7 +182,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   void _scheduleContinuousRestart({Duration delay = const Duration(milliseconds: 650)}) {
-    if (!_continuousEnabled || _busy || _recording) return;
+    if (!_continuousEnabled || _busy || _recording || _announcingWake) return;
     _continuousRestartTimer?.cancel();
     _continuousRestartTimer = Timer(delay, () {
       if (mounted && _continuousEnabled && !_busy) _listenContinuously();
@@ -203,27 +206,28 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   void _onContinuousResult(String words, bool isFinal) {
-    if (!mounted || !_continuousEnabled || _busy || _handlingContinuousResult) return;
+    if (!mounted || !_continuousEnabled || _busy || _handlingContinuousResult || _announcingWake) return;
     final text = _normalizeWakeText(words);
     if (text.isEmpty) return;
 
-    // Wake names are often delivered first as an interim result by Android.
-    // Arm immediately on that partial result instead of waiting for the
-    // recognizer's final result (which may arrive several seconds later).
     if (!_wakeArmed) {
       final remainder = _afterWakeWord(text);
       if (remainder == null) return;
       if (remainder.isEmpty) {
-        if (!_wakeArmed) {
-          setState(() {
-            _wakeArmed = true;
-            _ignoreWakeEcho = !isFinal;
-            _status = 'جانم؛ فرمانت را بگو';
-          });
+        setState(() {
+          _wakeArmed = true;
+          _ignoreWakeEcho = !isFinal;
+          _status = isFinal ? 'جانم؛ فرمانت را بگو' : 'نام مایکل تشخیص داده شد؛ منتظر تکمیل گفتار...';
+          _answer = isFinal ? 'جانم، فرمانت را بگو' : _answer;
+        });
+        _wakeCommandTimeout?.cancel();
+        if (isFinal) {
+          unawaited(_announceWakeReady());
+        } else {
+          _wakeCommandTimeout = Timer(const Duration(seconds: 9), _onWakeCommandTimeout);
         }
         return;
       }
-      // Never send an incomplete interim command to the AI.
       if (!isFinal) return;
       _processContinuousMessage(remainder);
       return;
@@ -233,14 +237,70 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     if (_ignoreWakeEcho) {
       _ignoreWakeEcho = false;
       final wakeRemainder = _afterWakeWord(text);
-      if (wakeRemainder != null && wakeRemainder.isEmpty) return;
+      if (wakeRemainder != null) {
+        if (wakeRemainder.isEmpty) {
+          unawaited(_announceWakeReady());
+          return;
+        }
+        _processContinuousMessage(wakeRemainder);
+        return;
+      }
     }
     _processContinuousMessage(text);
+  }
+
+  Future<void> _announceWakeReady() async {
+    if (!_continuousEnabled || !_wakeArmed || _announcingWake) return;
+    _wakeCommandTimeout?.cancel();
+    _announcingWake = true;
+    _ignoreWakeEcho = false;
+    await _continuousVoice.stop();
+    if (!mounted || !_continuousEnabled) {
+      _announcingWake = false;
+      return;
+    }
+    setState(() {
+      _answer = 'جانم، فرمانت را بگو';
+      _status = 'مایکل بیدار شد؛ پاسخ صوتی پخش می‌شود و سپس فرمان را می‌شنود.';
+    });
+    try {
+      await _speakAnswer('جانم، فرمانت را بگو');
+    } finally {
+      _announcingWake = false;
+    }
+    if (!mounted || !_continuousEnabled || !_wakeArmed) return;
+    _wakeCommandTimeout = Timer(const Duration(seconds: 9), _onWakeCommandTimeout);
+    _scheduleContinuousRestart(delay: const Duration(milliseconds: 450));
+  }
+
+  Future<void> _onWakeCommandTimeout() async {
+    if (!mounted || !_continuousEnabled || !_wakeArmed || _busy || _announcingWake) return;
+    _wakeCommandTimeout?.cancel();
+    _wakeArmed = false;
+    _ignoreWakeEcho = false;
+    _announcingWake = true;
+    await _continuousVoice.stop();
+    if (!mounted || !_continuousEnabled) {
+      _announcingWake = false;
+      return;
+    }
+    const message = 'فرمانت را نشنیدم؛ اگر هنوز کاری داری دوباره بگو مایکل.';
+    setState(() {
+      _answer = message;
+      _status = 'فرمان در مهلت تعیین‌شده دریافت نشد؛ بازگشت به آماده‌باش.';
+    });
+    try {
+      await _speakAnswer(message);
+    } finally {
+      _announcingWake = false;
+    }
+    if (_continuousEnabled) _scheduleContinuousRestart(delay: const Duration(milliseconds: 450));
   }
 
   Future<void> _processContinuousMessage(String text) async {
     if (_handlingContinuousResult || text.trim().isEmpty) return;
     _handlingContinuousResult = true;
+    _wakeCommandTimeout?.cancel();
     _continuousRestartTimer?.cancel();
     await _continuousVoice.stop();
     if (!mounted) return;
@@ -470,6 +530,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   @override
   void dispose() {
+    _wakeCommandTimeout?.cancel();
     _continuousRestartTimer?.cancel();
     _continuousVoice.dispose();
     _message.dispose();
@@ -732,7 +793,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                     ),
                     title: const Text('فعال‌سازی دائمی مکالمه'),
                     subtitle: Text(_continuousEnabled
-                        ? 'فعال؛ بگو «مایکل» و سپس فرمانت را بیان کن. پس از پاسخ دوباره گوش می‌دهم.'
+                        ? 'فعال؛ بگو «مایکل»، مایکل با صدا می‌گوید «جانم» و سپس فرمانت را می‌شنود. متن تشخیص و پاسخ هم نمایش داده می‌شود.'
                         : 'با روشن‌کردن این گزینه، مایکل در پیش‌زمینهٔ برنامه منتظر نام خودش می‌ماند.'),
                   ),
                 ],
