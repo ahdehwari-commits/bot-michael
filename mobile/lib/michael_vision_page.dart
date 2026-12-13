@@ -68,7 +68,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       }
       setState(() {
         _camera = controller;
-        _selectedLens = selected!.lensDirection;
+        _selectedLens = selected.lensDirection;
         _initializing = false;
         _status = 'دوربین آماده است؛ ابتدا یک عکس واقعی ثبت کن.';
       });
@@ -101,11 +101,14 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
             ? 'دوربین جلو روی این دستگاه پیدا نشد.'
             : 'دوربین پشت روی این دستگاه پیدا نشد.');
       }
+      // Promote the nullable search result once, then use the validated
+      // description consistently for controller creation and state updates.
+      final chosenCamera = selected;
       final previous = _camera;
       _camera = null;
       await previous?.dispose();
       final controller = CameraController(
-        selected, ResolutionPreset.medium, enableAudio: false,
+        chosenCamera, ResolutionPreset.medium, enableAudio: false,
       );
       await controller.initialize();
       if (!mounted) {
