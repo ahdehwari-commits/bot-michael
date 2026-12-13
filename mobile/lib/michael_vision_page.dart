@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:google_mlkit_commons/google_mlkit_commons.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
@@ -78,6 +79,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       );
       final controller = CameraController(
         selected, ResolutionPreset.medium, enableAudio: false,
+        imageFormatGroup: Platform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
       );
       await controller.initialize();
       if (!mounted) {
@@ -116,6 +118,9 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
     try {
       if (controller.value.isStreamingImages) await controller.stopImageStream();
     } catch (_) {}
+    while (_processingLiveFrame) {
+      await Future.delayed(const Duration(milliseconds: 20));
+    }
   }
 
   Future<void> _startLiveVision(CameraController controller) async {
