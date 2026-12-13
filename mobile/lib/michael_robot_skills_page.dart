@@ -159,6 +159,10 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
     check('رد خط کشیده به‌عنوان توپ',!analyzer.analyzeBall(make((p)=>rect(p,5,25,58,27)),const ColorTarget(color:red)).found);
     final sample=analyzer.sampleCenter(make((p)=>rect(p,31,23,33,25)),radius:0);
     check('نمونه رنگ مرکز',sample.r==red.r&&sample.g==red.g);
+    final goalPair = make((p) { rect(p,10,8,13,38); rect(p,50,8,53,38); });
+    check('تشخیص جفت تیرک دروازه',goalDetector.detect(goalPair,const ColorTarget(color:red)).visible);
+    final onePost = make((p) { rect(p,10,8,13,38); });
+    check('رد یک تیرک به‌عنوان دروازه',!goalDetector.detect(onePost,const ColorTarget(color:red)).visible);
     if(mounted)setState(() { testsPassed=passed==report.length; testReport=passed.toString()+'/'+report.length.toString()+' آزمون موفق\n'+report.join('\n'); });
   }
 
