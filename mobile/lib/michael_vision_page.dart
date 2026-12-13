@@ -63,7 +63,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       enableLandmarks: true,
       enableContours: true,
       enableClassification: true,
-      enableTracking: false,
+      enableTracking: true,
     ));
     _initializeCamera();
   }
@@ -104,13 +104,13 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
 
 
   String _cameraKey(CameraDescription camera) =>
-      '\${camera.name}|\${camera.lensDirection.name}|\${camera.sensorOrientation}';
+      '${camera.name}|${camera.lensDirection.name}|${camera.sensorOrientation}';
 
   String _cameraLabel(CameraDescription camera) {
     final direction = camera.lensDirection == CameraLensDirection.front
         ? 'جلو'
         : camera.lensDirection == CameraLensDirection.back ? 'پشت' : 'خارجی';
-    return '\${camera.name} · \${direction} · \${camera.sensorOrientation}°';
+    return '${camera.name} · ${direction} · ${camera.sensorOrientation}°';
   }
 
   Future<void> _stopLiveVision(CameraController? controller) async {
@@ -146,7 +146,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       final format = InputImageFormatValue.fromRawValue(image.format.raw);
       if (rotation == null || format == null || image.planes.isEmpty) {
         if (mounted) setState(() => _liveVisionStatus =
-            'قالب یا چرخش فریم دوربین پشتیبانی نمی‌شود: \${image.format.group}');
+            'قالب یا چرخش فریم دوربین پشتیبانی نمی‌شود: ${image.format.group}');
         return;
       }
       final bytes = WriteBuffer();
@@ -165,18 +165,26 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       final objects = await _objectDetector.processImage(input);
       final faces = await _faceDetector.processImage(input);
       final labels = <String>[];
+      for (final face in faces.take(5)) {
+        final id = face.trackingId == null ? 'بدون شناسه' : 'رهگیری ${face.trackingId}';
+        final centerX = (face.boundingBox.center.dx / image.width * 100).clamp(0, 100).round();
+        final centerY = (face.boundingBox.center.dy / image.height * 100).clamp(0, 100).round();
+        labels.add('چهره · $id · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی');
+      }
       for (final object in objects.take(5)) {
         final label = object.labels.isEmpty ? 'شیء' : object.labels.first.text;
         final confidence = object.labels.isEmpty
-            ? '' : ' \${(object.labels.first.confidence * 100).round()}٪';
-        labels.add('$label$confidence');
+            ? '' : ' ${(object.labels.first.confidence * 100).round()}٪';
+        final centerX = (object.boundingBox.center.dx / image.width * 100).clamp(0, 100).round();
+        final centerY = (object.boundingBox.center.dy / image.height * 100).clamp(0, 100).round();
+        labels.add('$label$confidence · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی');
       }
       if (!mounted) return;
       setState(() {
         _liveObjectCount = objects.length;
         _liveFaceCount = faces.length;
         _liveLabels = labels;
-        _liveVisionStatus = 'تحلیل زنده: \${faces.length} چهره و \${objects.length} شیء/ناحیه';
+        _liveVisionStatus = 'تحلیل زنده: ${faces.length} چهره و ${objects.length} شیء/ناحیه';
       });
     } catch (error) {
       if (mounted) setState(() => _liveVisionStatus = 'خطای تحلیل زنده: $error');
@@ -227,7 +235,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       setState(() {
         _camera = controller;
         _selectedLens = chosen!.lensDirection;
-        _status = 'دوربین \${_cameraLabel(chosen)} فعال شد.';
+        _status = 'دوربین ${_cameraLabel(chosen)} فعال شد.';
         _liveFaceCount = 0;
         _liveObjectCount = 0;
         _liveLabels = const [];
