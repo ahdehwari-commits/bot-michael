@@ -456,8 +456,8 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
                         dense: true,
                         selected: _selectedObjectIndex == index,
                         leading: const Icon(Icons.crop),
-                        title: Text('نمونه \${index + 1}: $label'),
-                        subtitle: Text('اطمینان: \${item.labels.isEmpty ? 'نامشخص' : '\${(item.labels.first.confidence * 100).round()}٪'}'),
+                        title: Text('نمونه ${index + 1}: $label'),
+                        subtitle: Text('اطمینان: ${item.labels.isEmpty ? 'نامشخص' : '${(item.labels.first.confidence * 100).round()}٪'}'),
                         trailing: const Icon(Icons.chevron_left),
                         onTap: _working ? null : () => _prepareObjectSample(index),
                       );
@@ -501,7 +501,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
             Card(child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('مرحله ۳ · کالیبراسیون فاصله با اندازه واقعی', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                const Text('مرحله ۴ · کالیبراسیون فاصله با اندازه واقعی', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const Text('یک شیء مشخص یا یک چهره را در عکس بگذار. عرض واقعی همان هدف را با خط‌کش و فاصله دوربین تا آن را با متر اندازه بگیر. مایکل از اندازه پیکسلی همان هدف، فاصله تقریبی نمونه‌های بعدی از همان نوع را محاسبه می‌کند.'),
                 const SizedBox(height: 8),
                 TextField(
