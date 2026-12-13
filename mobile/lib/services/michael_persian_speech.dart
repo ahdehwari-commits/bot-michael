@@ -31,7 +31,7 @@ class MichaelWakePhraseProfile {
  Future<void> removeAlias(String phrase) async {final v=MichaelPersianSpeech.normalize(phrase);if(!{'مایکل','مایکال','مایک','میکائیل'}.contains(v)){_aliases.remove(v);await _save();}}
  String? remainderAfterWakeWord(String input) {
   final t=MichaelPersianSpeech.normalize(input);final a=_aliases.toList()..sort((x,y)=>y.length.compareTo(x.length));
-  for(final alias in a){final pattern='(?:^|[\\s،,.!؟?])('+RegExp.escape(alias)+')(?=\$|[\\s،,.!؟?])';final m=RegExp(pattern).firstMatch(t);if(m!=null)return t.substring(m.end).replaceFirst(RegExp(r'^[،,.!؟?\s]+'),'').trim();}
+  for(final alias in a){final pattern='(?:^|[\\s،,.!؟?])('+RegExp.escape(alias)+')(?=$|[\\s،,.!؟?])';final m=RegExp(pattern).firstMatch(t);if(m!=null)return t.substring(m.end).replaceFirst(RegExp(r'^[،,.!؟?\s]+'),'').trim();}
   return null;
  }
  Future<void> _save() async {final p=await SharedPreferences.getInstance();await p.setStringList(_key,_aliases.where((a)=>!{'مایکل','مایکال','مایک','میکائیل'}.contains(a)).toList()..sort());}
