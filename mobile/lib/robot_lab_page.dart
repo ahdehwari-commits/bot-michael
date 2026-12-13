@@ -25,7 +25,9 @@ class _MichaelRobotLabPageState extends State<MichaelRobotLabPage>{
  case MichaelCommandType.stop:_stop();return;
  case MichaelCommandType.rotate:_rotate(c.degrees??90);return;
  case MichaelCommandType.searchPerson:_search();return;
- case MichaelCommandType.identifyScene:setState(()=>_status='صحنه مجازی: شخص، میز، صندلی، بالش و تلویزیون؛ فاصله‌ها نمونه‌اند.');return;\n case MichaelCommandType.followLine:setState(()=>_status='فرمان دنبال‌کردن خط شناسایی شد؛ برای تحلیل دوربین زنده صفحه مهارت‌های ربات را باز کن.');return;\n case MichaelCommandType.footballMode:setState(()=>_status='حالت فوتبالیست شناسایی شد؛ تحلیل زنده توپ و تاکتیک در صفحه مهارت‌های ربات آزمایش می‌شود.');return;
+ case MichaelCommandType.identifyScene:setState(()=>_status='صحنه مجازی: شخص، میز، صندلی، بالش و تلویزیون؛ فاصله‌ها نمونه‌اند.');return;
+ case MichaelCommandType.followLine:setState(()=>_status='فرمان دنبال‌کردن خط شناسایی شد؛ برای تحلیل دوربین زنده صفحه مهارت‌های ربات را باز کن.');return;
+ case MichaelCommandType.footballMode:setState(()=>_status='حالت فوتبالیست شناسایی شد؛ تحلیل زنده توپ و تاکتیک در صفحه مهارت‌های ربات آزمایش می‌شود.');return;
  case MichaelCommandType.moveForward:_drive(0.85,0,'حرکت رو به جلو');return;
  case MichaelCommandType.moveBackward:_drive(-0.65,0,'حرکت رو به عقب');return;
  case MichaelCommandType.turnLeft:_drive(0,-1.05,'چرخش به چپ');return;
