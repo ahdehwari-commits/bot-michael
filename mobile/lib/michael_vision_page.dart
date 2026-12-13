@@ -68,7 +68,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       }
       setState(() {
         _camera = controller;
-        _selectedLens = selected.lensDirection;
+        _selectedLens = chosenCamera.lensDirection;
         _initializing = false;
         _status = 'دوربین آماده است؛ ابتدا یک عکس واقعی ثبت کن.';
       });
