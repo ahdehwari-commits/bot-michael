@@ -210,6 +210,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     final text = _normalizeWakeText(words);
     if (text.isEmpty) return;
 
+    if (_wakeArmed && !isFinal) {
+      _wakeCommandTimeout?.cancel();
+      _wakeCommandTimeout = Timer(const Duration(seconds: 12), _onWakeCommandTimeout);
+    }
+
     if (!_wakeArmed) {
       final remainder = _afterWakeWord(text);
       if (remainder == null) return;
