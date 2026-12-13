@@ -1,10 +1,15 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:google_mlkit_commons/google_mlkit_commons.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
+import 'services/michael_vision_sample_store.dart';
 
 /// Real camera capture followed by explicit on-device photo analysis.
 class MichaelVisionPage extends StatefulWidget {
@@ -17,6 +22,16 @@ class MichaelVisionPage extends StatefulWidget {
 class _MichaelVisionPageState extends State<MichaelVisionPage> {
   CameraController? _camera;
   CameraLensDirection _selectedLens = CameraLensDirection.back;
+  List<CameraDescription> _availableCameraDescriptions = const [];
+  bool _liveVisionEnabled = true;
+  bool _processingLiveFrame = false;
+  DateTime _lastLiveFrameAt = DateTime.fromMillisecondsSinceEpoch(0);
+  int _liveFaceCount = 0;
+  int _liveObjectCount = 0;
+  List<String> _liveLabels = const [];
+  final Map<int, Offset> _previousFaceCenters = {};
+  final Map<int, Offset> _previousObjectCenters = {};
+  String _liveVisionStatus = 'در حال آماده‌سازی تحلیل زنده...';
   late final ObjectDetector _objectDetector;
   late final FaceDetector _faceDetector;
   final _referenceWidth = TextEditingController(text: '0.20');
@@ -28,15 +43,23 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
   int _faceCount = 0;
   int _objectCount = 0;
   List<String> _results = const [];
+  List<DetectedObject> _detectedObjects = const [];
+  final MichaelVisionSampleStore _sampleStore = MichaelVisionSampleStore();
+  final TextEditingController _sampleLabel = TextEditingController();
+  Uint8List? _sampleCrop;
+  int? _selectedObjectIndex;
+  String? _savedSamplePath;
   String? _calibratedLabel;
   double? _focalLengthPixels;
   double? _calibratedWidthMeters;
+  double? _calibrationImageWidthPx;
+  String? _calibrationCameraKey;
 
   @override
   void initState() {
     super.initState();
     _objectDetector = ObjectDetector(options: ObjectDetectorOptions(
-      mode: DetectionMode.single,
+      mode: DetectionMode.stream,
       classifyObjects: true,
       multipleObjects: true,
     ));
@@ -45,7 +68,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       enableLandmarks: true,
       enableContours: true,
       enableClassification: true,
-      enableTracking: false,
+      enableTracking: true,
     ));
     _initializeCamera();
   }
@@ -54,12 +77,14 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) throw Exception('هیچ دوربینی پیدا نشد.');
+      _availableCameraDescriptions = cameras;
       final selected = cameras.firstWhere(
         (item) => item.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
       final controller = CameraController(
         selected, ResolutionPreset.medium, enableAudio: false,
+        imageFormatGroup: Platform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
       );
       await controller.initialize();
       if (!mounted) {
@@ -70,8 +95,10 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
         _camera = controller;
         _selectedLens = selected.lensDirection;
         _initializing = false;
-        _status = 'دوربین آماده است؛ ابتدا یک عکس واقعی ثبت کن.';
+        _status = 'دوربین آماده است؛ تحلیل زنده فعال است.';
+        _liveVisionStatus = 'در حال شروع تحلیل زنده...';
       });
+      await _startLiveVision(controller);
     } catch (error) {
       if (mounted) setState(() {
         _initializing = false;
@@ -81,34 +108,170 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
   }
 
 
-  Future<void> _switchCamera() async {
+  String _cameraKey(CameraDescription camera) =>
+      '${camera.name}|${camera.lensDirection.name}|${camera.sensorOrientation}';
+
+  String _cameraLabel(CameraDescription camera) {
+    final direction = camera.lensDirection == CameraLensDirection.front
+        ? 'جلو'
+        : camera.lensDirection == CameraLensDirection.back ? 'پشت' : 'خارجی';
+    return '${camera.name} · ${direction} · ${camera.sensorOrientation}°';
+  }
+
+  Future<void> _stopLiveVision(CameraController? controller) async {
+    if (controller == null) return;
+    try {
+      if (controller.value.isStreamingImages) await controller.stopImageStream();
+    } catch (_) {}
+    while (_processingLiveFrame) {
+      await Future.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
+  Future<void> _startLiveVision(CameraController controller) async {
+    if (!_liveVisionEnabled || !controller.value.isInitialized ||
+        controller.value.isStreamingImages) return;
+    try {
+      await controller.startImageStream(_processLiveCameraFrame);
+      if (mounted) setState(() => _liveVisionStatus = 'تحلیل زنده فعال است؛ دوربین را حرکت بده.');
+    } catch (error) {
+      if (mounted) setState(() => _liveVisionStatus = 'شروع تحلیل زنده ناموفق بود: $error');
+    }
+  }
+
+  Future<void> _processLiveCameraFrame(CameraImage image) async {
+    final camera = _camera;
+    if (!_liveVisionEnabled || camera == null || _processingLiveFrame) return;
+    final now = DateTime.now();
+    if (now.difference(_lastLiveFrameAt) < const Duration(milliseconds: 650)) return;
+    _lastLiveFrameAt = now;
+    _processingLiveFrame = true;
+    try {
+      final rotation = _liveImageRotation(camera);
+      final format = InputImageFormatValue.fromRawValue(image.format.raw);
+      if (rotation == null || format == null || image.planes.isEmpty) {
+        if (mounted) setState(() => _liveVisionStatus =
+            'قالب یا چرخش فریم دوربین پشتیبانی نمی‌شود: ${image.format.group}');
+        return;
+      }
+      final bytes = WriteBuffer();
+      for (final plane in image.planes) {
+        bytes.putUint8List(plane.bytes);
+      }
+      final input = InputImage.fromBytes(
+        bytes: bytes.done().buffer.asUint8List(),
+        metadata: InputImageMetadata(
+          size: Size(image.width.toDouble(), image.height.toDouble()),
+          rotation: rotation,
+          format: format,
+          bytesPerRow: image.planes.first.bytesPerRow,
+        ),
+      );
+      final objects = await _objectDetector.processImage(input);
+      final faces = await _faceDetector.processImage(input);
+      final labels = <String>[];
+      final isQuarterTurn = rotation == InputImageRotation.rotation90deg ||
+          rotation == InputImageRotation.rotation270deg;
+      final rotatedWidth = isQuarterTurn ? image.height.toDouble() : image.width.toDouble();
+      final rotatedHeight = isQuarterTurn ? image.width.toDouble() : image.height.toDouble();
+      for (final face in faces.take(5)) {
+        final id = face.trackingId == null ? 'بدون شناسه' : 'رهگیری ${face.trackingId}';
+        final centerX = (face.boundingBox.center.dx / rotatedWidth * 100).clamp(0, 100).round();
+        final centerY = (face.boundingBox.center.dy / rotatedHeight * 100).clamp(0, 100).round();
+        final distance = _liveDistanceForWidth(face.boundingBox.width, rotatedWidth, 'چهره');
+        final distanceText = distance == null ? '' : ' · فاصله تقریبی ${distance.toStringAsFixed(2)} متر';
+        final movement = _relativeMovement(_previousFaceCenters, face.trackingId, face.boundingBox.center, rotatedWidth, rotatedHeight);
+        labels.add('چهره · $id · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی$distanceText$movement');
+      }
+      for (final object in objects.take(5)) {
+        final label = object.labels.isEmpty ? 'شیء' : object.labels.first.text;
+        final confidence = object.labels.isEmpty
+            ? '' : ' ${(object.labels.first.confidence * 100).round()}٪';
+        final centerX = (object.boundingBox.center.dx / rotatedWidth * 100).clamp(0, 100).round();
+        final centerY = (object.boundingBox.center.dy / rotatedHeight * 100).clamp(0, 100).round();
+        final distance = _liveDistanceForWidth(object.boundingBox.width, rotatedWidth, label);
+        final distanceText = distance == null ? '' : ' · فاصله تقریبی ${distance.toStringAsFixed(2)} متر';
+        final tracking = object.trackingId == null ? '' : ' · رهگیری شیء ${object.trackingId}';
+        final movement = _relativeMovement(_previousObjectCenters, object.trackingId, object.boundingBox.center, rotatedWidth, rotatedHeight);
+        labels.add('$label$confidence$tracking · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی$distanceText$movement');
+      }
+      if (!mounted) return;
+      setState(() {
+        _liveObjectCount = objects.length;
+        _liveFaceCount = faces.length;
+        _liveLabels = labels;
+        _liveVisionStatus = 'تحلیل زنده: ${faces.length} چهره و ${objects.length} شیء/ناحیه';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _liveVisionStatus = 'خطای تحلیل زنده: $error');
+    } finally {
+      _processingLiveFrame = false;
+    }
+  }
+
+  String _relativeMovement(Map<int, Offset> previous, int? id, Offset center, double width, double height) {
+    if (id == null) return '';
+    final old = previous[id];
+    previous[id] = center;
+    if (old == null) return ' · موقعیت اولیه';
+    final dx = center.dx - old.dx;
+    final dy = center.dy - old.dy;
+    final thresholdX = width * 0.025;
+    final thresholdY = height * 0.025;
+    final directions = <String>[];
+    if (dx.abs() >= thresholdX) directions.add(dx > 0 ? 'راست تصویر' : 'چپ تصویر');
+    if (dy.abs() >= thresholdY) directions.add(dy > 0 ? 'پایین تصویر' : 'بالای تصویر');
+    return directions.isEmpty ? ' · تقریباً ثابت در تصویر' : ' · جابه‌جایی در تصویر به ${directions.join(' و ')}';
+  }
+
+  double? _liveDistanceForWidth(double boxWidth, double frameWidth, String label) {
+    final camera = _camera;
+    if (camera == null ||
+        _calibrationCameraKey != _cameraKey(camera.description) ||
+        _calibrationImageWidthPx == null ||
+        _calibratedWidthMeters == null ||
+        _focalLengthPixels == null ||
+        boxWidth <= 0 ||
+        label.toLowerCase() != _calibratedLabel?.toLowerCase()) {
+      return null;
+    }
+    final focalForFrame = _focalLengthPixels! * frameWidth / _calibrationImageWidthPx!;
+    return focalForFrame * _calibratedWidthMeters! / boxWidth;
+  }
+
+  InputImageRotation? _liveImageRotation(CameraController camera) {
+    final sensor = camera.description.sensorOrientation;
+    final deviceDegrees = switch (camera.value.deviceOrientation) {
+      DeviceOrientation.portraitUp => 0,
+      DeviceOrientation.landscapeLeft => 90,
+      DeviceOrientation.portraitDown => 180,
+      DeviceOrientation.landscapeRight => 270,
+    };
+    final adjusted = camera.description.lensDirection == CameraLensDirection.front
+        ? (sensor + deviceDegrees) % 360
+        : (sensor - deviceDegrees + 360) % 360;
+    return InputImageRotationValue.fromRawValue(adjusted);
+  }
+
+  Future<void> _selectCamera(String key) async {
     if (_working || _camera == null) return;
+    CameraDescription? chosen;
+    for (final item in _availableCameraDescriptions) {
+      if (_cameraKey(item) == key) { chosen = item; break; }
+    }
+    if (chosen == null) return;
     setState(() {
       _working = true;
-      _status = 'در حال تغییر دوربین...';
+      _liveVisionStatus = 'در حال تغییر دوربین و بازراه‌اندازی تحلیل زنده...';
     });
+    final previous = _camera;
+    _camera = null;
     try {
-      final cameras = await availableCameras();
-      final target = _selectedLens == CameraLensDirection.back
-          ? CameraLensDirection.front
-          : CameraLensDirection.back;
-      CameraDescription? selected;
-      for (final item in cameras) {
-        if (item.lensDirection == target) { selected = item; break; }
-      }
-      if (selected == null) {
-        throw Exception(target == CameraLensDirection.front
-            ? 'دوربین جلو روی این دستگاه پیدا نشد.'
-            : 'دوربین پشت روی این دستگاه پیدا نشد.');
-      }
-      // Promote the nullable search result once, then use the validated
-      // description consistently for controller creation and state updates.
-      final chosenCamera = selected;
-      final previous = _camera;
-      _camera = null;
+      await _stopLiveVision(previous);
       await previous?.dispose();
       final controller = CameraController(
-        chosenCamera, ResolutionPreset.medium, enableAudio: false,
+        chosen, ResolutionPreset.medium, enableAudio: false,
+        imageFormatGroup: Platform.isAndroid ? ImageFormatGroup.yuv420 : ImageFormatGroup.bgra8888,
       );
       await controller.initialize();
       if (!mounted) {
@@ -117,18 +280,37 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       }
       setState(() {
         _camera = controller;
-        _selectedLens = chosenCamera.lensDirection;
-        _status = _selectedLens == CameraLensDirection.front
-            ? 'دوربین جلو فعال است؛ برای آزمایش چهره مناسب است.'
-            : 'دوربین پشت فعال است؛ برای آزمایش اشیا و عمق مناسب است.';
+        _selectedLens = chosen!.lensDirection;
+        _status = 'دوربین ${_cameraLabel(chosen)} فعال شد.';
+        _liveFaceCount = 0;
+        _liveObjectCount = 0;
+        _liveLabels = const [];
+        _previousFaceCenters.clear();
+        _previousObjectCenters.clear();
       });
+      await _startLiveVision(controller);
     } catch (error) {
       if (mounted) setState(() {
         _status = 'تغییر دوربین ناموفق بود: $error';
+        _liveVisionStatus = 'تحلیل زنده متوقف شد.';
       });
     } finally {
       if (mounted) setState(() => _working = false);
     }
+  }
+
+  Future<void> _switchCamera() async {
+    final target = _selectedLens == CameraLensDirection.back
+        ? CameraLensDirection.front : CameraLensDirection.back;
+    final candidates = _availableCameraDescriptions
+        .where((item) => item.lensDirection == target).toList();
+    if (candidates.isEmpty) {
+      setState(() => _status = target == CameraLensDirection.front
+          ? 'دوربین جلو روی این دستگاه پیدا نشد.'
+          : 'دوربین پشت روی این دستگاه پیدا نشد.');
+      return;
+    }
+    await _selectCamera(_cameraKey(candidates.first));
   }
 
   Future<void> _capturePhoto() async {
@@ -138,10 +320,15 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       _working = true;
       _status = 'در حال ثبت عکس واقعی...';
       _results = const [];
+      _detectedObjects = const [];
+      _sampleCrop = null;
+      _selectedObjectIndex = null;
+      _savedSamplePath = null;
       _faceCount = 0;
       _objectCount = 0;
     });
     try {
+      await _stopLiveVision(camera);
       final picture = await camera.takePicture();
       if (!mounted) return;
       setState(() {
@@ -151,7 +338,10 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
     } catch (error) {
       if (mounted) setState(() => _status = 'ثبت عکس ناموفق بود: $error');
     } finally {
-      if (mounted) setState(() => _working = false);
+      if (mounted) {
+        setState(() => _working = false);
+        await _startLiveVision(camera);
+      }
     }
   }
 
@@ -165,7 +355,9 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       _faceCount = 0;
       _objectCount = 0;
     });
+    final liveCamera = _camera;
     try {
+      await _stopLiveVision(liveCamera);
       final input = InputImage.fromFilePath(picture.path);
       final objects = await _objectDetector.processImage(input);
       final faces = await _faceDetector.processImage(input);
@@ -215,6 +407,10 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       setState(() {
         _faceCount = faces.length;
         _objectCount = objects.length;
+        _detectedObjects = objects;
+        _sampleCrop = null;
+        _selectedObjectIndex = null;
+        _savedSamplePath = null;
         _results = lines;
         _status = lines.isEmpty
             ? 'چهره یا شیء قابل گزارش پیدا نشد.'
@@ -222,6 +418,72 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       });
     } catch (error) {
       if (mounted) setState(() => _status = 'تحلیل تصویر ناموفق بود: $error');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+
+  Future<void> _prepareObjectSample(int index) async {
+    final picture = _capturedPhoto;
+    if (picture == null || _working || index < 0 || index >= _detectedObjects.length) return;
+    final object = _detectedObjects[index];
+    setState(() {
+      _working = true;
+      _status = 'در حال برش پیکسلی ناحیه انتخاب‌شده از عکس اصلی...';
+      _sampleCrop = null;
+      _selectedObjectIndex = index;
+      _savedSamplePath = null;
+    });
+    try {
+      final crop = await _sampleStore.crop(imagePath: picture.path, box: object.boundingBox);
+      if (!mounted) return;
+      final suggested = object.labels.isEmpty ? 'شیء جدید' : object.labels.first.text;
+      setState(() {
+        _sampleCrop = crop;
+        _sampleLabel.text = suggested;
+        _status = 'برش واقعی آماده است؛ تصویر را بررسی و در صورت صحت تأیید کن.';
+      });
+    } catch (error) {
+      if (mounted) setState(() {
+        _sampleCrop = null;
+        _status = 'ساخت برش ناموفق بود؛ مختصات تصویر نیاز به بررسی دارد: $error';
+      });
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _approveObjectSample() async {
+    final picture = _capturedPhoto;
+    final crop = _sampleCrop;
+    final index = _selectedObjectIndex;
+    final label = _sampleLabel.text.trim();
+    if (picture == null || crop == null || index == null || _working) return;
+    if (label.isEmpty) {
+      setState(() => _status = 'برای ذخیره نمونه، نام شیء را وارد کن.');
+      return;
+    }
+    setState(() {
+      _working = true;
+      _status = 'در حال ذخیره نمونه تأییدشده در حافظه محلی مایکل...';
+    });
+    try {
+      final path = await _sampleStore.saveSample(
+        pngBytes: crop,
+        label: label,
+        sourceLabel: _detectedObjects[index].labels.isEmpty
+            ? 'unlabeled'
+            : _detectedObjects[index].labels.first.text,
+        sourceBox: _detectedObjects[index].boundingBox,
+      );
+      if (!mounted) return;
+      setState(() {
+        _savedSamplePath = path;
+        _status = 'نمونه «$label» با موفقیت در بانک محلی ذخیره شد؛ وزن مدل تغییر نکرده است.';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _status = 'ذخیره نمونه ناموفق بود: $error');
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -250,11 +512,18 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
           ? (objects.first.labels.isEmpty ? 'شیء بدون برچسب' : objects.first.labels.first.text)
           : 'چهره';
       final focal = pixelWidth * distance / width;
+      final codec = await ui.instantiateImageCodec(await File(picture.path).readAsBytes());
+      final decodedFrame = await codec.getNextFrame();
+      final calibrationImageWidth = decodedFrame.image.width.toDouble();
+      decodedFrame.image.dispose();
+      codec.dispose();
       if (!mounted) return;
       setState(() {
         _calibratedLabel = label;
         _focalLengthPixels = focal;
         _calibratedWidthMeters = width;
+        _calibrationImageWidthPx = calibrationImageWidth;
+        _calibrationCameraKey = _camera == null ? null : _cameraKey(_camera!.description);
         _status = 'کالیبراسیون ثبت شد: $label با عرض واقعی ${width.toStringAsFixed(2)} متر و فاصله ${distance.toStringAsFixed(2)} متر.';
       });
     } catch (error) {
@@ -266,10 +535,12 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
 
   @override
   void dispose() {
+    _liveVisionEnabled = false;
     _camera?.dispose();
     _objectDetector.close();
     _faceDetector.close();
     _referenceWidth.dispose();
+    _sampleLabel.dispose();
     _referenceDistance.dispose();
     super.dispose();
   }
@@ -288,7 +559,23 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('مرحله ۱ · دوربین واقعی', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                Text('دوربین فعال: ${_selectedLens == CameraLensDirection.front ? 'جلو (آزمایش چهره)' : 'پشت (آزمایش اشیا و فاصله)'}'),
+                Text('دوربین فعال: ${_selectedLens == CameraLensDirection.front ? 'جلو' : _selectedLens == CameraLensDirection.back ? 'پشت' : 'خارجی'}'),
+                if (_availableCameraDescriptions.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    value: _camera == null ? null : _cameraKey(_camera!.description),
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'انتخاب دوربین / لنز فیزیکی'),
+                    items: _availableCameraDescriptions.map((item) =>
+                      DropdownMenuItem<String>(
+                        value: _cameraKey(item),
+                        child: Text(_cameraLabel(item), overflow: TextOverflow.ellipsis),
+                      )).toList(),
+                    onChanged: _working ? null : (value) {
+                      if (value != null) _selectCamera(value);
+                    },
+                  ),
+                ],
                 const SizedBox(height: 10),
                 AspectRatio(
                   aspectRatio: 4 / 3,
@@ -342,6 +629,31 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
             Card(child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('بینایی زنده مایکل', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(_liveVisionStatus),
+                Text('چهره‌های زنده: $_liveFaceCount · اشیای زنده: $_liveObjectCount'),
+                if (_liveLabels.isNotEmpty) Text('برچسب‌ها: ${_liveLabels.join('، ')}'),
+                const SizedBox(height: 6),
+                TextButton.icon(
+                  onPressed: _working ? null : () async {
+                    setState(() => _liveVisionEnabled = !_liveVisionEnabled);
+                    if (_liveVisionEnabled) {
+                      final active = _camera;
+                      if (active != null) await _startLiveVision(active);
+                    } else {
+                      await _stopLiveVision(_camera);
+                      if (mounted) setState(() => _liveVisionStatus = 'تحلیل زنده موقتاً متوقف شد.');
+                    }
+                  },
+                  icon: Icon(_liveVisionEnabled ? Icons.pause_circle_outline : Icons.play_circle_outline),
+                  label: Text(_liveVisionEnabled ? 'توقف موقت تحلیل زنده' : 'فعال‌کردن تحلیل زنده'),
+                ),
+              ]),
+            )),
+            const SizedBox(height: 10),
+            Card(child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('نتیجه تحلیل چهره و اشیا', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
                 Text('چهره‌های پیدا شده: $_faceCount'),
@@ -357,10 +669,72 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
                 )),
               ]),
             )),
+
+            if (_detectedObjects.isNotEmpty)
+              Card(child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('مرحله ۳ · انتخاب و تأیید نمونه تصویری',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const Text('یک شیء تشخیص‌داده‌شده را انتخاب کن. مایکل همان ناحیه را از عکس اصلی به‌صورت پیکسلی برش می‌دهد؛ فقط پس از بررسی و تأیید تو ذخیره می‌شود.'),
+                    const SizedBox(height: 8),
+                    ...List.generate(_detectedObjects.length, (index) {
+                      final item = _detectedObjects[index];
+                      final label = item.labels.isEmpty
+                          ? 'شیء بدون برچسب'
+                          : item.labels.first.text;
+                      return ListTile(
+                        dense: true,
+                        selected: _selectedObjectIndex == index,
+                        leading: const Icon(Icons.crop),
+                        title: Text('نمونه ${index + 1}: $label'),
+                        subtitle: Text('اطمینان: ${item.labels.isEmpty ? 'نامشخص' : '${(item.labels.first.confidence * 100).round()}٪'}'),
+                        trailing: const Icon(Icons.chevron_left),
+                        onTap: _working ? null : () => _prepareObjectSample(index),
+                      );
+                    }),
+                    if (_sampleCrop != null) ...[
+                      const Divider(),
+                      const Text('پیش‌نمایش برش پیکسلی از عکس اصلی:'),
+                      const SizedBox(height: 8),
+                      Center(child: Image.memory(
+                        _sampleCrop!,
+                        fit: BoxFit.contain,
+                        height: 220,
+                        errorBuilder: (_, __, ___) => const Text('نمایش برش ممکن نشد.'),
+                      )),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _sampleLabel,
+                        enabled: !_working && _savedSamplePath == null,
+                        decoration: const InputDecoration(
+                          labelText: 'نامی که می‌خواهی مایکل یاد بگیرد',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (_savedSamplePath == null)
+                        SizedBox(width: double.infinity, child: FilledButton.icon(
+                          onPressed: _working ? null : _approveObjectSample,
+                          icon: const Icon(Icons.check_circle_outline),
+                          label: const Text('تأیید و ذخیره در بانک نمونه‌ها'),
+                        ))
+                      else
+                        const ListTile(
+                          leading: Icon(Icons.verified, color: Colors.green),
+                          title: Text('نمونه تأیید و ذخیره شد'),
+                          subtitle: Text('این مرحله یادگیری نمونه‌محور است و وزن‌های مدل را آموزش نمی‌دهد.'),
+                        ),
+                    ],
+                  ],
+                ),
+              )),
             Card(child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('مرحله ۳ · کالیبراسیون فاصله با اندازه واقعی', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                const Text('مرحله ۴ · کالیبراسیون فاصله با اندازه واقعی', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const Text('یک شیء مشخص یا یک چهره را در عکس بگذار. عرض واقعی همان هدف را با خط‌کش و فاصله دوربین تا آن را با متر اندازه بگیر. مایکل از اندازه پیکسلی همان هدف، فاصله تقریبی نمونه‌های بعدی از همان نوع را محاسبه می‌کند.'),
                 const SizedBox(height: 8),
                 TextField(

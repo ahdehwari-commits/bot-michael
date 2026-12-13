@@ -27,7 +27,7 @@ class MichaelCommandParser {
         .replaceAll('۶', '6').replaceAll('۷', '7').replaceAll('۸', '8')
         .replaceAll('۹', '9')
         .replaceAll(RegExp(r'[،.!؟?]+'), ' ')
-        .replaceAll(RegExp(r'\\s+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (text.isEmpty) return null;
 
@@ -113,7 +113,14 @@ class MichaelCommandParser {
     return null;
   }
 
-  static bool _matches(String text, List<String> phrases) =>
-      phrases.any((phrase) => text == phrase ||
-          text == '$phrase لطفا' || text == 'لطفا $phrase');
+  static bool _matches(String text, List<String> phrases) {
+    var cleaned = text.trim();
+    for (final prefix in const ['لطفا ', 'لطفاً ', 'خواهشا ', 'خواهش می‌کنم ']) {
+      if (cleaned.startsWith(prefix)) { cleaned = cleaned.substring(prefix.length).trim(); break; }
+    }
+    for (final suffix in const [' لطفا', ' لطفاً', ' خواهشا']) {
+      if (cleaned.endsWith(suffix)) { cleaned = cleaned.substring(0, cleaned.length - suffix.length).trim(); break; }
+    }
+    return phrases.any((phrase) => cleaned == phrase);
+  }
 }

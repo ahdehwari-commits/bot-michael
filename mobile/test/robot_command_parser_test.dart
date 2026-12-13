@@ -6,6 +6,8 @@ void main() {
     test('colloquial movement and stop', () {
       expect(MichaelCommandParser.parse('برو جلو')?.type, MichaelCommandType.moveForward);
       expect(MichaelCommandParser.parse('مایکل برو جلو')?.type, MichaelCommandType.moveForward);
+      expect(MichaelCommandParser.parse('لطفاً برو جلو')?.type, MichaelCommandType.moveForward);
+      expect(MichaelCommandParser.parse('   برو   جلو   ')?.type, MichaelCommandType.moveForward);
       expect(MichaelCommandParser.parse('یه کم برو عقب')?.type, MichaelCommandType.moveBackward);
       expect(MichaelCommandParser.parse('به چپ')?.type, MichaelCommandType.turnLeft);
       expect(MichaelCommandParser.parse('به راست')?.type, MichaelCommandType.turnRight);
