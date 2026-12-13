@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'services/michael_color_vision.dart';
+import 'services/michael_soccer_tactics.dart';
 
 enum MichaelTrackingMode { line, football }
 
@@ -16,11 +17,14 @@ class MichaelRobotSkillsPage extends StatefulWidget {
 
 class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
   static const analyzer = MichaelColorVisionAnalyzer();
+  static const goalDetector = GoalPostPairDetector();
   CameraController? camera;
   List<CameraDescription> cameras = [];
   String? cameraName;
   late MichaelTrackingMode mode;
   ColorTarget? target;
+  ColorTarget? goalTarget;
+  GoalObservation goalObservation = GoalObservation.missing;
   ColorTrackObservation observation = ColorTrackObservation.missing;
   bool initializing = true, busyFrame = false, busy = false, testsPassed = false;
   int colorTolerance = 42;
@@ -62,21 +66,31 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
   }
 
   void onFrame(CameraImage image) {
-    if (busyFrame || !mounted || target == null) return;
+    if (busyFrame || !mounted || (target == null && !(mode == MichaelTrackingMode.football && goalTarget != null))) return;
     if (DateTime.now().difference(lastFrame).inMilliseconds < 140) return;
     lastFrame = DateTime.now(); busyFrame = true;
     try {
       final f = toRgb(image);
       if (f == null) return;
-      final o = mode == MichaelTrackingMode.line ? analyzer.analyzeLine(f, target!) : analyzer.analyzeBall(f, target!);
+      final o = target == null
+          ? ColorTrackObservation.missing
+          : mode == MichaelTrackingMode.line
+              ? analyzer.analyzeLine(f, target!)
+              : analyzer.analyzeBall(f, target!);
+      final g = mode == MichaelTrackingMode.football && goalTarget != null
+          ? goalDetector.detect(f, goalTarget!)
+          : GoalObservation.missing;
       frames++;
       if (mounted) setState(() {
         observation = o;
-        status = !o.found
-          ? (mode == MichaelTrackingMode.line ? 'خط گم شد؛ توقف لازم است.' : 'توپ گم شد؛ توقف و جست‌وجوی دوباره لازم است.')
-          : o.offsetX < -0.12 ? 'هدف در چپ تصویر است؛ اصلاح جهت به چپ.'
-          : o.offsetX > 0.12 ? 'هدف در راست تصویر است؛ اصلاح جهت به راست.'
-          : 'هدف در مرکز تصویر است؛ مسیر مستقیم/نزدیک‌شدن فقط پس از بررسی مانع.';
+        goalObservation = g;
+        status = g.visible
+          ? 'دهانه دروازه پیدا شد؛ مرکز افقی ${(g.centerX * 100).toStringAsFixed(0)}٪ · اطمینان ${(g.confidence * 100).toStringAsFixed(0)}٪.'
+          : !o.found
+              ? (mode == MichaelTrackingMode.line ? 'خط گم شد؛ توقف لازم است.' : target == null ? 'رنگ توپ را نمونه‌برداری کن.' : 'توپ گم شد؛ توقف و جست‌وجوی دوباره لازم است.')
+              : o.offsetX < -0.12 ? 'هدف در چپ تصویر است؛ اصلاح جهت به چپ.'
+              : o.offsetX > 0.12 ? 'هدف در راست تصویر است؛ اصلاح جهت به راست.'
+              : 'هدف در مرکز تصویر است؛ مسیر مستقیم/نزدیک‌شدن فقط پس از بررسی مانع.';
       });
     } catch (e) { if (mounted) setState(() => status = 'خطای تحلیل: ' + e.toString()); }
     finally { busyFrame = false; }
@@ -106,7 +120,7 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
     return RgbFrame(width:w,height:h,pixels:out);
   }
 
-  Future<void> sampleColor() async {
+  Future<void> sampleColor({bool forGoal = false}) async {
     final c=camera;if(c==null||!c.value.isStreamingImages||busy)return;
     setState(()=>busy=true);
     try {
@@ -118,7 +132,11 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
       for(var i=0,j=0;i+3<rgba.length;i+=4,j+=3){rgb[j]=rgba[i];rgb[j+1]=rgba[i+1];rgb[j+2]=rgba[i+2];}
       final color=analyzer.sampleCenter(RgbFrame(width:decoded.width,height:decoded.height,pixels:rgb));
       decoded.dispose();
-      if(mounted)setState(()=>target=ColorTarget(color:color, tolerance:colorTolerance, hueToleranceDegrees:hueTolerance));
+      if(mounted)setState(() {
+        final sampled = ColorTarget(color:color, tolerance:colorTolerance, hueToleranceDegrees:hueTolerance);
+        if (forGoal) { goalTarget = sampled; goalObservation = GoalObservation.missing; }
+        else { target = sampled; observation = ColorTrackObservation.missing; }
+      });
     } catch(e){if(mounted)setState(()=>status='نمونه‌برداری رنگ ناموفق: '+e.toString());}
     finally{if(mounted&&c.value.isInitialized&&!c.value.isStreamingImages){try{await c.startImageStream(onFrame);}catch(_){}}if(mounted)setState(()=>busy=false);}
   }
@@ -149,7 +167,7 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
 
   @override
   Widget build(BuildContext context){
-    final c=camera,o=observation,t=target;
+    final c=camera,o=observation,t=target,g=goalObservation,gt=goalTarget;
     return Directionality(textDirection:TextDirection.rtl,child:Scaffold(
       appBar:AppBar(title:const Text('مهارت‌های بینایی مایکل')),
       body:ListView(padding:const EdgeInsets.all(14),children:[
@@ -165,10 +183,17 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
           SegmentedButton<MichaelTrackingMode>(segments:const[
             ButtonSegment(value:MichaelTrackingMode.line,label:Text('دنبال‌کردن خط'),icon:Icon(Icons.route)),
             ButtonSegment(value:MichaelTrackingMode.football,label:Text('ردیابی توپ'),icon:Icon(Icons.sports_soccer)),
-          ],selected:{mode},onSelectionChanged:(v)=>setState(() { mode=v.first; observation=ColorTrackObservation.missing; }),
+          ],selected:{mode},onSelectionChanged:(v)=>setState(() { mode=v.first; observation=ColorTrackObservation.missing; goalObservation=GoalObservation.missing; }),),
           const SizedBox(height:8),
           SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||c==null||!c.value.isStreamingImages?null:sampleColor,
             icon:const Icon(Icons.colorize),label:Text(mode==MichaelTrackingMode.line?'نمونه‌برداری رنگ خط از مرکز':'نمونه‌برداری رنگ توپ از مرکز'))),
+          if(mode==MichaelTrackingMode.football) ...[
+            const SizedBox(height:6),
+            SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:busy||c==null||!c.value.isStreamingImages?null:()=>sampleColor(forGoal:true),icon:const Icon(Icons.sports_soccer),label:const Text('نمونه‌برداری رنگ تیرک‌های دروازه'))),
+            if(gt!=null) Row(children:[Container(width:22,height:22,decoration:BoxDecoration(color:Color.fromARGB(255,gt.color.r,gt.color.g,gt.color.b),border:Border.all(color:Colors.white))),const SizedBox(width:8),const Text('رنگ تیرک دروازه ثبت شد'),const Spacer(),TextButton(onPressed:()=>setState(() {goalTarget=null;goalObservation=GoalObservation.missing;}),child:const Text('پاک‌کردن'))]),
+            if(g.visible) Text('دهانه دروازه: مرکز X=${g.centerX.toStringAsFixed(2)} · نیم‌عرض=${g.openingHalfWidth.toStringAsFixed(2)} · اطمینان=${(g.confidence*100).toStringAsFixed(0)}٪')
+            else if(gt!=null) const Text('جفت تیرک در فریم فعلی پیدا نشد؛ هر دو تیرک باید در کادر باشند.'),
+          ],
           if(t!=null)Row(children:[
             Container(width:25,height:25,decoration:BoxDecoration(color:Color.fromARGB(255,t.color.r,t.color.g,t.color.b),border:Border.all(color:Colors.white))),
             const SizedBox(width:8),Text('RGB('+t.color.r.toString()+','+t.color.g.toString()+','+t.color.b.toString()+')'),
@@ -178,22 +203,23 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
             const SizedBox(height:8),
             Text('حساسیت رنگ: '+colorTolerance.toString()),
             Slider(value:colorTolerance.toDouble(),min:12,max:100,divisions:22,
-              onChanged:(v)=>setState(() { colorTolerance=v.round(); target=ColorTarget(color:t.color,tolerance:colorTolerance,hueToleranceDegrees:hueTolerance); }),
+              onChanged:(v)=>setState(() { colorTolerance=v.round(); target=ColorTarget(color:t.color,tolerance:colorTolerance,hueToleranceDegrees:hueTolerance); }),),
             Text('دامنه اختلاف فام: '+hueTolerance.toStringAsFixed(0)+' درجه'),
             Slider(value:hueTolerance,min:5,max:60,divisions:11,
-              onChanged:(v)=>setState(() { hueTolerance=v; target=ColorTarget(color:t.color,tolerance:colorTolerance,hueToleranceDegrees:hueTolerance); }),
+              onChanged:(v)=>setState(() { hueTolerance=v; target=ColorTarget(color:t.color,tolerance:colorTolerance,hueToleranceDegrees:hueTolerance); }),),
           ],
         ]))),
         Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Text('تستر و نتیجه',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
           Text('فریم‌های پردازش‌شده: '+frames.toString()+' · هدف: '+(o.found?'پیدا شد':'پیدا نشد')),
           if(o.found)Text('مرکز: '+o.centerX.toStringAsFixed(1)+','+o.centerY.toStringAsFixed(1)+' · انحراف: '+(o.offsetX*100).toStringAsFixed(1)+'٪ · پیکسل: '+o.pixelCount.toString()),
+          if(mode==MichaelTrackingMode.football) Text('تشخیص جفت تیرک: '+(g.visible?'پیدا شد':'پیدا نشد')+(g.visible?' · اطمینان '+(g.confidence*100).toStringAsFixed(0)+'٪':'')),
           Text(status,style:const TextStyle(color:Colors.lightBlueAccent)),
           const Divider(),
           SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:runTests,icon:const Icon(Icons.fact_check),label:const Text('اجرای ۵ آزمون داخلی'))),
           Text(testReport,style:TextStyle(color:testsPassed?Colors.greenAccent:Colors.white70)),
         ]))),
-        const Card(child:Padding(padding:EdgeInsets.all(14),child:Text('این بخش فریم واقعی و زنده دوربین را تحلیل می‌کند. تشخیص توپ در این مرحله بر اساس رنگ نمونه‌برداری‌شده است، نه مدل معنایی توپ. خروجی جهت اصلاح و توقف را محاسبه می‌کند. حرکت خودکار موتورها تا تطبیق Firmware، برد، سیم‌بندی و ایمنی موانع عمداً فعال نیست؛ پروتکل BLE فعلی با کنترلر HC-05 قدیمی یکسان نیست.'))),
+        const Card(child:Padding(padding:EdgeInsets.all(14),child:Text('این بخش فریم واقعی و زنده دوربین را تحلیل می‌کند. تشخیص توپ و تیرک دروازه در این مرحله بر اساس رنگ نمونه‌برداری‌شده است، نه مدل معنایی آموزش‌دیده. برای تشخیص دروازه هر دو تیرک باید در تصویر دیده شوند. خروجی جهت اصلاح و توقف را محاسبه می‌کند. حرکت خودکار موتورها تا تطبیق Firmware، برد، سیم‌بندی و ایمنی موانع عمداً فعال نیست؛ پروتکل BLE فعلی با کنترلر HC-05 قدیمی یکسان نیست.'))),
       ]),
     ));
   }
