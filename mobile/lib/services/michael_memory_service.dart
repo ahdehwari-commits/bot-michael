@@ -56,11 +56,9 @@ class MichaelMemoryService {
       headers: {'x-michael-owner-key': key})
       .timeout(const Duration(seconds: 20));
     final data = _decode(response);
-    // The Edge Function returns updatedAt: null when the owner row is absent.
-    // Do not interpret a missing database row as a valid, empty memory store.
-    if (data['updatedAt'] == null) {
-      throw Exception('رکورد اصلی حافظه در پایگاه داده پیدا نشد؛ برای جلوگیری از نمایش حافظه خالی، اتصال تأیید نشد.');
-    }
+    // Match the previously verified Web Lab contract: a successful HTTP response
+    // with a memories array is a valid response. updatedAt may be null for an
+    // existing-but-not-yet-populated owner record, so it must not reject the key.
     if (data['memories'] is! List) {
       throw Exception('پاسخ سرور حافظه ساختار معتبری ندارد؛ همگام‌سازی تأیید نشد.');
     }
