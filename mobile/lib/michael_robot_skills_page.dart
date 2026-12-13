@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'services/michael_color_vision.dart';
@@ -111,7 +112,7 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
     try {
       await c.stopImageStream();
       final photo=await c.takePicture(), decoded=await decodeImageFromList(await photo.readAsBytes());
-      final data=await decoded.toByteData(format:ImageByteFormat.rawRgba);
+      final data=await decoded.toByteData(format:ui.ImageByteFormat.rawRgba);
       if(data==null)throw StateError('خواندن رنگ تصویر ناموفق بود.');
       final rgba=data.buffer.asUint8List(),rgb=Uint8List((rgba.length~/4)*3);
       for(var i=0,j=0;i+3<rgba.length;i+=4,j+=3){rgb[j]=rgba[i];rgb[j+1]=rgba[i+1];rgb[j+2]=rgba[i+2];}
@@ -164,7 +165,7 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
           SegmentedButton<MichaelTrackingMode>(segments:const[
             ButtonSegment(value:MichaelTrackingMode.line,label:Text('دنبال‌کردن خط'),icon:Icon(Icons.route)),
             ButtonSegment(value:MichaelTrackingMode.football,label:Text('ردیابی توپ'),icon:Icon(Icons.sports_soccer)),
-          ],selected:{mode},onSelectionChanged:(v)=>setState(()=>{mode=v.first;observation=ColorTrackObservation.missing;})),
+          ],selected:{mode},onSelectionChanged:(v)=>setState(() { mode=v.first; observation=ColorTrackObservation.missing; }),
           const SizedBox(height:8),
           SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy||c==null||!c.value.isStreamingImages?null:sampleColor,
             icon:const Icon(Icons.colorize),label:Text(mode==MichaelTrackingMode.line?'نمونه‌برداری رنگ خط از مرکز':'نمونه‌برداری رنگ توپ از مرکز'))),
@@ -177,10 +178,10 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
             const SizedBox(height:8),
             Text('حساسیت رنگ: '+colorTolerance.toString()),
             Slider(value:colorTolerance.toDouble(),min:12,max:100,divisions:22,
-              onChanged:(v)=>setState(()=>{colorTolerance=v.round();target=ColorTarget(color:t.color,tolerance:colorTolerance,hueToleranceDegrees:hueTolerance);})),
+              onChanged:(v)=>setState(() { colorTolerance=v.round(); target=ColorTarget(color:t.color,tolerance:colorTolerance,hueToleranceDegrees:hueTolerance); }),
             Text('دامنه اختلاف فام: '+hueTolerance.toStringAsFixed(0)+' درجه'),
             Slider(value:hueTolerance,min:5,max:60,divisions:11,
-              onChanged:(v)=>setState(()=>{hueTolerance=v;target=ColorTarget(color:t.color,tolerance:colorTolerance,hueToleranceDegrees:hueTolerance);})),
+              onChanged:(v)=>setState(() { hueTolerance=v; target=ColorTarget(color:t.color,tolerance:colorTolerance,hueToleranceDegrees:hueTolerance); }),
           ],
         ]))),
         Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
