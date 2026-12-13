@@ -83,8 +83,8 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
     const w = 96, h = 72;
     if (image.planes.isEmpty) return null;
     final out = Uint8List(w * h * 3), sx = image.width / w, sy = image.height / h;
-    for (var y = 0; y < h; y++) { final py = math.min(image.height - 1, (y * sy).floor());
-      for (var x = 0; x < w; x++) { final px = math.min(image.width - 1, (x * sx).floor()); int r,g,b;
+    for (var y = 0; y < h; y++) { final py = math.min(image.height - 1, (y * sy).floor()).toInt();
+      for (var x = 0; x < w; x++) { final px = math.min(image.width - 1, (x * sx).floor()).toInt(); int r,g,b;
         if (image.format.group == ImageFormatGroup.bgra8888) {
           final p=image.planes.first, i=py*p.bytesPerRow+px*(p.bytesPerPixel??4);
           if(i+2>=p.bytes.length)return null; b=p.bytes[i];g=p.bytes[i+1];r=p.bytes[i+2];
@@ -95,7 +95,7 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
           final vi=(py~/2)*vp.bytesPerRow+(px~/2)*(vp.bytesPerPixel??1);
           if(yi>=yp.bytes.length||ui>=up.bytes.length||vi>=vp.bytes.length)return null;
           final yy=yp.bytes[yi].toDouble(),u=up.bytes[ui].toDouble()-128,v=vp.bytes[vi].toDouble()-128;
-          r=(yy+1.402*v).round().clamp(0,255);g=(yy-0.344136*u-0.714136*v).round().clamp(0,255);b=(yy+1.772*u).round().clamp(0,255);
+          r=(yy+1.402*v).round().clamp(0,255).toInt();g=(yy-0.344136*u-0.714136*v).round().clamp(0,255).toInt();b=(yy+1.772*u).round().clamp(0,255).toInt();
         } else { return null; }
         final i=(y*w+x)*3;out[i]=r;out[i+1]=g;out[i+2]=b;
       }
@@ -138,7 +138,7 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
     check('رد خط کشیده به‌عنوان توپ',!analyzer.analyzeBall(make((p)=>rect(p,5,25,58,27)),const ColorTarget(color:red)).found);
     final sample=analyzer.sampleCenter(make((p)=>rect(p,31,23,33,25)),radius:0);
     check('نمونه رنگ مرکز',sample.r==red.r&&sample.g==red.g);
-    if(mounted)setState(()=>{testsPassed=passed==report.length;testReport=passed.toString()+'/'+report.length.toString()+' آزمون موفق\n'+report.join('\n');});
+    if(mounted)setState(() { testsPassed=passed==report.length; testReport=passed.toString()+'/'+report.length.toString()+' آزمون موفق\n'+report.join('\n'); });
   }
 
   @override
