@@ -25,37 +25,37 @@ module.exports = async function handler(req, res) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12_000);
     let upstream;
+    let data;
     try {
       upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-      method: "POST",
-      headers: {
-        "x-goog-api-key": apiKey,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model,
-        input: [{
-          type: "user_input",
-          content: [{
-            type: "text",
-            text,
-            annotations: [{
-              type: "speech_metadata",
-              style: "Speak the exact text in natural Iranian Persian (fa-IR), with a warm, friendly, calm male conversational voice at a moderate pace. Do not translate, summarize, or add words."
+        method: "POST",
+        headers: {
+          "x-goog-api-key": apiKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model,
+          input: [{
+            type: "user_input",
+            content: [{
+              type: "text",
+              text,
+              annotations: [{
+                type: "speech_metadata",
+                style: "Speak the exact text in natural Iranian Persian (fa-IR), with a warm, friendly, calm male conversational voice at a moderate pace. Do not translate, summarize, or add words."
+              }]
             }]
-          }]
-        }],
-        response_format: { type: "audio" },
-        generation_config: {
-          speech_config: [{ voice }]
-        }
-      })
+          }],
+          response_format: { type: "audio" },
+          generation_config: {
+            speech_config: [{ voice }]
+          }
+        })
       });
+      data = await upstream.json().catch(() => ({}));
     } finally {
       clearTimeout(timeout);
     }
-
-    const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
       const error = new Error(data.error?.message || data.message || "سرویس گفتار فارسی پاسخ ناموفق داد.");
       error.status = upstream.status;

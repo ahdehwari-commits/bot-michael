@@ -3,7 +3,7 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, michael-android-native-memory-20261128]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
@@ -77,7 +77,7 @@ jobs:
 
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
-        run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ecru.vercel.app
+        run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ilh8g5koj-ahdehwari.vercel.app
 
       - name: Upload ARM64 APK artifact
         uses: actions/upload-artifact@v4
