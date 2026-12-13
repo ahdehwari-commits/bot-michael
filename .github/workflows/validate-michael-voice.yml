@@ -1,0 +1,33 @@
+name: Validate Michael voice patch
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [michael-voice-reliability-20261127]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check API JavaScript syntax
+        run: |
+          node --check api/chat.js
+          node --check api/speech.js
+          node --check api/transcribe.js
+          node --check api/diagnostics.js
+          node --check api/project-log.js
+      - name: Check inline browser JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+          if (!scripts.length) throw new Error('No inline script found');
+          scripts.forEach((match, index) => {
+            new Function(match[1]);
+            console.log('Inline script ' + (index + 1) + ': syntax OK');
+          });
+          NODE
