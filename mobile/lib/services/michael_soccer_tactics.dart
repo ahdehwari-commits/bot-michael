@@ -84,7 +84,7 @@ class MichaelSoccerTactics {
   SoccerTacticalDecision decide(SoccerTacticalInput input) {
     final ball=input.ball;
     if(!ball.visible||ball.confidence<.12)return const SoccerTacticalDecision(action:SoccerAction.searchBall,reason:'توپ با اطمینان کافی دیده نمی‌شود؛ جست‌وجو بدون حرکت تهاجمی.');
-    final obstacleGap=input.obstacles.map((o)=>_dist(input.robotX,input.robotY,o.x,o.y)-o.radius).fold<double>(1.0,math.min);
+    final obstacleGap=input.obstacles.map((o)=>_dist(input.robotX,input.robotY,o.x,o.y)-o.radius).fold<double>(1.0,(a,b)=>math.min(a,b).toDouble());
     if(obstacleGap<.10)return const SoccerTacticalDecision(action:SoccerAction.safeStop,reason:'مانع نزدیک است؛ توقف ایمن اولویت دارد.');
     if(input.role==SoccerRole.defender||input.fieldBallThreat) {
       if(!input.ownGoal.visible)return const SoccerTacticalDecision(action:SoccerAction.safeStop,reason:'دروازه خودی دیده نمی‌شود؛ دفاع موقعیتی دقیق مجاز نیست.');
