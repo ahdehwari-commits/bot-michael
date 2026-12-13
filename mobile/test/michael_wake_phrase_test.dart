@@ -15,7 +15,7 @@ void main() {
 
     expect(profile.remainderAfterWakeWord('مایکل'), '');
     expect(profile.remainderAfterWakeWord('سلام مایکل'), '');
-    expect(profile.remainderAfterWakeWord('مایکل، برو جلو'), 'برو جلو');
+    expect(profile.remainderAfterWakeWord('مایکل، برو جلو'), 'حرکت به جلو');
   });
 
   test('wake aliases remain supported', () async {
