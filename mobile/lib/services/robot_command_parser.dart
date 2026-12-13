@@ -11,6 +11,8 @@ enum MichaelCommandType {
   rotate,
   searchPerson,
   identifyScene,
+  followLine,
+  footballMode,
 }
 
 class MichaelCommand {
@@ -60,6 +62,16 @@ class MichaelCommandParser {
       'اشیا را شناسایی کن', 'اشیا را پیدا کن', 'شیء را پیدا کن',
       'چه چیزی اینجاست', 'اطراف را بررسی کن',
     ])) return const MichaelCommand(MichaelCommandType.identifyScene);
+
+    if (_matches(text, const [
+      'خط رو دنبال کن', 'خط را دنبال کن', 'دنبال خط برو',
+      'مسیر خطی را دنبال کن', 'مسیر رو دنبال کن', 'دنبال کردن خط',
+    ])) return const MichaelCommand(MichaelCommandType.followLine);
+
+    if (_matches(text, const [
+      'فوتبالیست شو', 'ربات فوتبالیست شو', 'برو فوتبال بازی کن',
+      'توپ را دنبال کن', 'توپ رو دنبال کن', 'دنبال توپ برو',
+    ])) return const MichaelCommand(MichaelCommandType.footballMode);
 
     if (_matches(text, const [
       'بازو بالا', 'دست بالا', 'بازو را بالا', 'بازوتو بالا',
