@@ -22,6 +22,8 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
   ColorTarget? target;
   ColorTrackObservation observation = ColorTrackObservation.missing;
   bool initializing = true, busyFrame = false, busy = false, testsPassed = false;
+  int colorTolerance = 42;
+  double hueTolerance = 20;
   int frames = 0;
   DateTime lastFrame = DateTime.fromMillisecondsSinceEpoch(0);
   String status = 'دوربین در حال آماده‌سازی است.';
@@ -115,7 +117,7 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
       for(var i=0,j=0;i+3<rgba.length;i+=4,j+=3){rgb[j]=rgba[i];rgb[j+1]=rgba[i+1];rgb[j+2]=rgba[i+2];}
       final color=analyzer.sampleCenter(RgbFrame(width:decoded.width,height:decoded.height,pixels:rgb));
       decoded.dispose();
-      if(mounted)setState(()=>target=ColorTarget(color:color));
+      if(mounted)setState(()=>target=ColorTarget(color:color, tolerance:colorTolerance, hueToleranceDegrees:hueTolerance));
     } catch(e){if(mounted)setState(()=>status='نمونه‌برداری رنگ ناموفق: '+e.toString());}
     finally{if(mounted&&c.value.isInitialized&&!c.value.isStreamingImages){try{await c.startImageStream(onFrame);}catch(_){}}if(mounted)setState(()=>busy=false);}
   }
@@ -171,6 +173,15 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
             const SizedBox(width:8),Text('RGB('+t.color.r.toString()+','+t.color.g.toString()+','+t.color.b.toString()+')'),
             const Spacer(),TextButton(onPressed:()=>setState(()=>target=null),child:const Text('پاک‌کردن')),
           ]),
+          if(t!=null) ...[
+            const SizedBox(height:8),
+            Text('حساسیت رنگ: '+colorTolerance.toString()),
+            Slider(value:colorTolerance.toDouble(),min:12,max:100,divisions:22,
+              onChanged:(v)=>setState(()=>{colorTolerance=v.round();target=ColorTarget(color:t.color,tolerance:colorTolerance,hueToleranceDegrees:hueTolerance);})),
+            Text('دامنه اختلاف فام: '+hueTolerance.toStringAsFixed(0)+' درجه'),
+            Slider(value:hueTolerance,min:5,max:60,divisions:11,
+              onChanged:(v)=>setState(()=>{hueTolerance=v;target=ColorTarget(color:t.color,tolerance:colorTolerance,hueToleranceDegrees:hueTolerance);})),
+          ],
         ]))),
         Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Text('تستر و نتیجه',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
