@@ -13,6 +13,7 @@ import 'services/michael_ble_transport.dart';
 import 'robot_lab_page.dart';
 import 'michael_ble_control_panel.dart';
 import 'michael_vision_page.dart';
+import 'michael_robot_skills_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -372,6 +373,20 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<String> _handleParsedCommand(MichaelCommand command) async {
+    if (command.type == MichaelCommandType.followLine ||
+        command.type == MichaelCommandType.footballMode) {
+      final mode = command.type == MichaelCommandType.followLine
+          ? MichaelTrackingMode.line
+          : MichaelTrackingMode.football;
+      if (mounted) {
+        unawaited(Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => MichaelRobotSkillsPage(initialMode: mode)),
+        ));
+      }
+      return mode == MichaelTrackingMode.line
+          ? 'ردیابی زنده خط فعال شد؛ رنگ خط را از مرکز تصویر نمونه‌برداری کن. در صورت گم‌شدن خط، فرمان توقف صادر می‌شود.'
+          : 'حالت فوتبالیست فعال شد؛ رنگ توپ را از مرکز تصویر نمونه‌برداری کن. ابتدا توپ را پیدا و دنبال می‌کنم؛ حرکت خودکار تا تأیید سخت‌افزار و ایمنی غیرفعال است.';
+    }
     if (command.type == MichaelCommandType.searchPerson ||
         command.type == MichaelCommandType.identifyScene) {
       if (mounted) {
