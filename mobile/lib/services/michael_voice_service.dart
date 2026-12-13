@@ -82,7 +82,7 @@ class MichaelVoiceService {
       });
       // Do not select AvaCore: the device reports repeated crashes for that
       // separately installed engine. Use Android's currently selected system
-      // TTS engine; speakWithFallback() will switch to cloud speech on failure.
+      // TTS engine; speakWithFallback() switches to Google's local TTS on failure.
       _engine = 'موتور پیش‌فرض سیستم اندروید';
       if (Platform.isAndroid) {
         try {
@@ -189,6 +189,7 @@ class MichaelVoiceService {
     final language = await _tts.setLanguage('fa-IR');
     _languageResult = 'Google TTS؛ setLanguage=$language';
     await speak(text);
+    return true;
   }
 
   /// Local Persian voice first; Google TTS is the explicit device fallback.
