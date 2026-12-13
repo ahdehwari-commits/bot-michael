@@ -117,7 +117,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       }
       setState(() {
         _camera = controller;
-        _selectedLens = selected.lensDirection;
+        _selectedLens = chosenCamera.lensDirection;
         _status = _selectedLens == CameraLensDirection.front
             ? 'دوربین جلو فعال است؛ برای آزمایش چهره مناسب است.'
             : 'دوربین پشت فعال است؛ برای آزمایش اشیا و عمق مناسب است.';
