@@ -185,12 +185,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     if (!_continuousEnabled || _busy || _recording || _announcingWake) return;
     _continuousRestartTimer?.cancel();
     _continuousRestartTimer = Timer(delay, () {
-      if (mounted && _continuousEnabled && !_busy) _listenContinuously();
+      if (mounted && _continuousEnabled && !_busy && !_announcingWake) _listenContinuously();
     });
   }
 
   Future<void> _listenContinuously() async {
-    if (!_continuousEnabled || _busy || _recording || _continuousVoice.isListening) return;
+    if (!_continuousEnabled || _busy || _recording || _announcingWake || _continuousVoice.isListening) return;
     try {
       await _continuousVoice.listen(onResult: _onContinuousResult);
       if (mounted && _continuousEnabled && !_busy) {
