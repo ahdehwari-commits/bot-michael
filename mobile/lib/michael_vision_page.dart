@@ -168,14 +168,14 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       final objects = await _objectDetector.processImage(input);
       final faces = await _faceDetector.processImage(input);
       final labels = <String>[];
-      final rotatedWidth = rotation == InputImageRotation.rotation90deg ||
-              rotation == InputImageRotation.rotation270deg
-          ? image.height.toDouble()
-          : image.width.toDouble();
+      final isQuarterTurn = rotation == InputImageRotation.rotation90deg ||
+          rotation == InputImageRotation.rotation270deg;
+      final rotatedWidth = isQuarterTurn ? image.height.toDouble() : image.width.toDouble();
+      final rotatedHeight = isQuarterTurn ? image.width.toDouble() : image.height.toDouble();
       for (final face in faces.take(5)) {
         final id = face.trackingId == null ? 'بدون شناسه' : 'رهگیری ${face.trackingId}';
         final centerX = (face.boundingBox.center.dx / rotatedWidth * 100).clamp(0, 100).round();
-        final centerY = (face.boundingBox.center.dy / image.height * 100).clamp(0, 100).round();
+        final centerY = (face.boundingBox.center.dy / rotatedHeight * 100).clamp(0, 100).round();
         final distance = _liveDistanceForWidth(face.boundingBox.width, rotatedWidth, 'چهره');
         final distanceText = distance == null ? '' : ' · فاصله تقریبی ${distance.toStringAsFixed(2)} متر';
         labels.add('چهره · $id · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی$distanceText');
@@ -185,7 +185,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
         final confidence = object.labels.isEmpty
             ? '' : ' ${(object.labels.first.confidence * 100).round()}٪';
         final centerX = (object.boundingBox.center.dx / rotatedWidth * 100).clamp(0, 100).round();
-        final centerY = (object.boundingBox.center.dy / image.height * 100).clamp(0, 100).round();
+        final centerY = (object.boundingBox.center.dy / rotatedHeight * 100).clamp(0, 100).round();
         final distance = _liveDistanceForWidth(object.boundingBox.width, rotatedWidth, label);
         final distanceText = distance == null ? '' : ' · فاصله تقریبی ${distance.toStringAsFixed(2)} متر';
         labels.add('$label$confidence · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی$distanceText');
