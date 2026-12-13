@@ -6,6 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'michael_ble_protocol.dart';
 
+const String michaelBleDeviceName = 'Michael-Robot';
 const String michaelBleServiceUuid =
     '7A1E0001-6D7A-4C5B-9D31-6A4D49434841';
 const String michaelBleCommandUuid =
@@ -64,7 +65,7 @@ class MichaelBleTelemetry {
   }
 }
 
-/// BLE-only central transport for the Michael robot.
+/// BLE-only central transport for the Michael robot.\n/// The peripheral advertises as Michael-Robot and must expose the custom\n/// Michael GATT service; Bluetooth Classic/SPP modules such as HC-05 are\n/// intentionally not supported by this transport.
 ///
 /// Motion is gated by live firmware telemetry. The old compile-time lock is
 /// removed; firmware must still confirm mapping, fresh heartbeat and released E-stop.
@@ -146,7 +147,7 @@ class MichaelBleTransport {
           final advertisedName = result.advertisementData.advName;
           final hasService = result.advertisementData.serviceUuids
               .contains(Guid(michaelBleServiceUuid));
-          if (advertisedName == 'Michael-Robot' || hasService) {
+          if (hasService && (advertisedName.isEmpty || advertisedName == michaelBleDeviceName)) {
             if (!found.isCompleted) found.complete(result.device);
             break;
           }
