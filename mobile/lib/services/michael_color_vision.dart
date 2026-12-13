@@ -194,7 +194,7 @@ class MichaelColorVisionAnalyzer {
       boundsTop: bestTop,
       boundsRight: bestRight,
       boundsBottom: bestBottom,
-      quality: quality,
+      quality: quality.toDouble(),
     );
   }
 
@@ -203,7 +203,7 @@ class MichaelColorVisionAnalyzer {
     if (targetHsv.$2 >= target.minimumSaturation) {
       if (pixelHsv.$2 < target.minimumSaturation || pixelHsv.$3 < target.minimumValue) return false;
       final rawHue = (targetHsv.$1 - pixelHsv.$1).abs();
-      final hueDelta = math.min(rawHue, 360 - rawHue);
+      final hueDelta = math.min(rawHue, 360 - rawHue).toDouble();
       return hueDelta <= target.hueToleranceDegrees &&
           (targetHsv.$2 - pixelHsv.$2).abs() <= 0.55 &&
           (targetHsv.$3 - pixelHsv.$3).abs() <= 0.55;
@@ -214,7 +214,7 @@ class MichaelColorVisionAnalyzer {
 
   (double, double, double) _hsv(RgbColor color) {
     final r = color.r / 255, g = color.g / 255, b = color.b / 255;
-    final maxV = math.max(r, math.max(g, b)), minV = math.min(r, math.min(g, b));
+    final maxV = math.max(r, math.max(g, b)).toDouble(), minV = math.min(r, math.min(g, b)).toDouble();
     final delta = maxV - minV;
     var hue = 0.0;
     if (delta != 0) {
