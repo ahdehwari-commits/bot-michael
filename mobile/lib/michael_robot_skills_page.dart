@@ -220,7 +220,7 @@ class _MichaelRobotSkillsPageState extends State<MichaelRobotSkillsPage> {
           if(mode==MichaelTrackingMode.football) Text('تشخیص جفت تیرک: '+(g.visible?'پیدا شد':'پیدا نشد')+(g.visible?' · اطمینان '+(g.confidence*100).toStringAsFixed(0)+'٪':'')),
           Text(status,style:const TextStyle(color:Colors.lightBlueAccent)),
           const Divider(),
-          SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:runTests,icon:const Icon(Icons.fact_check),label:const Text('اجرای ۵ آزمون داخلی'))),
+          SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:runTests,icon:const Icon(Icons.fact_check),label:const Text('اجرای ۷ آزمون داخلی'))),
           Text(testReport,style:TextStyle(color:testsPassed?Colors.greenAccent:Colors.white70)),
         ]))),
         const Card(child:Padding(padding:EdgeInsets.all(14),child:Text('این بخش فریم واقعی و زنده دوربین را تحلیل می‌کند. تشخیص توپ و تیرک دروازه در این مرحله بر اساس رنگ نمونه‌برداری‌شده است، نه مدل معنایی آموزش‌دیده. برای تشخیص دروازه هر دو تیرک باید در تصویر دیده شوند. خروجی جهت اصلاح و توقف را محاسبه می‌کند. حرکت خودکار موتورها تا تطبیق Firmware، برد، سیم‌بندی و ایمنی موانع عمداً فعال نیست؛ پروتکل BLE فعلی با کنترلر HC-05 قدیمی یکسان نیست.'))),
