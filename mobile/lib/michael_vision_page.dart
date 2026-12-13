@@ -29,6 +29,8 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
   int _liveFaceCount = 0;
   int _liveObjectCount = 0;
   List<String> _liveLabels = const [];
+  final Map<int, Offset> _previousFaceCenters = {};
+  final Map<int, Offset> _previousObjectCenters = {};
   String _liveVisionStatus = 'در حال آماده‌سازی تحلیل زنده...';
   late final ObjectDetector _objectDetector;
   late final FaceDetector _faceDetector;
@@ -178,7 +180,8 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
         final centerY = (face.boundingBox.center.dy / rotatedHeight * 100).clamp(0, 100).round();
         final distance = _liveDistanceForWidth(face.boundingBox.width, rotatedWidth, 'چهره');
         final distanceText = distance == null ? '' : ' · فاصله تقریبی ${distance.toStringAsFixed(2)} متر';
-        labels.add('چهره · $id · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی$distanceText');
+        final movement = _relativeMovement(_previousFaceCenters, face.trackingId, face.boundingBox.center, rotatedWidth, rotatedHeight);
+        labels.add('چهره · $id · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی$distanceText$movement');
       }
       for (final object in objects.take(5)) {
         final label = object.labels.isEmpty ? 'شیء' : object.labels.first.text;
@@ -188,7 +191,9 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
         final centerY = (object.boundingBox.center.dy / rotatedHeight * 100).clamp(0, 100).round();
         final distance = _liveDistanceForWidth(object.boundingBox.width, rotatedWidth, label);
         final distanceText = distance == null ? '' : ' · فاصله تقریبی ${distance.toStringAsFixed(2)} متر';
-        labels.add('$label$confidence · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی$distanceText');
+        final tracking = object.trackingId == null ? '' : ' · رهگیری شیء ${object.trackingId}';
+        final movement = _relativeMovement(_previousObjectCenters, object.trackingId, object.boundingBox.center, rotatedWidth, rotatedHeight);
+        labels.add('$label$confidence$tracking · موقعیت تقریبی ${centerX}٪ افقی، ${centerY}٪ عمودی$distanceText$movement');
       }
       if (!mounted) return;
       setState(() {
@@ -202,6 +207,21 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
     } finally {
       _processingLiveFrame = false;
     }
+  }
+
+  String _relativeMovement(Map<int, Offset> previous, int? id, Offset center, double width, double height) {
+    if (id == null) return '';
+    final old = previous[id];
+    previous[id] = center;
+    if (old == null) return ' · موقعیت اولیه';
+    final dx = center.dx - old.dx;
+    final dy = center.dy - old.dy;
+    final thresholdX = width * 0.025;
+    final thresholdY = height * 0.025;
+    final directions = <String>[];
+    if (dx.abs() >= thresholdX) directions.add(dx > 0 ? 'راست تصویر' : 'چپ تصویر');
+    if (dy.abs() >= thresholdY) directions.add(dy > 0 ? 'پایین تصویر' : 'بالای تصویر');
+    return directions.isEmpty ? ' · تقریباً ثابت در تصویر' : ' · جابه‌جایی در تصویر به ${directions.join(' و ')}';
   }
 
   double? _liveDistanceForWidth(double boxWidth, double frameWidth, String label) {
@@ -265,6 +285,8 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
         _liveFaceCount = 0;
         _liveObjectCount = 0;
         _liveLabels = const [];
+        _previousFaceCenters.clear();
+        _previousObjectCenters.clear();
       });
       await _startLiveVision(controller);
     } catch (error) {
