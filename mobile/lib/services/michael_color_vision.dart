@@ -83,8 +83,8 @@ class MichaelColorVisionAnalyzer {
     final cx = frame.width ~/ 2;
     final cy = frame.height ~/ 2;
     var r = 0, g = 0, b = 0, count = 0;
-    for (var y = math.max(0, cy - radius); y <= math.min(frame.height - 1, cy + radius); y++) {
-      for (var x = math.max(0, cx - radius); x <= math.min(frame.width - 1, cx + radius); x++) {
+    for (var y = math.max(0, cy - radius).toInt(); y <= math.min(frame.height - 1, cy + radius).toInt(); y++) {
+      for (var x = math.max(0, cx - radius).toInt(); x <= math.min(frame.width - 1, cx + radius).toInt(); x++) {
         final c = frame.pixelAt(x, y);
         r += c.r; g += c.g; b += c.b; count++;
       }
@@ -105,10 +105,10 @@ class MichaelColorVisionAnalyzer {
         hits++;
         sumX += x;
         sumY += y;
-        minX = math.min(minX, x);
-        maxX = math.max(maxX, x);
-        minY = math.min(minY, y);
-        maxY = math.max(maxY, y);
+        minX = math.min(minX, x).toInt();
+        maxX = math.max(maxX, x).toInt();
+        minY = math.min(minY, y).toInt();
+        maxY = math.max(maxY, y).toInt();
       }
       if (rowHits >= math.max(2, (frame.width * 0.025).round())) activeRows++;
     }
@@ -121,13 +121,13 @@ class MichaelColorVisionAnalyzer {
       found: true,
       centerX: centerX,
       centerY: centerY,
-      offsetX: ((centerX / (frame.width - 1)) * 2 - 1).clamp(-1.0, 1.0),
+      offsetX: ((centerX / (frame.width - 1)) * 2 - 1).clamp(-1.0, 1.0).toDouble(),
       pixelCount: hits,
       boundsLeft: minX,
       boundsTop: minY,
       boundsRight: maxX,
       boundsBottom: maxY,
-      quality: quality,
+      quality: quality.toDouble(),
     );
   }
 
@@ -188,7 +188,7 @@ class MichaelColorVisionAnalyzer {
       found: true,
       centerX: centerX,
       centerY: centerY,
-      offsetX: ((centerX / (frame.width - 1)) * 2 - 1).clamp(-1.0, 1.0),
+      offsetX: ((centerX / (frame.width - 1)) * 2 - 1).clamp(-1.0, 1.0).toDouble(),
       pixelCount: best.length,
       boundsLeft: bestLeft,
       boundsTop: bestTop,
