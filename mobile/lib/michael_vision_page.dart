@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:google_mlkit_commons/google_mlkit_commons.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
+import 'services/michael_vision_sample_store.dart';
 
 /// Real camera capture followed by explicit on-device photo analysis.
 class MichaelVisionPage extends StatefulWidget {
@@ -28,6 +30,12 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
   int _faceCount = 0;
   int _objectCount = 0;
   List<String> _results = const [];
+  List<DetectedObject> _detectedObjects = const [];
+  final MichaelVisionSampleStore _sampleStore = MichaelVisionSampleStore();
+  final TextEditingController _sampleLabel = TextEditingController();
+  Uint8List? _sampleCrop;
+  int? _selectedObjectIndex;
+  String? _savedSamplePath;
   String? _calibratedLabel;
   double? _focalLengthPixels;
   double? _calibratedWidthMeters;
@@ -215,6 +223,10 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       setState(() {
         _faceCount = faces.length;
         _objectCount = objects.length;
+        _detectedObjects = objects;
+        _sampleCrop = null;
+        _selectedObjectIndex = null;
+        _savedSamplePath = null;
         _results = lines;
         _status = lines.isEmpty
             ? 'چهره یا شیء قابل گزارش پیدا نشد.'
@@ -222,6 +234,72 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
       });
     } catch (error) {
       if (mounted) setState(() => _status = 'تحلیل تصویر ناموفق بود: $error');
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+
+  Future<void> _prepareObjectSample(int index) async {
+    final picture = _capturedPhoto;
+    if (picture == null || _working || index < 0 || index >= _detectedObjects.length) return;
+    final object = _detectedObjects[index];
+    setState(() {
+      _working = true;
+      _status = 'در حال برش پیکسلی ناحیه انتخاب‌شده از عکس اصلی...';
+      _sampleCrop = null;
+      _selectedObjectIndex = index;
+      _savedSamplePath = null;
+    });
+    try {
+      final crop = await _sampleStore.crop(imagePath: picture.path, box: object.boundingBox);
+      if (!mounted) return;
+      final suggested = object.labels.isEmpty ? 'شیء جدید' : object.labels.first.text;
+      setState(() {
+        _sampleCrop = crop;
+        _sampleLabel.text = suggested;
+        _status = 'برش واقعی آماده است؛ تصویر را بررسی و در صورت صحت تأیید کن.';
+      });
+    } catch (error) {
+      if (mounted) setState(() {
+        _sampleCrop = null;
+        _status = 'ساخت برش ناموفق بود؛ مختصات تصویر نیاز به بررسی دارد: $error';
+      });
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _approveObjectSample() async {
+    final picture = _capturedPhoto;
+    final crop = _sampleCrop;
+    final index = _selectedObjectIndex;
+    final label = _sampleLabel.text.trim();
+    if (picture == null || crop == null || index == null || _working) return;
+    if (label.isEmpty) {
+      setState(() => _status = 'برای ذخیره نمونه، نام شیء را وارد کن.');
+      return;
+    }
+    setState(() {
+      _working = true;
+      _status = 'در حال ذخیره نمونه تأییدشده در حافظه محلی مایکل...';
+    });
+    try {
+      final path = await _sampleStore.saveSample(
+        pngBytes: crop,
+        label: label,
+        sourceLabel: _detectedObjects[index].labels.isEmpty
+            ? 'unlabeled'
+            : _detectedObjects[index].labels.first.text,
+        sourceBox: _detectedObjects[index].boundingBox,
+      );
+      if (!mounted) return;
+      setState(() {
+        _savedSamplePath = path;
+        _status = 'نمونه «$label» با موفقیت در بانک محلی ذخیره شد؛ وزن مدل تغییر نکرده است.';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _status = 'ذخیره نمونه ناموفق بود: $error');
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -270,6 +348,7 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
     _objectDetector.close();
     _faceDetector.close();
     _referenceWidth.dispose();
+    _sampleLabel.dispose();
     _referenceDistance.dispose();
     super.dispose();
   }
@@ -357,6 +436,68 @@ class _MichaelVisionPageState extends State<MichaelVisionPage> {
                 )),
               ]),
             )),
+
+            if (_detectedObjects.isNotEmpty)
+              Card(child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('مرحله ۳ · انتخاب و تأیید نمونه تصویری',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const Text('یک شیء تشخیص‌داده‌شده را انتخاب کن. مایکل همان ناحیه را از عکس اصلی به‌صورت پیکسلی برش می‌دهد؛ فقط پس از بررسی و تأیید تو ذخیره می‌شود.'),
+                    const SizedBox(height: 8),
+                    ...List.generate(_detectedObjects.length, (index) {
+                      final item = _detectedObjects[index];
+                      final label = item.labels.isEmpty
+                          ? 'شیء بدون برچسب'
+                          : item.labels.first.text;
+                      return ListTile(
+                        dense: true,
+                        selected: _selectedObjectIndex == index,
+                        leading: const Icon(Icons.crop),
+                        title: Text('نمونه \${index + 1}: $label'),
+                        subtitle: Text('اطمینان: \${item.labels.isEmpty ? 'نامشخص' : '\${(item.labels.first.confidence * 100).round()}٪'}'),
+                        trailing: const Icon(Icons.chevron_left),
+                        onTap: _working ? null : () => _prepareObjectSample(index),
+                      );
+                    }),
+                    if (_sampleCrop != null) ...[
+                      const Divider(),
+                      const Text('پیش‌نمایش برش پیکسلی از عکس اصلی:'),
+                      const SizedBox(height: 8),
+                      Center(child: Image.memory(
+                        _sampleCrop!,
+                        fit: BoxFit.contain,
+                        height: 220,
+                        errorBuilder: (_, __, ___) => const Text('نمایش برش ممکن نشد.'),
+                      )),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _sampleLabel,
+                        enabled: !_working && _savedSamplePath == null,
+                        decoration: const InputDecoration(
+                          labelText: 'نامی که می‌خواهی مایکل یاد بگیرد',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (_savedSamplePath == null)
+                        SizedBox(width: double.infinity, child: FilledButton.icon(
+                          onPressed: _working ? null : _approveObjectSample,
+                          icon: const Icon(Icons.check_circle_outline),
+                          label: const Text('تأیید و ذخیره در بانک نمونه‌ها'),
+                        ))
+                      else
+                        const ListTile(
+                          leading: Icon(Icons.verified, color: Colors.green),
+                          title: Text('نمونه تأیید و ذخیره شد'),
+                          subtitle: Text('این مرحله یادگیری نمونه‌محور است و وزن‌های مدل را آموزش نمی‌دهد.'),
+                        ),
+                    ],
+                  ],
+                ),
+              )),
             Card(child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
