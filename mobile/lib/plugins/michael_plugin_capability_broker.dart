@@ -25,6 +25,10 @@ enum MichaelCapabilityResultCode {
 abstract interface class MichaelHardwareCapabilityAdapter {
   String get platform;
 
+  /// Reads availability without showing a permission prompt or starting a stream.
+  Future<MichaelCapabilityState> inspectCapability(String capabilityId);
+
+  /// Requests access and may trigger the host-owned OS/browser permission flow.
   Future<MichaelCapabilityState> requestCapability(String capabilityId);
 
   /// Stops streams and releases camera, microphone, and sensor resources
@@ -46,6 +50,16 @@ abstract interface class MichaelPluginCapabilityConsent {
   Future<void> revokePluginGrants(String pluginId);
 }
 
+class MichaelRequiredCapabilityCheck {
+  const MichaelRequiredCapabilityCheck(this.states);
+
+  final Map<String, MichaelCapabilityState> states;
+
+  bool get canActivate => states.values.every(
+        (state) => state == MichaelCapabilityState.available,
+      );
+}
+
 class MichaelCapabilityResult {
   const MichaelCapabilityResult(this.code, {this.detail});
 
@@ -65,6 +79,21 @@ class MichaelHardwareCapabilityBroker {
 
   final MichaelHardwareCapabilityAdapter adapter;
   final MichaelPluginCapabilityConsent consent;
+
+  Future<MichaelRequiredCapabilityCheck> checkRequiredCapabilities(
+    MichaelPluginManifest manifest,
+  ) async {
+    final platformSupport = manifest.platforms[adapter.platform];
+    if (platformSupport == null ||
+        platformSupport == MichaelPluginPlatformSupport.unsupported) {
+      return const MichaelRequiredCapabilityCheck({});
+    }
+    final states = <String, MichaelCapabilityState>{};
+    for (final capabilityId in manifest.hardware.requiredCapabilities) {
+      states[capabilityId] = await adapter.inspectCapability(capabilityId);
+    }
+    return MichaelRequiredCapabilityCheck(Map.unmodifiable(states));
+  }
 
   Future<MichaelCapabilityResult> request({
     required MichaelPluginManifest manifest,
