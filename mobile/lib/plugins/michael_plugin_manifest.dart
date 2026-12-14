@@ -69,24 +69,24 @@ enum MichaelPluginPlatformSupport { full, partial, unsupported }
 
 class MichaelPluginHardwareDeclaration {
   const MichaelPluginHardwareDeclaration({
-    required this.required,
-    required this.optional,
+    required this.requiredCapabilities,
+    required this.optionalCapabilities,
     required this.useCases,
   });
 
-  final Set<String> required;
-  final Set<String> optional;
+  final Set<String> requiredCapabilities;
+  final Set<String> optionalCapabilities;
   final Map<String, String> useCases;
 
   factory MichaelPluginHardwareDeclaration.fromJson(Map<String, dynamic>? json) {
     if (json == null) {
       return const MichaelPluginHardwareDeclaration(
-        required: {}, optional: {}, useCases: {},
+        requiredCapabilities: {}, optionalCapabilities: {}, useCases: {},
       );
     }
-    final required = _stringSet(json['required'], 'hardware.required');
-    final optional = _stringSet(json['optional'], 'hardware.optional');
-    if (required.intersection(optional).isNotEmpty) {
+    final requiredCapabilities = _stringSet(json['required'], 'hardware.required');
+    final optionalCapabilities = _stringSet(json['optional'], 'hardware.optional');
+    if (requiredCapabilities.intersection(optionalCapabilities).isNotEmpty) {
       throw const FormatException('A hardware capability cannot be both required and optional.');
     }
     const supported = <String>{
@@ -97,7 +97,7 @@ class MichaelPluginHardwareDeclaration {
       'device.flashlight', 'device.vibration', 'device.battery.read',
       'security.biometric.prompt',
     };
-    final declared = required.union(optional);
+    final declared = requiredCapabilities.union(optionalCapabilities);
     if (!supported.containsAll(declared)) {
       throw const FormatException('Unknown hardware capability identifier.');
     }
@@ -117,8 +117,8 @@ class MichaelPluginHardwareDeclaration {
       throw const FormatException('Every declared hardware capability needs a use case.');
     }
     return MichaelPluginHardwareDeclaration(
-      required: required,
-      optional: optional,
+      requiredCapabilities: requiredCapabilities,
+      optionalCapabilities: optionalCapabilities,
       useCases: Map.unmodifiable(useCases),
     );
   }
