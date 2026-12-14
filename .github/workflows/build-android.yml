@@ -103,14 +103,28 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          candidates = [Path("android/build.gradle"), Path("android/build.gradle.kts")]
+          candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
           root_gradle = next((p for p in candidates if p.exists()), None)
           if root_gradle is None:
               raise SystemExit("Generated Android root Gradle file was not found")
           content = root_gradle.read_text()
           marker = "// MICHAEL_KOTLIN_JVM_TARGET"
           if marker not in content:
-              block = '''
+              if root_gradle.suffix == ".kts":
+                  block = '''
+          // MICHAEL_KOTLIN_JVM_TARGET
+          // Match Kotlin plugin compilation to the app's Java 11 bytecode target.
+          subprojects {
+              tasks.configureEach {
+                  if (name.startsWith("compile") && name.endsWith("Kotlin")) {
+                      val options = javaClass.getMethod("getKotlinOptions").invoke(this)
+                      options.javaClass.getMethod("setJvmTarget", String::class.java).invoke(options, "11")
+                  }
+              }
+          }
+          '''
+              else:
+                  block = '''
           // MICHAEL_KOTLIN_JVM_TARGET
           // Match Kotlin plugin compilation to the app's Java 11 bytecode target.
           subprojects {
