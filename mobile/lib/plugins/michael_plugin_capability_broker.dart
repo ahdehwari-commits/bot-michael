@@ -79,8 +79,8 @@ class MichaelHardwareCapabilityBroker {
       );
     }
 
-    final declared = manifest.hardware.required.contains(capabilityId) ||
-        manifest.hardware.optional.contains(capabilityId);
+    final declared = manifest.hardware.requiredCapabilities.contains(capabilityId) ||
+        manifest.hardware.optionalCapabilities.contains(capabilityId);
     if (!declared) {
       return const MichaelCapabilityResult(
         MichaelCapabilityResultCode.notDeclared,
