@@ -179,9 +179,9 @@ A plugin never receives direct motor bytes, BLE characteristics, pairing secrets
 SHA-256 checksums detect accidental or package-content changes; they do not authenticate the publisher.
 
 V1 signature design:
-1. Normalize and canonicalize the manifest using a documented deterministic JSON canonicalization algorithm (RFC 8785/JCS).
-2. Build the signed payload from the canonical manifest plus the canonical, sorted checksums document, excluding the signature file itself.
-3. Sign that exact byte sequence with Ed25519.
+1. The publisher signs the exact UTF-8 bytes of `manifest.json`, followed by one LF byte (`0x0A`), followed by the exact UTF-8 bytes of `checksums.json`.
+2. The `signature.ed25519` file contains the 64-byte Ed25519 signature over that payload; the signature file itself is excluded.
+3. All hosts must verify the same raw-byte payload. Reformatting either JSON file changes the signed payload and requires a new signature.
 4. Verify using a host-controlled trust store mapping `publisher.id` + `keyId` to public keys and key status.
 5. Reject unknown, revoked, expired-by-policy, malformed, or mismatched keys. Key rotation must preserve publisher identity and be auditable.
 
