@@ -15,6 +15,7 @@ final class MichaelPluginCapabilityBridge: NSObject, CLLocationManagerDelegate, 
     private var locationManager: CLLocationManager?
     private var centralManager: CBCentralManager?
     private var pendingLocationResult: FlutterResult?
+    private var pendingLocationCapability: String?
     private var pendingBluetoothResult: FlutterResult?
 
     func register(with messenger: FlutterBinaryMessenger) {
@@ -65,7 +66,12 @@ final class MichaelPluginCapabilityBridge: NSObject, CLLocationManagerDelegate, 
         case "location.approximate", "location.precise":
             guard CLLocationManager.locationServicesEnabled() else { return "restricted" }
             switch CLLocationManager.authorizationStatus() {
-            case .authorizedAlways, .authorizedWhenInUse: return "available"
+            case .authorizedAlways, .authorizedWhenInUse:
+                if capability == "location.precise", #available(iOS 14.0, *),
+                   CLLocationManager().accuracyAuthorization != .fullAccuracy {
+                    return "restricted"
+                }
+                return "available"
             case .notDetermined: return "permission_required"
             case .denied: return "denied"
             case .restricted: return "restricted"
@@ -84,7 +90,10 @@ final class MichaelPluginCapabilityBridge: NSObject, CLLocationManagerDelegate, 
             return "unavailable"
         case "device.flashlight":
             return AVCaptureDevice.default(for: .video)?.hasTorch == true ? "available" : "unsupported"
-        case "device.vibration", "device.battery.read":
+        case "device.vibration":
+            return "available"
+        case "device.battery.read":
+            UIDevice.current.isBatteryMonitoringEnabled = true
             return "available"
         case "security.biometric.prompt":
             let context = LAContext()
@@ -118,12 +127,19 @@ final class MichaelPluginCapabilityBridge: NSObject, CLLocationManagerDelegate, 
             }
             let status = CLLocationManager.authorizationStatus()
             if status == .authorizedAlways || status == .authorizedWhenInUse {
-                result("available"); return
+                if capability == "location.precise", #available(iOS 14.0, *),
+                   CLLocationManager().accuracyAuthorization != .fullAccuracy {
+                    result("restricted")
+                } else {
+                    result("available")
+                }
+                return
             }
             if status == .denied { result("denied"); return }
             if status == .restricted { result("restricted"); return }
             if pendingLocationResult != nil { result("unavailable"); return }
             pendingLocationResult = result
+            pendingLocationCapability = capability
             let manager = CLLocationManager()
             locationManager = manager
             manager.delegate = self
@@ -141,15 +157,25 @@ final class MichaelPluginCapabilityBridge: NSObject, CLLocationManagerDelegate, 
             result(motion.isGyroAvailable ? "available" : "unsupported")
         case "sensors.magnetometer":
             result(motion.isMagnetometerAvailable ? "available" : "unsupported")
-        case "speaker.playback", "device.vibration", "device.battery.read":
+        case "speaker.playback", "device.vibration":
+            result("available")
+        case "device.battery.read":
+            UIDevice.current.isBatteryMonitoringEnabled = true
             result("available")
         case "device.flashlight":
             result(AVCaptureDevice.default(for: .video)?.hasTorch == true ? "available" : "unsupported")
         case "security.biometric.prompt":
             let context = LAContext()
             var error: NSError?
-            result(context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
-                ? "available" : "unsupported")
+            guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
+                result("unsupported"); return
+            }
+            context.evaluatePolicy(
+                .deviceOwnerAuthenticationWithBiometrics,
+                localizedReason: "تأیید دسترسی افزونه در مایکل"
+            ) { success, _ in
+                DispatchQueue.main.async { result(success ? "available" : "denied") }
+            }
         default:
             result("unsupported")
         }
@@ -175,17 +201,25 @@ final class MichaelPluginCapabilityBridge: NSObject, CLLocationManagerDelegate, 
 
     private func completeLocationAuthorization(_ status: CLAuthorizationStatus) {
         guard let result = pendingLocationResult else { return }
+        let requestedCapability = pendingLocationCapability
         switch status {
         case .authorizedAlways, .authorizedWhenInUse:
-            pendingLocationResult = nil; result("available")
+            pendingLocationResult = nil
+            pendingLocationCapability = nil
+            if requestedCapability == "location.precise", #available(iOS 14.0, *),
+               locationManager?.accuracyAuthorization != .fullAccuracy {
+                result("restricted")
+            } else {
+                result("available")
+            }
         case .denied:
-            pendingLocationResult = nil; result("denied")
+            pendingLocationResult = nil; pendingLocationCapability = nil; result("denied")
         case .restricted:
-            pendingLocationResult = nil; result("restricted")
+            pendingLocationResult = nil; pendingLocationCapability = nil; result("restricted")
         case .notDetermined:
             break
         @unknown default:
-            pendingLocationResult = nil; result("unavailable")
+            pendingLocationResult = nil; pendingLocationCapability = nil; result("unavailable")
         }
     }
 
@@ -208,6 +242,15 @@ final class MichaelPluginCapabilityBridge: NSObject, CLLocationManagerDelegate, 
     }
 
     private func releaseResources() {
+        if let pendingLocationResult {
+            self.pendingLocationResult = nil
+            pendingLocationCapability = nil
+            pendingLocationResult("unavailable")
+        }
+        if let pendingBluetoothResult {
+            self.pendingBluetoothResult = nil
+            pendingBluetoothResult("unavailable")
+        }
         motion.stopAccelerometerUpdates()
         motion.stopGyroUpdates()
         motion.stopMagnetometerUpdates()
