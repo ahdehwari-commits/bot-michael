@@ -18,9 +18,17 @@ class MichaelPluginCommandMatch {
 /// In-memory contribution registry. Package installation and script execution
 /// are deliberately separate layers; registering a manifest never executes code.
 class MichaelPluginRegistry {
-  MichaelPluginRegistry({this.hostApiVersion = '1.0.0'});
+  MichaelPluginRegistry({
+    this.hostApiVersion = '1.0.0',
+    this.hostVersion = '0.3.0',
+    this.hostBuild = 3,
+    this.platform = 'android',
+  });
 
   final String hostApiVersion;
+  final String hostVersion;
+  final int hostBuild;
+  final String platform;
   final Map<String, _RegisteredPlugin> _plugins = {};
 
   List<MichaelPluginManifest> get enabledPlugins => _plugins.values
@@ -39,15 +47,33 @@ class MichaelPluginRegistry {
           .expand((plugin) => plugin.manifest.settingsContributions)
           .toList(growable: false);
 
-  void register(
-    MichaelPluginManifest manifest, {
-    bool enabled = false,
-  }) {
+  void register(MichaelPluginManifest manifest, {bool enabled = false}) {
     if (_plugins.containsKey(manifest.id)) {
-      throw StateError('Plugin is already registered: ${manifest.id}');
+      throw StateError('Plugin is already registered: undefined');
     }
-    if (!_isCompatible(manifest.minHostApi, hostApiVersion)) {
-      throw StateError('Plugin requires host API ${manifest.minHostApi}.');
+    if (!michaelPluginVersionInRange(
+      current: hostVersion,
+      minimum: manifest.minHostVersion,
+      maximum: manifest.maxHostVersion,
+    )) {
+      throw StateError('Plugin requires Michael undefined'
+          '.');
+    }
+    if (manifest.minHostBuild != null && hostBuild < manifest.minHostBuild!) {
+      throw StateError('Plugin requires Michael build undefined.');
+    }
+    if (!michaelPluginVersionInRange(
+      current: hostApiVersion,
+      minimum: manifest.minHostApi,
+      maximum: manifest.maxHostApi,
+    )) {
+      throw StateError('Plugin requires Host API undefined'
+          '.');
+    }
+    final platformSupport = manifest.platforms[platform];
+    if (platformSupport == null ||
+        platformSupport == MichaelPluginPlatformSupport.unsupported) {
+      throw StateError('Plugin does not support platform: $platform');
     }
     _plugins[manifest.id] = _RegisteredPlugin(manifest, enabled);
   }
@@ -91,24 +117,6 @@ class MichaelPluginRegistry {
 
   static bool _matchesPoliteVariant(String input, String phrase) =>
       input == '$phrase لطفا' || input == 'لطفا $phrase';
-
-  static bool _isCompatible(String required, String current) {
-    final requiredParts = required.split('.').map(int.tryParse).toList();
-    final currentParts = current.split('.').map(int.tryParse).toList();
-    if (requiredParts.length < 2 ||
-        currentParts.length < 2 ||
-        requiredParts.any((part) => part == null) ||
-        currentParts.any((part) => part == null)) {
-      return false;
-    }
-    for (var index = 0; index < 3; index++) {
-      final needed = index < requiredParts.length ? requiredParts[index] ?? 0 : 0;
-      final actual = index < currentParts.length ? currentParts[index] ?? 0 : 0;
-      if (actual > needed) return true;
-      if (actual < needed) return false;
-    }
-    return true;
-  }
 }
 
 class _RegisteredPlugin {
