@@ -70,6 +70,15 @@ class MichaelHardwareCapabilityBroker {
     required MichaelPluginManifest manifest,
     required String capabilityId,
   }) async {
+    final platformSupport = manifest.platforms[adapter.platform];
+    if (platformSupport == null ||
+        platformSupport == MichaelPluginPlatformSupport.unsupported) {
+      return const MichaelCapabilityResult(
+        MichaelCapabilityResultCode.unsupported,
+        detail: 'Plugin does not support the active host platform.',
+      );
+    }
+
     final declared = manifest.hardware.required.contains(capabilityId) ||
         manifest.hardware.optional.contains(capabilityId);
     if (!declared) {
