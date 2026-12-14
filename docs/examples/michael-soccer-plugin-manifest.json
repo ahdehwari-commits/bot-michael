@@ -45,13 +45,6 @@
         "skill": "soccer.start"
       }
     ],
-    "skills": [
-      {
-        "id": "soccer.start",
-        "handler": "onStart",
-        "tick": "onTick"
-      }
-    ],
     "home": [
       {
         "id": "soccer.status",
