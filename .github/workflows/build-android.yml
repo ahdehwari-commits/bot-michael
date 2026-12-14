@@ -97,6 +97,34 @@ jobs:
           print(f"Configured CameraX compile dependency in {root_gradle}") 
           PY
 
+      - name: Align Kotlin JVM target with Java 11
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/build.gradle"), Path("android/build.gradle.kts")]
+          root_gradle = next((p for p in candidates if p.exists()), None)
+          if root_gradle is None:
+              raise SystemExit("Generated Android root Gradle file was not found")
+          content = root_gradle.read_text()
+          marker = "// MICHAEL_KOTLIN_JVM_TARGET"
+          if marker not in content:
+              block = '''
+          // MICHAEL_KOTLIN_JVM_TARGET
+          // Match Kotlin plugin compilation to the app's Java 11 bytecode target.
+          subprojects {
+              tasks.configureEach { task ->
+                  if (task.name.startsWith("compile") && task.name.endsWith("Kotlin")) {
+                      task.kotlinOptions.jvmTarget = "11"
+                  }
+              }
+          }
+          '''
+              root_gradle.write_text(content.rstrip() + "\\n" + block)
+          print(f"Configured Kotlin JVM target 11 in {root_gradle}")
+          PY
+
       - name: Configure Android permissions and TTS visibility
         working-directory: mobile
         shell: bash
