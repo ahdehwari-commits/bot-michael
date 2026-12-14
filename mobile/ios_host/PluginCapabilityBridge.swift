@@ -170,6 +170,10 @@ final class MichaelPluginCapabilityBridge: NSObject, CLLocationManagerDelegate, 
             guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else {
                 result("unsupported"); return
             }
+            if context.biometryType == .faceID,
+               Bundle.main.object(forInfoDictionaryKey: "NSFaceIDUsageDescription") == nil {
+                result("restricted"); return
+            }
             context.evaluatePolicy(
                 .deviceOwnerAuthenticationWithBiometrics,
                 localizedReason: "تأیید دسترسی افزونه در مایکل"
