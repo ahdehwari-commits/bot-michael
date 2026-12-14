@@ -168,7 +168,17 @@ class MichaelPluginInstaller {
   }
 
   String _safeArchivePath(String input) {
-    final normalized = input.replaceAll('\\', '/');
+    final normalized = input.replaceAll('\\', '/').replaceFirst(RegExp(r'/+
+    if (normalized.isEmpty ||
+        normalized.startsWith('/') ||
+        normalized.contains(':') ||
+        normalized.split('/').any((part) => part == '..' || part.isEmpty)) {
+      throw FormatException('Unsafe plugin archive path: $input');
+    }
+    return normalized;
+  }
+}
+), '');
     if (normalized.isEmpty ||
         normalized.startsWith('/') ||
         normalized.contains(':') ||
