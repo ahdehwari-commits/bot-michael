@@ -81,7 +81,7 @@ class MichaelPluginHardwareDeclaration {
   factory MichaelPluginHardwareDeclaration.fromJson(Map<String, dynamic>? json) {
     if (json == null) {
       return const MichaelPluginHardwareDeclaration(
-        requiredCapabilities: {}, optionalCapabilities: {}, useCases: {},
+        requiredCapabilities: <String>{}, optionalCapabilities: <String>{}, useCases: <String, String>{},
       );
     }
     final requiredCapabilities = _stringSet(json['required'], 'hardware.required');
@@ -297,7 +297,7 @@ Set<String> _stringSet(dynamic value, String field) {
     }
     result.add(item.trim());
   }
-  return result;
+  return Set.unmodifiable(result);
 }
 
 String? _optionalString(Map<String, dynamic> json, String key) {
