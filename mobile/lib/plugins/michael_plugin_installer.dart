@@ -38,6 +38,7 @@ class MichaelPluginInstaller {
   final int maxPackageBytes;
   final int maxExpandedBytes;
   final int maxFiles;
+  static const int _maxSingleFileBytes = 16 * 1024 * 1024;
 
   Future<MichaelInstalledPlugin> install(
     Uint8List packageBytes, {
@@ -56,15 +57,21 @@ class MichaelPluginInstaller {
     var expandedBytes = 0;
     for (final entry in archive.files) {
       final name = _safeArchivePath(entry.name);
+      if (entry.isSymbolicLink) {
+        throw FormatException('Plugin packages cannot contain symbolic links: $name');
+      }
       if (!entry.isFile) continue;
+      if (entry.size > _maxSingleFileBytes) {
+        throw FormatException('Plugin file exceeds the per-file size limit: $name');
+      }
       if (files.containsKey(name)) {
         throw FormatException('Duplicate plugin package path: $name');
       }
-      final content = Uint8List.fromList(entry.content as List<int>);
-      expandedBytes += content.length;
+      expandedBytes += entry.size;
       if (expandedBytes > maxExpandedBytes) {
         throw const FormatException('Expanded plugin package exceeds allowed size.');
       }
+      final content = Uint8List.fromList(entry.content);
       files[name] = content;
     }
 
