@@ -43,6 +43,7 @@ jobs:
           unzip -t "$RUNNER_TEMP/footballer.mplugin"
 
       - name: Upload signed development plugin package
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: michael-footballer-plugin-dev
