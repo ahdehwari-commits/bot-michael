@@ -114,8 +114,9 @@ jobs:
                   block = '''
           // MICHAEL_JVM_TARGETS_17
           // Apply after all subprojects are evaluated; afterEvaluate is unsafe here.
+          val michaelRootProject = project
           gradle.projectsEvaluated {
-              subprojects {
+              michaelRootProject.subprojects {
                   tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
                       sourceCompatibility = "17"
                       targetCompatibility = "17"
@@ -137,8 +138,9 @@ jobs:
                   block = '''
           // MICHAEL_JVM_TARGETS_17
           // Apply after all subprojects are evaluated; afterEvaluate is unsafe here.
+          def michaelRootProject = rootProject
           gradle.projectsEvaluated {
-              subprojects { project ->
+              michaelRootProject.subprojects { project ->
                   project.tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
                       sourceCompatibility = "17"
                       targetCompatibility = "17"
