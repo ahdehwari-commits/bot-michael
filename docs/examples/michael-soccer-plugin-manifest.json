@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "com.michael.skills.soccer",
+  "name": "مهارت فوتبال",
+  "version": "1.0.0",
+  "api": {
+    "min": "1.0.0",
+    "max": "1.x"
+  },
+  "entrypoint": "runtime/main.js",
+  "permissions": [
+    "camera.frames.read",
+    "robot.intent.request"
+  ],
+  "contributions": {
+    "commands": [
+      {
+        "id": "start-soccer",
+        "phrases": [
+          "فوتبالیست شو",
+          "ربات فوتبالیست شو",
+          "برو فوتبال بازی کن"
+        ],
+        "skill": "soccer.start"
+      }
+    ],
+    "skills": [
+      {
+        "id": "soccer.start",
+        "handler": "onStart",
+        "tick": "onTick"
+      }
+    ],
+    "home": [
+      {
+        "id": "soccer.status",
+        "kind": "status",
+        "title": "وضعیت فوتبال",
+        "source": "soccer.status"
+      }
+    ],
+    "settings": [
+      {
+        "id": "soccer.ball-color",
+        "kind": "color-sample",
+        "label": "رنگ توپ"
+      }
+    ]
+  },
+  "integrity": {
+    "algorithm": "SHA-256",
+    "manifestSignature": "Ed25519"
+  }
+}

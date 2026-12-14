@@ -20,6 +20,7 @@ dependencies:
   piper_phonemize: ^1.6.1
   archive: ^4.0.7
   crypto: ^3.0.6
+  flutter_js_runtime: ^0.9.1
   shared_preferences: ^2.5.3
   flutter_blue_plus: 2.3.16
   permission_handler: 11.3.1
