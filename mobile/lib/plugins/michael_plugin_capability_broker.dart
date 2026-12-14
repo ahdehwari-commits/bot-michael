@@ -51,11 +51,15 @@ abstract interface class MichaelPluginCapabilityConsent {
 }
 
 class MichaelRequiredCapabilityCheck {
-  const MichaelRequiredCapabilityCheck(this.states);
+  const MichaelRequiredCapabilityCheck(
+    this.states, {
+    this.platformSupported = true,
+  });
 
   final Map<String, MichaelCapabilityState> states;
+  final bool platformSupported;
 
-  bool get canActivate => states.values.every(
+  bool get canActivate => platformSupported && states.values.every(
         (state) => state == MichaelCapabilityState.available,
       );
 }
@@ -86,7 +90,10 @@ class MichaelHardwareCapabilityBroker {
     final platformSupport = manifest.platforms[adapter.platform];
     if (platformSupport == null ||
         platformSupport == MichaelPluginPlatformSupport.unsupported) {
-      return const MichaelRequiredCapabilityCheck({});
+      return const MichaelRequiredCapabilityCheck(
+        {},
+        platformSupported: false,
+      );
     }
     final states = <String, MichaelCapabilityState>{};
     for (final capabilityId in manifest.hardware.requiredCapabilities) {
