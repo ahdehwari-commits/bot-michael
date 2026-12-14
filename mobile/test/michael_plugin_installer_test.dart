@@ -25,6 +25,7 @@ void main() {
       "id": "com.michael.skills.sample",
       "name": "افزونه نمونه",
       "version": "1.0.0",
+      "publisher": {"id": "org.michael.test", "keyId": "test-key-1"},
       "host": {"minVersion": "0.3.0", "minBuild": 3},
       "platforms": {"android": {"support": "full"}, "web": {"support": "partial"}, "ios": {"support": "full"}},
       "api": {"min": "1.0.0", "max": "1.x"},
