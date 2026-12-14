@@ -49,3 +49,8 @@ node tools/package-mplugin.mjs --check ./examples/plugins/footballer
 ```
 
 این آزمون ساختار Manifest، شناسه‌ها، مجوزها، قابلیت‌های سخت‌افزاری و فایل entrypoint را بررسی می‌کند؛ جایگزین تست Dart، تست sandbox یا تست دستگاه واقعی نیست.
+
+
+## دریافت خروجی آزمایشی از CI
+
+پس از موفق شدن گردش‌کار `Validate Michael plugin examples`، artifact با نام `michael-footballer-plugin-dev` شامل فایل `footballer.mplugin` و `footballer-public-key.hex` ساخته می‌شود. این بسته با کلید موقت همان اجرای CI امضا شده است؛ کلید عمومی همراه artifact است و کلید خصوصی هرگز منتشر نمی‌شود. برای نصب، مقدار کلید عمومی را با ناشر `org.michael.examples` و شناسه `local-dev-2026` در Web Lab ثبت کن. هر اجرای CI کلید تازه‌ای می‌سازد، پس بسته و کلید عمومی باید از همان artifact دریافت شوند.
