@@ -83,6 +83,17 @@ void main() {
     broker = MichaelHardwareCapabilityBroker(adapter: adapter, consent: consent);
   });
 
+  test('rejects a host platform not declared by the plugin', () async {
+    adapter.platform = 'desktop';
+    final result = await broker.request(
+      manifest: manifest,
+      capabilityId: 'camera.capture',
+    );
+    expect(result.code, MichaelCapabilityResultCode.unsupported);
+    expect(consent.requestedUseCase, isNull);
+    expect(adapter.requested, isNull);
+  });
+
   test('requires declaration and user consent before platform request', () async {
     final result = await broker.request(
       manifest: manifest,
