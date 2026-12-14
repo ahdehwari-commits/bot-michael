@@ -39,6 +39,15 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Force Flutter and Gradle to use JDK 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter config --jdk-dir "$JAVA_HOME"
+          echo "JAVA_HOME=$JAVA_HOME"
+          java -version
+          flutter doctor -v
+
       - name: Generate Android platform files
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
