@@ -13,6 +13,7 @@
 input,select{background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--txt);min-width:0;width:100%}.status{padding:9px 11px;background:#0c1727;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:13px}canvas.sim-map{width:100%;height:auto;display:block;background:#0b1727;border:1px solid var(--line);border-radius:12px;margin:8px 0}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.metric{background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:9px}.metric b{display:block;font-size:19px}.metric span{color:var(--muted);font-size:11px}.log{max-height:160px;overflow:auto;background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:12px;color:var(--muted);white-space:pre-wrap}
 video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1px solid var(--line);border-radius:12px}.scene{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.object{background:#0c1727;border:1px solid var(--line);padding:9px;border-radius:10px;font-size:13px}.object b{display:block}.note{border-right:3px solid var(--orange);background:#392c1c;padding:9px 11px;border-radius:8px;color:#ffe0b3;font-size:12px;margin:8px 0}
 .footer{text-align:center;color:var(--muted);font-size:11px;padding:18px 0}
+.plugin-list{display:grid;gap:8px}.plugin-item{display:grid;gap:7px;background:#0c1727;border:1px solid var(--line);padding:10px;border-radius:11px}.plugin-item .status{color:#ffd99a}
 @media(max-width:700px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{padding:12px}.metrics{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
@@ -85,6 +86,23 @@ video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1p
 </div>
 <div class="status" id="lineAdvice">ابتدا دوربین عقب را فعال کن، رنگ مسیر را انتخاب کن و سپس شروع را بزن.</div>
 <div class="hint">برای رنگ‌های کم‌رنگ، نور محیط و سطح زمین حساسیت را تنظیم کن. خط باید در بخش پایین تصویر دوربین دیده شود. قطع خط یا تشخیص نامطمئن، وضعیت توقف/جست‌وجوی محتاطانه می‌دهد؛ این نسخه فقط تحلیل دوربین است.</div>
+</div>
+<div class="card full" id="pluginManager">
+<h2>مدیریت افزونه‌های مایکل</h2>
+<div class="note">نصب بسته فقط پس از بررسی ساختار ZIP، سازگاری نسخه، SHA-256 و امضای Ed25519 ناشر انجام می‌شود. کد افزونه در این نسخه اجرا نمی‌شود؛ ابتدا محیط ایزوله و APIهای میزبان باید تکمیل شوند.</div>
+<div class="row">
+<input id="pluginFile" type="file" accept=".mplugin,application/zip">
+<button class="primary" id="pluginInstall">بررسی و نصب بسته</button>
+</div>
+<div class="status" id="pluginStatus" style="margin-top:8px">مدیر افزونه آماده است؛ برای نصب به کلید عمومی ناشر مورد اعتماد نیاز داری.</div>
+<h2 style="margin-top:15px">کلیدهای ناشران مورد اعتماد</h2>
+<div class="row"><input id="pluginPublisher" placeholder="شناسه ناشر؛ مثلاً org.example"><input id="pluginKeyId" placeholder="شناسه کلید؛ مثلاً example-2026"></div>
+<div class="row" style="margin-top:8px"><input id="pluginPublicKey" placeholder="کلید عمومی Ed25519 به صورت ۶۴ رقم hex"><button id="pluginTrustAdd">ثبت کلید مورد اعتماد</button></div>
+<div class="hint">کلید را فقط پس از تطبیق اثرانگشت آن با منبع مستقل و رسمی ناشر ثبت کن؛ کلید داخل خود بسته به‌تنهایی قابل اعتماد نیست.</div>
+<div id="pluginTrustList" class="log" style="margin-top:8px">در حال خواندن کلیدها…</div>
+<h2 style="margin-top:15px">افزونه‌های نصب‌شده</h2>
+<div id="pluginInstalled" class="plugin-list">در حال خواندن فهرست…</div>
+<div class="hint">فضای ذخیره‌سازی افزونه‌ها در IndexedDB همین مرورگر و همین مبدأ است؛ نصب در مرورگر دیگر یا نسخه اندروید/آیفون جداگانه انجام می‌شود.</div>
 </div>
 <div class="card full">
 <h2>تمرین محلی واژه‌ها و عبارت‌های مایکل</h2>
@@ -286,4 +304,4 @@ $('cameraOff').onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());st
 $('gyro').onclick=async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('اجازه حسگر داده نشد');}gyroHandler=e=>{if(e.alpha!=null)$('gyroState').textContent='جهت گوشی: '+Math.round(e.alpha)+'° (خام)';};window.addEventListener('deviceorientation',gyroHandler);$('gyroState').textContent='حسگر فعال؛ عدد خام نیازمند کالیبراسیون است.';}catch(e){$('gyroState').textContent='حسگر در دسترس نیست: '+e.message;}};
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 render();
-</script></body></html>
+</script><script src="./plugins.js" defer></script></body></html>
