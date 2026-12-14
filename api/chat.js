@@ -55,6 +55,8 @@ module.exports = async function handler(req, res) {
     }
   }
 
+  // Keep the combined provider attempt within the typical serverless request budget.
+  // The mobile client already allows 35 seconds for the complete API call.
   async function askGemini() {
     const contents = [
       ...history.map((item) => ({
@@ -76,7 +78,7 @@ module.exports = async function handler(req, res) {
           contents,
           generationConfig: { temperature: 0.3, maxOutputTokens: 350 }
         })
-      }, 3200
+      }, 4500
     );
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
@@ -116,7 +118,7 @@ module.exports = async function handler(req, res) {
         include_reasoning: false,
         max_completion_tokens: 700
       })
-    }, 4200);
+    }, 4500);
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
       const error = new Error(data.error?.message || "Groq request failed");
