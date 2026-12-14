@@ -29,8 +29,15 @@ class _FakeAdapter implements MichaelHardwareCapabilityAdapter {
   @override
   String platform = 'android';
   MichaelCapabilityState nextState = MichaelCapabilityState.available;
+  String? inspected;
   String? requested;
   String? releasedPlugin;
+
+  @override
+  Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
+    inspected = capabilityId;
+    return nextState;
+  }
 
   @override
   Future<MichaelCapabilityState> requestCapability(String capabilityId) async {
@@ -81,6 +88,22 @@ void main() {
     adapter = _FakeAdapter();
     consent = _FakeConsent();
     broker = MichaelHardwareCapabilityBroker(adapter: adapter, consent: consent);
+  });
+
+  test('blocks activation when a required capability is unavailable', () async {
+    adapter.nextState = MichaelCapabilityState.unavailable;
+    final check = await broker.checkRequiredCapabilities(manifest);
+    expect(check.canActivate, isFalse);
+    expect(check.states['camera.capture'], MichaelCapabilityState.unavailable);
+    expect(adapter.inspected, 'camera.capture');
+    expect(adapter.requested, isNull);
+    expect(consent.requestedUseCase, isNull);
+  });
+
+  test('allows activation when required capabilities are available', () async {
+    final check = await broker.checkRequiredCapabilities(manifest);
+    expect(check.canActivate, isTrue);
+    expect(check.states['camera.capture'], MichaelCapabilityState.available);
   });
 
   test('rejects a host platform not declared by the plugin', () async {
