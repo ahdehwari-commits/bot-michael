@@ -328,15 +328,13 @@ void _validateVersionRange(String value, String field) {
   _parseVersion(value, field);
 }
 
-int _compareVersionRanges(String left, String right) {
-  final a = _rangeLowerBound(left);
-  final b = _rangeLowerBound(right);
-  for (var i = 0; i < 3; i++) {
-    if (a[i] != b[i]) return a[i].compareTo(b[i]);
+int _compareVersionRanges(String minimum, String maximum) {
+  final lower = _rangeLowerBound(minimum);
+  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
+    final upperExclusive = [int.parse(maximum.split('.')[0]) + 1, 0, 0];
+    return _compareParts(lower, upperExclusive) < 0 ? -1 : 1;
   }
-  if (RegExp(r'^\d+\.x$').hasMatch(right)) return -1;
-  if (RegExp(r'^\d+\.x$').hasMatch(left)) return 1;
-  return 0;
+  return _compareParts(lower, _parseVersion(maximum, 'maximum version'));
 }
 
 List<int> _rangeLowerBound(String value) {
