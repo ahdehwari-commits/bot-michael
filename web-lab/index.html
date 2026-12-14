@@ -13,11 +13,11 @@
 input,select{background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--txt);min-width:0;width:100%}.status{padding:9px 11px;background:#0c1727;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:13px}canvas.sim-map{width:100%;height:auto;display:block;background:#0b1727;border:1px solid var(--line);border-radius:12px;margin:8px 0}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.metric{background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:9px}.metric b{display:block;font-size:19px}.metric span{color:var(--muted);font-size:11px}.log{max-height:160px;overflow:auto;background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:12px;color:var(--muted);white-space:pre-wrap}
 video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1px solid var(--line);border-radius:12px}.scene{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.object{background:#0c1727;border:1px solid var(--line);padding:9px;border-radius:10px;font-size:13px}.object b{display:block}.note{border-right:3px solid var(--orange);background:#392c1c;padding:9px 11px;border-radius:8px;color:#ffe0b3;font-size:12px;margin:8px 0}
 .footer{text-align:center;color:var(--muted);font-size:11px;padding:18px 0}
-.plugin-list{display:grid;gap:8px}.plugin-item{display:grid;gap:7px;background:#0c1727;border:1px solid var(--line);padding:10px;border-radius:11px}.plugin-item .status{color:#ffd99a}.hardware-row{display:flex;justify-content:space-between;gap:10px;align-items:center}.hardware-state{white-space:nowrap}.hardware-state.ok{color:#8ee5bb}.hardware-state.pending{color:#ffd28b}.hardware-state.muted{color:#a9bad0}
+.plugin-list{display:grid;gap:8px}.plugin-item{display:grid;gap:7px;background:#0c1727;border:1px solid var(--line);padding:10px;border-radius:11px}.plugin-item .status{color:#ffd99a}.hardware-row{display:flex;justify-content:space-between;gap:10px;align-items:center}.hardware-state{white-space:nowrap}.hardware-activity{position:fixed;top:8px;left:8px;right:8px;max-width:700px;margin:0 auto;z-index:10000;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:2px solid #ffbd69;border-radius:12px;background:#49351c;color:#ffe0b3;box-shadow:0 8px 24px #0009;font-size:13px}.hardware-activity[hidden]{display:none}.hardware-state.ok{color:#8ee5bb}.hardware-state.pending{color:#ffd28b}.hardware-state.muted{color:#a9bad0}
 @media(max-width:700px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{padding:12px}.metrics{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
-<body><main class="wrap">
+<body><div id="hardwareActivity" class="hardware-activity" hidden><span id="hardwareActivityText"></span><button class="stop" id="hardwareStopAllFloating">توقف فوری دسترسی</button></div><main class="wrap">
 <header class="top"><div class="brand"><div class="logo">🤖</div><div><strong style="font-size:21px">مایکل · آزمایشگاه وب</strong><div class="sub">مدل سبک برای تمرین فرمان، حسگر و بینایی</div></div></div><span class="pill">بدون سخت‌افزار · شبیه‌سازی</span></header>
 <div class="note">این نسخه فقط مدل نرم‌افزاری است. هیچ موتوری را کنترل نمی‌کند و فاصله‌ها و اشیای نمونه، داده واقعی دوربین نیستند.</div>
 <section class="grid">
@@ -106,7 +106,6 @@ video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1p
 <h2 style="margin-top:15px">سخت‌افزار قابل دسترس از مرورگر</h2>
 <div class="row"><button id="hardwareRefresh">بررسی قابلیت‌های این دستگاه</button></div>
 <div id="hardwareInventory" class="plugin-list" style="margin-top:8px">در حال بررسی…</div>
-<div class="status" id="hardwareActivity" hidden style="margin-top:8px"></div>
 <div class="row" style="margin-top:8px"><button class="stop" id="hardwareStopAll">توقف همه دسترسی‌های فعال افزونه‌ها</button></div>
 <div class="hint" id="hardwareNote">این فهرست فقط APIهای قابل شناسایی را نشان می‌دهد و هنوز مجوزی درخواست نمی‌کند.</div>
 </div>
