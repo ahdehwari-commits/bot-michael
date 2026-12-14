@@ -94,7 +94,7 @@
     for(const cap of all)if(!HARDWARE.has(cap))throw new Error('شناسه سخت‌افزاری ناشناخته: '+cap);
     for(const cap of all)if(typeof hw.useCases[cap]!=='string'||!hw.useCases[cap].trim())throw new Error('شرح کاربرد برای '+cap+' اجباری است.');
     if(!m.contributions||typeof m.contributions!=='object')throw new Error('بخش contributions وجود ندارد.');
-    for(const key of Object.keys(m.contributions))if(!['commands','home','settings','skills'].includes(key))
+    for(const key of Object.keys(m.contributions))if(!['commands','home','settings'].includes(key))
       throw new Error('نوع contribution پشتیبانی نمی‌شود: '+key);
     const contributionIds=new Set();
     for(const key of Object.keys(m.contributions)){
