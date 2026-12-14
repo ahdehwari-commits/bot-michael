@@ -115,14 +115,16 @@ jobs:
           // MICHAEL_JVM_TARGETS_17
           // Align Java and Kotlin compilation for every Android plugin subproject.
           subprojects {
-              tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
-                  sourceCompatibility = "17"
-                  targetCompatibility = "17"
-              }
-              tasks.configureEach {
-                  if (name.startsWith("compile") && name.endsWith("Kotlin")) {
-                      val options = javaClass.getMethod("getKotlinOptions").invoke(this)
-                      options.javaClass.getMethod("setJvmTarget", String::class.java).invoke(options, "17")
+              afterEvaluate {
+                  tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+                      sourceCompatibility = "17"
+                      targetCompatibility = "17"
+                  }
+                  tasks.configureEach {
+                      if (name.startsWith("compile") && name.endsWith("Kotlin")) {
+                          val options = javaClass.getMethod("getKotlinOptions").invoke(this)
+                          options.javaClass.getMethod("setJvmTarget", String::class.java).invoke(options, "17")
+                      }
                   }
               }
           }
@@ -132,13 +134,15 @@ jobs:
           // MICHAEL_JVM_TARGETS_17
           // Align Java and Kotlin compilation for every Android plugin subproject.
           subprojects {
-              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                  sourceCompatibility = "17"
-                  targetCompatibility = "17"
-              }
-              tasks.configureEach { task ->
-                  if (task.name.startsWith("compile") && task.name.endsWith("Kotlin")) {
-                      task.kotlinOptions.jvmTarget = "17"
+              afterEvaluate {
+                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      sourceCompatibility = "17"
+                      targetCompatibility = "17"
+                  }
+                  tasks.configureEach { task ->
+                      if (task.name.startsWith("compile") && task.name.endsWith("Kotlin")) {
+                          task.kotlinOptions.jvmTarget = "17"
+                      }
                   }
               }
           }
