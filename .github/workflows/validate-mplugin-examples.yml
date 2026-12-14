@@ -37,6 +37,16 @@ jobs:
 
       - name: Build signed package with an ephemeral CI-only key
         run: |
-          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/footballer-ci-private.pem"
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/footballer-ci-private.pem" | tee "$RUNNER_TEMP/key-info.txt"
+          tail -n 1 "$RUNNER_TEMP/key-info.txt" > "$RUNNER_TEMP/footballer-public-key.hex"
           node tools/package-mplugin.mjs examples/plugins/footballer "$RUNNER_TEMP/footballer.mplugin" "$RUNNER_TEMP/footballer-ci-private.pem"
           unzip -t "$RUNNER_TEMP/footballer.mplugin"
+
+      - name: Upload signed development plugin package
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-footballer-plugin-dev
+          path: |
+            ${{ runner.temp }}/footballer.mplugin
+            ${{ runner.temp }}/footballer-public-key.hex
+          retention-days: 14
