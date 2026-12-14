@@ -139,10 +139,16 @@ void main() {
       expect(registry.resolveCommand('فوتبالیست شو'), isNull);
     });
 
-    test('version wildcard accepts same major only', () {
+    test('version wildcard accepts same major and validates minimum bound', () {
       expect(michaelPluginVersionInRange(
         current: '1.8.9', minimum: '1.0.0', maximum: '1.x',
       ), isTrue);
+      expect(michaelPluginVersionInRange(
+        current: '1.6.0', minimum: '1.5.0', maximum: '1.x',
+      ), isTrue);
+      expect(michaelPluginVersionInRange(
+        current: '1.4.9', minimum: '1.5.0', maximum: '1.x',
+      ), isFalse);
       expect(michaelPluginVersionInRange(
         current: '2.0.0', minimum: '1.0.0', maximum: '1.x',
       ), isFalse);
