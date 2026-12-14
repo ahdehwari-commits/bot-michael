@@ -97,7 +97,7 @@ jobs:
           print(f"Configured CameraX compile dependency in {root_gradle}") 
           PY
 
-      - name: Align Kotlin JVM target with Java 11
+      - name: Align Kotlin JVM target with Java 17
         working-directory: mobile
         shell: bash
         run: |
@@ -113,12 +113,12 @@ jobs:
               if root_gradle.suffix == ".kts":
                   block = '''
           // MICHAEL_KOTLIN_JVM_TARGET
-          // Match Kotlin plugin compilation to the app's Java 11 bytecode target.
+          // Match Kotlin plugin compilation to the app's Java 17 bytecode target.
           subprojects {
               tasks.configureEach {
                   if (name.startsWith("compile") && name.endsWith("Kotlin")) {
                       val options = javaClass.getMethod("getKotlinOptions").invoke(this)
-                      options.javaClass.getMethod("setJvmTarget", String::class.java).invoke(options, "11")
+                      options.javaClass.getMethod("setJvmTarget", String::class.java).invoke(options, "17")
                   }
               }
           }
@@ -126,17 +126,17 @@ jobs:
               else:
                   block = '''
           // MICHAEL_KOTLIN_JVM_TARGET
-          // Match Kotlin plugin compilation to the app's Java 11 bytecode target.
+          // Match Kotlin plugin compilation to the app's Java 17 bytecode target.
           subprojects {
               tasks.configureEach { task ->
                   if (task.name.startsWith("compile") && task.name.endsWith("Kotlin")) {
-                      task.kotlinOptions.jvmTarget = "11"
+                      task.kotlinOptions.jvmTarget = "17"
                   }
               }
           }
           '''
               root_gradle.write_text(content.rstrip() + "\n" + block)
-          print(f"Configured Kotlin JVM target 11 in {root_gradle}")
+          print(f"Configured Kotlin JVM target 17 in {root_gradle}")
           PY
 
       - name: Configure Android permissions and TTS visibility
