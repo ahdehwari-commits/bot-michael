@@ -110,9 +110,12 @@
     }
     if(eocd<0)throw new Error('ساختار ZIP یا پایان‌نامه مرکزی معتبر نیست.');
     const disk=view.getUint16(eocd+4,true),centralDisk=view.getUint16(eocd+6,true);
-    const entries=view.getUint16(eocd+10,true),centralSize=view.getUint32(eocd+12,true),centralOffset=view.getUint32(eocd+16,true);
-    if(disk||centralDisk||entries===0xffff||centralOffset===0xffffffff||centralSize===0xffffffff)
-      throw new Error('ZIP چندبخشی یا ZIP64 در این نسخه پشتیبانی نمی‌شود.');
+    const diskEntries=view.getUint16(eocd+8,true),entries=view.getUint16(eocd+10,true);
+    const centralSize=view.getUint32(eocd+12,true),centralOffset=view.getUint32(eocd+16,true);
+    const commentLength=view.getUint16(eocd+20,true);
+    if(disk||centralDisk||diskEntries!==entries||eocd+22+commentLength!==bytes.length||
+      entries===0xffff||centralOffset===0xffffffff||centralSize===0xffffffff)
+      throw new Error('ZIP چندبخشی، ZIP64 یا پایان‌نامه نامعتبر در این نسخه پشتیبانی نمی‌شود.');
     if(entries>MAX_FILES||centralOffset+centralSize>eocd)throw new Error('فهرست فایل‌های ZIP نامعتبر یا بیش از حد بزرگ است.');
     const files=new Map();let pos=centralOffset,total=0;
     for(let n=0;n<entries;n++){
