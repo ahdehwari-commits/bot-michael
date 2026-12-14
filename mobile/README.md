@@ -36,8 +36,15 @@
 
     flutter build apk --debug --target-platform android-arm64 --split-per-abi
 
+## افزونه‌ها و iOS
+- قرارداد Manifest اکنون شناسه ناشر و keyId را اجباری می‌کند؛ نصب‌کننده موبایل همچنان verifier امضا را از میزبان دریافت می‌کند و Trust Store واقعی Ed25519 هنوز تکمیل نشده است.
+- برای iOS، کلاس Dart به نام MichaelIosCapabilityAdapter و منبع Swift در mobile/ios_host آماده شده‌اند؛ اما مخزن هنوز پروژه Flutter ios/Runner ندارد و این Swift به AppDelegate متصل یا در Xcode کامپایل نشده است.
+- برای ساخت میزبان iOS باید ابتدا پروژه Runner با Flutter تولید شود، پل Swift به FlutterMethodChannel ثبت شود و Info.plist با توضیحات حریم خصوصی تکمیل گردد.
+- Safari آیفون برای Web Bluetooth مناسب نیست؛ اتصال BLE ربات باید از CoreBluetooth در میزبان بومی iOS انجام شود.
+- Bridge فعلی فقط وضعیت قابلیت و درخواست مجوز را مدیریت می‌کند؛ سرویس‌های واقعی stream دوربین/میکروفون، داده حسگر و اتصال BLE هنوز باید پشت Host API پیاده‌سازی شوند.
+
 ## مجوزها
-Android نیازمند CAMERA، RECORD_AUDIO، INTERNET و مجوزهای BLE است. برای پوسته native iOS باید کلیدهای NSCameraUsageDescription، NSMicrophoneUsageDescription و NSBluetoothAlwaysUsageDescription در Info.plist تنظیم شوند.
+Android نیازمند CAMERA، RECORD_AUDIO، INTERNET و مجوزهای BLE است. برای پوسته native iOS باید کلیدهای NSCameraUsageDescription، NSMicrophoneUsageDescription، NSLocationWhenInUseUsageDescription و NSBluetoothAlwaysUsageDescription در Info.plist تنظیم شوند. در صورت استفاده از Face ID، NSFaceIDUsageDescription نیز لازم است.
 
 ## کلیدهای سرور
 مبنای API موبایل: https://bot-michael-ecru.vercel.app ؛ مسیرهای chat، transcribe و speech روی همین دامنه Production موجودند و هر سه فقط POST می‌پذیرند. کلیدهای Groq و Gemini برای این پروژه در Vercel Environment Variables با نوع Sensitive/Encrypted نگهداری می‌شوند. کلیدها فقط در Vercel Environment Variables با نوع Sensitive/Encrypted نگهداری شوند. هیچ کلید API یا کلید مالک Supabase نباید داخل کد موبایل یا مخزن قرار گیرد.
