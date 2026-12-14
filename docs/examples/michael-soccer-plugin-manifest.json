@@ -3,6 +3,23 @@
   "id": "com.michael.skills.soccer",
   "name": "مهارت فوتبال",
   "version": "1.0.0",
+  "host": {
+    "minVersion": "0.3.0",
+    "minBuild": 3
+  },
+  "platforms": {
+    "android": {"support": "full"},
+    "web": {"support": "partial"},
+    "ios": {"support": "full"}
+  },
+  "hardware": {
+    "required": ["camera.capture"],
+    "optional": ["sensors.gyroscope"],
+    "useCases": {
+      "camera.capture": "تشخیص توپ و اشیای محیط",
+      "sensors.gyroscope": "تخمین جهت حرکت گوشی یا ربات"
+    }
+  },
   "api": {
     "min": "1.0.0",
     "max": "1.x"
