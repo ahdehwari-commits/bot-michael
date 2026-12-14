@@ -1,0 +1,34 @@
+name: Validate Michael Web Plugin Host
+on:
+  push:
+    branches: [michael-integrated-plugin-platform-20261214]
+    paths:
+      - "web-lab/**"
+      - "docs/examples/michael-soccer-plugin-manifest.json"
+      - ".github/workflows/validate-plugin-web.yml"
+  pull_request:
+    branches: [michael-football-tactics-goal-20261213]
+    paths:
+      - "web-lab/**"
+      - "docs/examples/michael-soccer-plugin-manifest.json"
+      - ".github/workflows/validate-plugin-web.yml"
+jobs:
+  validate-web-plugin-host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check web-lab/plugins.js
+          node --check web-lab/capabilities.js
+      - name: Validate sample plugin manifest JSON
+        run: node -e "JSON.parse(require('fs').readFileSync('docs/examples/michael-soccer-plugin-manifest.json','utf8'))"
+      - name: Verify PWA includes the plugin host scripts
+        run: |
+          grep -q 'plugins.js' web-lab/index.html
+          grep -q 'capabilities.js' web-lab/index.html
+          grep -q 'plugins.js' web-lab/sw.js
+          grep -q 'capabilities.js' web-lab/sw.js
