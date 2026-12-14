@@ -231,3 +231,79 @@ Initial distribution can use local `.mplugin` files and a static catalog JSON ho
 ## 12. Release boundary
 
 A one-time host/APK update is required to ship the installer, interpreter, trust store, manager UI, and host APIs. After that release, a plugin can be delivered without a new APK only when the installed Michael version satisfies the plugin's declared host version range and it uses already-shipped, compatible host APIs and permissions. New native code, new Android manifest permissions, or new OS-level capabilities may require a host update and explicit user approval.
+
+
+## 13. Cross-platform host contract (Android, Web, iOS)
+
+The .mplugin archive and its signed manifest are platform-neutral. Installation, execution, permissions, and hardware access are host responsibilities and are not assumed to be identical across platforms.
+
+### Platform declarations
+
+A plugin may declare platform support without embedding platform-specific executable binaries:
+
+~~~json
+{
+  "platforms": {
+    "android": { "support": "full" },
+    "web": { "support": "partial" },
+    "ios": { "support": "full" }
+  }
+}
+~~~
+
+- Supported platform keys are exactly android, web, and ios.
+- support is one of full, partial, or unsupported.
+- An omitted platform is unsupported by default; the host must not infer support.
+- Platform declarations are compatibility metadata, not permission grants.
+- Platform-specific behavior must be selected through a versioned Host API capability, not by direct platform detection or native API access from plugin code.
+- A host must reject unknown platform keys or support values.
+
+### Shared capability identifiers
+
+The manifest uses stable, platform-neutral capability IDs. Initial IDs include:
+
+- camera.capture, microphone.capture, speaker.playback
+- sensors.accelerometer, sensors.gyroscope, sensors.magnetometer
+- location.approximate, location.precise
+- bluetooth.scan, bluetooth.connect
+- device.flashlight, device.vibration, device.battery.read
+- security.biometric.prompt
+
+These IDs describe requested capabilities, not an assertion that every host implements them. Each platform adapter maps only supported IDs to native/browser facilities. Do not silently map a missing capability to a different capability.
+
+The existing Android-oriented identifiers in earlier examples (such as camera, gyroscope, and accelerometer) are legacy shorthand. New v1 manifests should use the canonical IDs above. If legacy packages have already been distributed, a documented compatibility mapping is required before changing their interpretation.
+
+### Platform capability differences
+
+- Android: use host-owned Android adapters and runtime permission flows. Background work is subject to Android lifecycle and foreground-service restrictions.
+- Web: use browser APIs only in secure contexts where supported. Camera and microphone require user permission. Sensors, location, and Bluetooth vary by browser and device; Web Bluetooth is not universally available and must not be assumed on iOS browsers. A web host must expose an accurate runtime capability inventory.
+- iOS: use host-owned native adapters (for example AVFoundation, Core Motion, Core Location, and Core Bluetooth) behind the same Host API. The host must request iOS usage descriptions and runtime permissions only for implemented features.
+- A denied, unavailable, or unsupported capability must return a structured error. Required capability absence blocks activation/use; optional capability absence selects a declared degraded path.
+
+### Runtime and package portability
+
+- The archive contains one platform-neutral JavaScript entrypoint and declarative UI descriptors. Platform-specific source files may contain declarative configuration only; native executable payloads remain forbidden in v1.
+- Each host may use a different sandbox/runtime implementation, but it must pass the same conformance tests for JSON message contracts, permissions, error handling, contribution schemas, and lifecycle.
+- Do not promise byte-for-byte identical behavior or identical hardware access across platforms.
+- Plugin data must use a versioned, platform-neutral JSON schema. Storage is namespaced per plugin and mediated by the host; browser storage quotas and native storage availability must be surfaced as structured limits.
+- Network access is denied by default. If a future host API exposes network requests, it must be an explicit permission with destination, data disclosure, and rate-limit policy.
+
+### iOS distribution and review boundary
+
+The iOS host must not download or execute arbitrary native code, dynamic libraries, DEX/JAR equivalents, or plugin-supplied executable modules. Interpreted plugin behavior must remain within the host's predeclared API and declarative contribution model, and the release must be reviewed against the current Apple App Store rules. If a requested plugin capability changes native functionality, adds a new OS permission, or requires a new native framework, ship a host update rather than attempting to smuggle native code inside a plugin.
+
+### Host adapters and conformance
+
+The shared contract is implemented through three host adapters:
+
+- AndroidCapabilityAdapter
+- WebCapabilityAdapter
+- IosCapabilityAdapter
+
+Each adapter reports capability state as one of: available, permission_required, denied, restricted, unavailable, or unsupported. The broker checks plugin identity, declared capability, user grant, current OS/browser permission, lifecycle state, and rate limits on every call.
+
+A shared conformance suite must run against all adapters with mocked hardware. Platform-specific integration tests must additionally verify real permission prompts, lifecycle interruption, resource release, and sensor/camera stop behavior. No test may activate robot motors.
+
+### Current repository boundary
+
+At the time this contract was added, PR #17 contains the Flutter mobile plugin foundation and a separate lightweight web-lab PWA. The repository does not yet contain a production iOS host adapter or a web plugin installer/runtime. The web lab's existing camera and sensor demonstrations are not a plugin host. These components must be implemented and tested before claiming cross-platform plugin installation.
