@@ -55,8 +55,9 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  // Keep the combined provider attempt within the typical serverless request budget.
-  // The mobile client already allows 35 seconds for the complete API call.
+  // Allow each provider enough time to handle temporary load while keeping the
+  // sequential Gemini -> Groq fallback inside the mobile client's 35-second limit.
+  // Vercel Node.js Functions have a 300-second default duration with Fluid Compute.
   async function askGemini() {
     const contents = [
       ...history.map((item) => ({
@@ -78,7 +79,7 @@ module.exports = async function handler(req, res) {
           contents,
           generationConfig: { temperature: 0.3, maxOutputTokens: 350 }
         })
-      }, 4500
+      }, 12000
     );
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
@@ -118,7 +119,7 @@ module.exports = async function handler(req, res) {
         include_reasoning: false,
         max_completion_tokens: 700
       })
-    }, 4500);
+    }, 12000);
     const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
       const error = new Error(data.error?.message || "Groq request failed");
