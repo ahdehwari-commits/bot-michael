@@ -238,11 +238,16 @@
         const card=document.createElement('div');card.className='plugin-item';
         const title=document.createElement('strong');title.textContent=item.manifest.name+' · '+item.manifest.version;
         const meta=document.createElement('div');meta.className='hint';
-        meta.textContent=item.manifest.id+' · ناشر: '+item.manifest.publisher.id+' · پشتیبانی وب: '+item.manifest.platforms.web.support;
+        const hw=item.manifest.hardware||{required:[],optional:[],useCases:{}};
+        const requested=[...(hw.required||[]).map(x=>'ضروری: '+x),...(hw.optional||[]).map(x=>'اختیاری: '+x)];
+        meta.textContent=item.manifest.id+' · ناشر: '+item.manifest.publisher.id+' · پشتیبانی وب: '+item.manifest.platforms.web.support+
+          (requested.length?' · سخت‌افزار: '+requested.join('، '):' · بدون سخت‌افزار اعلام‌شده');
+        const purposes=document.createElement('div');purposes.className='hint';
+        purposes.textContent=Object.entries(hw.useCases||{}).map(([id,purpose])=>id+' ← '+purpose).join(' · ');
         const state=document.createElement('div');state.className='status';state.textContent='نصب و امضا تأیید شده؛ اجرا غیرفعال است تا محیط اجرای ایزوله و Host API آماده شود.';
         const remove=document.createElement('button');remove.className='stop';remove.textContent='حذف نسخه نصب‌شده';
         remove.onclick=async()=>{if(!confirm('نسخه '+item.manifest.version+' از افزونه حذف شود؟'))return;const db=await openDb();await new Promise((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');tx.objectStore(STORE_NAME).delete(item.key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});await renderInstalled();};
-        card.append(title,meta,state,remove);host.append(card);
+        card.append(title,meta,purposes,state,remove);host.append(card);
       }
     }catch(e){host.textContent='خواندن فهرست افزونه‌ها ممکن نشد: '+e.message;}
   }
