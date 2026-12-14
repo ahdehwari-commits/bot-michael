@@ -1,0 +1,179 @@
+# Michael Plugin Package Contract — MPlugin v1
+
+Status: proposed implementation contract for PR #17. This document does not claim that the full installer, trust store, host API, or manager UI is already implemented.
+
+## 1. Goals and invariants
+
+- A plugin adds capabilities to existing Michael surfaces; it does not create a mandatory top-level tab.
+- Plugin versioning is independent from the Android host/APK version.
+- Once a host release provides a compatible API, compatible plugins can be installed, updated, disabled, enabled, and removed without replacing the APK.
+- A plugin cannot directly access Android platform channels, files, arbitrary network APIs, BLE, motors, or safety-critical device controls.
+- Host-owned safety policy always takes precedence. STOP is never routed through a plugin.
+- Unknown permissions, contribution types, schema versions, and incompatible API ranges are rejected closed.
+- A plugin package is untrusted input until every validation stage succeeds.
+
+## 2. Package layout
+
+A `.mplugin` is a ZIP archive with this logical layout:
+
+```text
+<plugin-id>.mplugin
+├── manifest.json
+├── checksums.json
+├── signature.ed25519
+├── main.js
+├── assets/
+└── models/
+```
+
+Required: `manifest.json`, `checksums.json`, `signature.ed25519`, and the declared entrypoint. Empty optional directories may be omitted. Executable native payloads (DEX, JAR, SO, APK) are forbidden in v1.
+
+Archive validation must reject:
+- absolute paths, drive prefixes, traversal segments, path normalization collisions, and duplicate ZIP entries;
+- symbolic links and unsupported special file types;
+- encrypted entries, unsupported compression methods, excessive nesting, and malformed archives;
+- packages exceeding configured compressed size, expanded size, file count, per-file size, or compression-ratio limits.
+
+Limits must be configurable by the host and tested against ZIP-bomb fixtures. Do not trust ZIP metadata alone: count actual expanded bytes while extracting.
+
+## 3. Manifest v1
+
+Example:
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.weather",
+  "name": "Weather",
+  "version": "1.0.0",
+  "publisher": {
+    "id": "org.example",
+    "keyId": "example-2026"
+  },
+  "api": {
+    "min": "1.0.0",
+    "max": "1.9.9"
+  },
+  "entrypoint": "main.js",
+  "permissions": ["voice.registerCommand"],
+  "contributions": {
+    "commands": [
+      {
+        "id": "weather.current",
+        "phrases": ["هوا چطوره", "وضعیت آب و هوا"],
+        "handler": "getCurrentWeather"
+      }
+    ],
+    "home": [],
+    "settings": []
+  }
+}
+```
+
+### Required validation
+
+- `schemaVersion` must equal a supported schema version.
+- `id` must be lowercase reverse-domain notation and stable across releases.
+- `version` must be valid SemVer. Build metadata does not change precedence.
+- `publisher.id` and `publisher.keyId` identify the signing publisher and key.
+- `api.min` is required; `api.max` is optional. Both are SemVer values. Reject when the host API is outside the declared inclusive range.
+- `entrypoint` must be a normalized relative path inside the archive and must point to an allowed script file.
+- Every permission must be in the host's explicit allowlist. No wildcard permissions.
+- Contribution IDs must be unique within the plugin; the registry must namespace them by plugin ID.
+- Handler names must match exported functions in the entrypoint and must not be arbitrary source snippets.
+- Reject unknown contribution shapes rather than silently interpreting them.
+- Apply strict size and count limits to every string, array, object, and nested descriptor.
+
+## 4. Contribution types
+
+V1 contribution points are declarative and host-rendered:
+
+- `commands`: phrases, intent identifiers, and exported handler names registered with the existing voice/command pipeline.
+- `home`: small declarative widgets rendered inside existing home/dashboard regions. No new primary navigation tab.
+- `settings`: declarative settings fields rendered in existing settings screens.
+- `services` and `models` are reserved for a later schema revision; v1 validators must reject them unless explicitly implemented by the host.
+
+No arbitrary HTML, Flutter widget construction, native view injection, or dynamic navigation is allowed in v1. The host owns layout, accessibility, localization, and visual consistency.
+
+## 5. Host API boundary
+
+The JavaScript runtime receives a versioned, capability-limited bridge. It does not receive raw platform channels, filesystem handles, sockets, or unrestricted HTTP clients.
+
+Candidate API namespaces (each operation must be individually implemented and permission-gated):
+
+- `voice.registerCommand`
+- `home.registerWidget`
+- `settings.registerField`
+- `camera.requestFrame` (requires camera permission and host-mediated camera service)
+- `perception.submit` / `perception.query` (host-mediated and schema-validated)
+- `memory.readScoped` / `memory.writeScoped` (explicit scopes, consent, and data minimization)
+- `robot.requestIntent` (high-level intent only; safety supervisor validates it)
+
+A plugin never receives direct motor bytes, BLE characteristics, pairing secrets, or emergency-stop controls. The host validates every request's schema, plugin identity, granted permission, rate limit, and current application state. Denied or unsupported calls return structured errors.
+
+## 6. JavaScript execution model
+
+- Run each plugin in an isolated interpreter context.
+- Disable raw XHR/fetch and do not expose arbitrary networking or filesystem APIs.
+- Bound script size, input/output JSON size, execution time, memory where supported, and invocation frequency.
+- Pass data in and out using versioned JSON contracts.
+- Do not allow plugin code to call native channels directly.
+- On exception, timeout, malformed output, or repeated failure, stop that invocation and mark the plugin unhealthy; never crash the host.
+- Runtime selection and timeout guarantees must be verified on the minimum supported Android device before production use. If the selected interpreter cannot reliably interrupt runaway scripts, do not claim a hard execution timeout.
+
+## 7. Publisher trust and signatures
+
+SHA-256 checksums detect accidental or package-content changes; they do not authenticate the publisher.
+
+V1 signature design:
+1. Normalize and canonicalize the manifest using a documented deterministic JSON canonicalization algorithm (RFC 8785/JCS).
+2. Build the signed payload from the canonical manifest plus the canonical, sorted checksums document, excluding the signature file itself.
+3. Sign that exact byte sequence with Ed25519.
+4. Verify using a host-controlled trust store mapping `publisher.id` + `keyId` to public keys and key status.
+5. Reject unknown, revoked, expired-by-policy, malformed, or mismatched keys. Key rotation must preserve publisher identity and be auditable.
+
+The trust store must be shipped or updated through a trusted host-controlled mechanism. A caller-provided verifier callback is only an interim test seam; it is not a production trust model. Use a maintained cryptographic library with verified Android compatibility and published test vectors. Never implement Ed25519 primitives manually.
+
+## 8. Installation lifecycle
+
+1. Acquire package from local file picker or a configured catalog.
+2. Inspect archive metadata and enforce compressed-size limits.
+3. Extract to a private staging directory while enforcing actual expanded limits and safe paths.
+4. Parse and strictly validate the manifest.
+5. Verify every declared checksum.
+6. Verify Ed25519 signature and publisher trust/revocation state.
+7. Check host API compatibility and required permissions.
+8. Show the user publisher, requested capabilities, data scopes, and any sensitive permissions.
+9. Install into a versioned private directory and atomically switch the active version.
+10. Activate contributions only after registration and self-check succeed.
+
+On failure, remove staging data and leave the previously active version untouched.
+
+## 9. Update, disable, rollback, uninstall
+
+- Keep plugin code immutable per installed version.
+- Update by staging and verifying the new version before activation.
+- Preserve user settings and plugin data separately from versioned code.
+- If activation/self-test fails, restore the last known-good version automatically.
+- Disable must unregister contributions and stop new invocations without deleting data.
+- Uninstall removes plugin code and registrations. Ask before deleting persistent plugin data; default to preserving it temporarily.
+- Never silently downgrade across a security revocation or minimum-version policy.
+
+## 10. Free distribution path
+
+Initial distribution can use local `.mplugin` files and a static catalog JSON hosted on a repository release page. This requires no paid marketplace service. Availability, bandwidth, and provider limits still depend on the chosen hosting provider. The host must support importing a local package even when no catalog is configured.
+
+## 11. Required tests before production
+
+- malformed ZIP, duplicate entries, path traversal, symlink, ZIP bomb, and limit enforcement;
+- checksum mismatch, signature tampering, unknown key, revoked key, key rotation, and canonicalization test vectors;
+- duplicate plugin/contribution IDs, unsupported schema, invalid SemVer, incompatible API range, and unknown permission;
+- permission denial, disabled plugin, failed update, rollback, uninstall/data preservation;
+- script exception, oversized input/output, malformed JSON, repeated failure, and runaway execution behavior;
+- Persian phrase normalization, command collisions, plugin priority, and STOP precedence;
+- regression tests confirming existing voice, camera, memory, navigation, and robot-control paths remain unchanged;
+- hardware safety tests are separate. No plugin test may energize motors or bypass BLE connection, heartbeat, watchdog, telemetry, or emergency-stop checks.
+
+## 12. Release boundary
+
+A one-time host/APK update is required to ship the installer, interpreter, trust store, manager UI, and host APIs. After that release, a plugin can be delivered without a new APK only when it uses already-shipped, compatible host APIs and permissions. New native code, new Android manifest permissions, or new OS-level capabilities may require a host update and explicit user approval.
