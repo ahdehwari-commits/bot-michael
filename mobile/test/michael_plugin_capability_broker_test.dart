@@ -90,6 +90,14 @@ void main() {
     broker = MichaelHardwareCapabilityBroker(adapter: adapter, consent: consent);
   });
 
+  test('blocks activation when the plugin does not support the host platform', () async {
+    adapter.platform = 'desktop';
+    final check = await broker.checkRequiredCapabilities(manifest);
+    expect(check.canActivate, isFalse);
+    expect(check.platformSupported, isFalse);
+    expect(adapter.inspected, isNull);
+  });
+
   test('blocks activation when a required capability is unavailable', () async {
     adapter.nextState = MichaelCapabilityState.unavailable;
     final check = await broker.checkRequiredCapabilities(manifest);
