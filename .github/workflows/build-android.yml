@@ -234,10 +234,35 @@ jobs:
             exit 1
           fi
 
+          # GitHub-hosted runners may install Android command-line tools
+          # outside PATH. Resolve sdkmanager from the active SDK root and
+          # use its absolute directory for the rest of this step.
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            for candidate in \
+              "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+              "$SDK_ROOT/tools/bin/sdkmanager"; do
+              if [[ -x "$candidate" ]]; then
+                SDKMANAGER="$candidate"
+                break
+              fi
+            done
+          fi
+          if [[ -z "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -perm -u+x -print -quit 2>/dev/null || true)"
+          fi
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "::error::sdkmanager was not found under Android SDK root: $SDK_ROOT"
+            find "$SDK_ROOT" -maxdepth 5 -type f -name sdkmanager -print 2>/dev/null || true
+            exit 1
+          fi
+          export PATH="$(dirname "$SDKMANAGER"):$PATH"
+          echo "Using sdkmanager: $SDKMANAGER"
+
           set +o pipefail
-          yes | sdkmanager --licenses >/dev/null
+          yes | "$SDKMANAGER" --licenses >/dev/null
           set -o pipefail
-          sdkmanager --install "platforms;android-${SDK_API}" "platform-tools"
+          "$SDKMANAGER" --install "platforms;android-${SDK_API}" "platform-tools"
           ANDROID_JAR="$SDK_ROOT/platforms/android-${SDK_API}/android.jar"
           if [[ ! -s "$ANDROID_JAR" ]]; then
             echo "Android platform is missing or incomplete: $ANDROID_JAR" >&2
