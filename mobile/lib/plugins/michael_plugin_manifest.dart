@@ -18,7 +18,11 @@ class MichaelPluginCommand {
     if (phrases.isEmpty) {
       throw const FormatException('Plugin command must define at least one phrase.');
     }
-    return MichaelPluginCommand(id: id, phrases: phrases, skill: skill);
+    return MichaelPluginCommand(
+      id: id,
+      phrases: List.unmodifiable(phrases),
+      skill: skill,
+    );
   }
 }
 
@@ -78,47 +82,79 @@ class MichaelPluginHardwareDeclaration {
   final Set<String> optionalCapabilities;
   final Map<String, String> useCases;
 
-  factory MichaelPluginHardwareDeclaration.fromJson(Map<String, dynamic>? json) {
+  factory MichaelPluginHardwareDeclaration.fromJson(
+    Map<String, dynamic>? json,
+  ) {
     if (json == null) {
       return const MichaelPluginHardwareDeclaration(
-        requiredCapabilities: <String>{}, optionalCapabilities: <String>{}, useCases: <String, String>{},
+        requiredCapabilities: <String>{},
+        optionalCapabilities: <String>{},
+        useCases: <String, String>{},
       );
     }
-    final requiredCapabilities = _stringSet(json['required'], 'hardware.required');
-    final optionalCapabilities = _stringSet(json['optional'], 'hardware.optional');
+
+    final requiredCapabilities =
+        _stringSet(json['required'], 'hardware.required');
+    final optionalCapabilities =
+        _stringSet(json['optional'], 'hardware.optional');
+
     if (requiredCapabilities.intersection(optionalCapabilities).isNotEmpty) {
-      throw const FormatException('A hardware capability cannot be both required and optional.');
+      throw const FormatException(
+        'A hardware capability cannot be both required and optional.',
+      );
     }
+
     const supported = <String>{
-      'camera.capture', 'microphone.capture', 'speaker.playback',
-      'sensors.accelerometer', 'sensors.gyroscope', 'sensors.magnetometer',
-      'location.approximate', 'location.precise',
-      'bluetooth.scan', 'bluetooth.connect',
-      'device.flashlight', 'device.vibration', 'device.battery.read',
+      'camera.capture',
+      'microphone.capture',
+      'speaker.playback',
+      'sensors.accelerometer',
+      'sensors.gyroscope',
+      'sensors.magnetometer',
+      'location.approximate',
+      'location.precise',
+      'bluetooth.scan',
+      'bluetooth.connect',
+      'device.flashlight',
+      'device.vibration',
+      'device.battery.read',
       'security.biometric.prompt',
     };
-    final declared = requiredCapabilities.union(optionalCapabilities);
+
+    final declared =
+        requiredCapabilities.union(optionalCapabilities);
     if (!supported.containsAll(declared)) {
-      throw const FormatException('Unknown hardware capability identifier.');
+      throw const FormatException(
+        'Unknown hardware capability identifier.',
+      );
     }
+
     final rawUseCases = json['useCases'];
     if (rawUseCases is! Map<String, dynamic>) {
       throw const FormatException('hardware.useCases must be an object.');
     }
+
     final useCases = <String, String>{};
     for (final entry in rawUseCases.entries) {
-      if (!declared.contains(entry.key) || entry.value is! String ||
+      if (!declared.contains(entry.key) ||
+          entry.value is! String ||
           (entry.value as String).trim().isEmpty) {
-        throw const FormatException('Invalid hardware use case declaration.');
+        throw const FormatException(
+          'Invalid hardware use case declaration.',
+        );
       }
       useCases[entry.key] = (entry.value as String).trim();
     }
+
     if (!useCases.keys.toSet().containsAll(declared)) {
-      throw const FormatException('Every declared hardware capability needs a use case.');
+      throw const FormatException(
+        'Every declared hardware capability needs a use case.',
+      );
     }
+
     return MichaelPluginHardwareDeclaration(
-      requiredCapabilities: requiredCapabilities,
-      optionalCapabilities: optionalCapabilities,
+      requiredCapabilities: Set.unmodifiable(requiredCapabilities),
+      optionalCapabilities: Set.unmodifiable(optionalCapabilities),
       useCases: Map.unmodifiable(useCases),
     );
   }
@@ -165,27 +201,44 @@ class MichaelPluginManifest {
 
   factory MichaelPluginManifest.fromJson(Map<String, dynamic> json) {
     if (json['schemaVersion'] != 1) {
-      throw const FormatException('Unsupported Michael plugin manifest schema.');
+      throw const FormatException(
+        'Unsupported Michael plugin manifest schema.',
+      );
     }
 
     final id = _requiredString(json, 'id');
-    if (!RegExp(r'^[a-z0-9]+(\.[a-z0-9_-]+){2,} {
-      throw const FormatException('Plugin id must be a reverse-domain identifier.');
+    if (!RegExp(r'^[a-z0-9]+(\.[a-z0-9_-]+){2,}$').hasMatch(id)) {
+      throw const FormatException(
+        'Plugin id must be a lowercase reverse-domain identifier.',
+      );
     }
 
     final version = _requiredString(json, 'version');
-    if (!RegExp(r'^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$').hasMatch(version)) {
-      throw const FormatException('Plugin version must be semantic versioning.');
+    if (!RegExp(
+      r'^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$',
+    ).hasMatch(version)) {
+      throw const FormatException(
+        'Plugin version must use semantic versioning.',
+      );
     }
 
     final publisher = json['publisher'];
     if (publisher is! Map<String, dynamic>) {
-      throw const FormatException('Plugin publisher identity is required.');
+      throw const FormatException(
+        'Plugin publisher identity is required.',
+      );
     }
     final publisherId = _requiredString(publisher, 'id');
     final publisherKeyId = _requiredString(publisher, 'keyId');
     if (publisherId.length > 128 ||
-        !RegExp(r'^[a-zA-Z0-9]+(\.[a-zA-Z0-9_-]+){1,}
+        !RegExp(r'^[a-zA-Z0-9]+(\.[a-zA-Z0-9_-]+){1,}$')
+            .hasMatch(publisherId) ||
+        !RegExp(r'^[A-Za-z0-9._-]{1,64}$')
+            .hasMatch(publisherKeyId)) {
+      throw const FormatException(
+        'Plugin publisher identity is invalid.',
+      );
+    }
 
     final host = json['host'];
     if (host is! Map<String, dynamic>) {
@@ -194,69 +247,120 @@ class MichaelPluginManifest {
     final minHostVersion = _requiredString(host, 'minVersion');
     _parseVersion(minHostVersion, 'host.minVersion');
     final maxHostVersion = _optionalString(host, 'maxVersion');
-    if (maxHostVersion != null) _validateVersionRange(maxHostVersion, 'host.maxVersion');
-    final minHostBuild = host['minBuild'];
-    if (minHostBuild != null && (minHostBuild is! int || minHostBuild < 1)) {
-      throw const FormatException('host.minBuild must be a positive integer.');
+    if (maxHostVersion != null) {
+      _validateVersionRange(maxHostVersion, 'host.maxVersion');
     }
-    if (maxHostVersion != null && _compareVersionRanges(minHostVersion, maxHostVersion) > 0) {
-      throw const FormatException('host.maxVersion cannot be lower than host.minVersion.');
+    final minHostBuild = host['minBuild'];
+    if (minHostBuild != null &&
+        (minHostBuild is! int || minHostBuild < 1)) {
+      throw const FormatException(
+        'host.minBuild must be a positive integer.',
+      );
+    }
+    if (maxHostVersion != null &&
+        _compareVersionRanges(minHostVersion, maxHostVersion) > 0) {
+      throw const FormatException(
+        'host.maxVersion cannot be lower than host.minVersion.',
+      );
     }
 
     final api = json['api'];
     if (api is! Map<String, dynamic>) {
-      throw const FormatException('Plugin API compatibility is required.');
+      throw const FormatException(
+        'Plugin API compatibility is required.',
+      );
     }
     final minHostApi = _requiredString(api, 'min');
     _parseVersion(minHostApi, 'api.min');
     final maxHostApi = _optionalString(api, 'max');
-    if (maxHostApi != null) _validateVersionRange(maxHostApi, 'api.max');
-    if (maxHostApi != null && _compareVersionRanges(minHostApi, maxHostApi) > 0) {
-      throw const FormatException('api.max cannot be lower than api.min.');
+    if (maxHostApi != null) {
+      _validateVersionRange(maxHostApi, 'api.max');
+    }
+    if (maxHostApi != null &&
+        _compareVersionRanges(minHostApi, maxHostApi) > 0) {
+      throw const FormatException(
+        'api.max cannot be lower than api.min.',
+      );
     }
 
     final entrypoint = _requiredString(json, 'entrypoint');
     if (entrypoint.startsWith('/') ||
         entrypoint.contains(r'\') ||
-        entrypoint.split('/').any((part) => part == '..' || part.isEmpty)) {
-      throw const FormatException('Plugin entrypoint must be a safe relative path.');
+        entrypoint.split('/').any(
+          (part) => part == '..' || part == '.' || part.isEmpty,
+        )) {
+      throw const FormatException(
+        'Plugin entrypoint must be a safe relative path.',
+      );
     }
 
     final permissions = _stringSet(json['permissions'], 'permissions');
+
     final rawPlatforms = json['platforms'];
     final platforms = <String, MichaelPluginPlatformSupport>{};
     if (rawPlatforms != null) {
       if (rawPlatforms is! Map<String, dynamic>) {
         throw const FormatException('platforms must be an object.');
       }
-      const platformNames = {'android', 'web', 'ios'};
+      const platformNames = <String>{'android', 'web', 'ios'};
       for (final entry in rawPlatforms.entries) {
-        if (!platformNames.contains(entry.key) || entry.value is! Map<String, dynamic>) {
-          throw const FormatException('Unknown or invalid plugin platform declaration.');
+        if (!platformNames.contains(entry.key) ||
+            entry.value is! Map<String, dynamic>) {
+          throw const FormatException(
+            'Unknown or invalid plugin platform declaration.',
+          );
         }
-        final support = _requiredString(entry.value as Map<String, dynamic>, 'support');
+        final support = _requiredString(
+          entry.value as Map<String, dynamic>,
+          'support',
+        );
         final parsed = switch (support) {
           'full' => MichaelPluginPlatformSupport.full,
           'partial' => MichaelPluginPlatformSupport.partial,
           'unsupported' => MichaelPluginPlatformSupport.unsupported,
-          _ => throw const FormatException('Invalid platform support value.'),
+          _ => throw const FormatException(
+              'Invalid platform support value.',
+            ),
         };
         platforms[entry.key] = parsed;
       }
     }
 
     final hardwareJson = json['hardware'];
-    if (hardwareJson != null && hardwareJson is! Map<String, dynamic>) {
+    if (hardwareJson != null &&
+        hardwareJson is! Map<String, dynamic>) {
       throw const FormatException('hardware must be an object.');
     }
     final hardware = MichaelPluginHardwareDeclaration.fromJson(
       hardwareJson as Map<String, dynamic>?,
     );
 
-    final contributions = json['contributions'] as Map<String, dynamic>? ?? const {};
-    List<T> parseList<T>(String key, T Function(Map<String, dynamic>) parser) {
-      final values = contributions[key] as List<dynamic>? ?? const [];
-      return values.map((value) {
+    final rawContributions = json['contributions'];
+    if (rawContributions is! Map<String, dynamic>) {
+      throw const FormatException(
+        'Plugin contributions must be an object.',
+      );
+    }
+    const allowedContributionTypes = <String>{
+      'commands',
+      'home',
+      'settings',
+    };
+    if (!allowedContributionTypes.containsAll(rawContributions.keys)) {
+      throw const FormatException(
+        'Unknown plugin contribution type.',
+      );
+    }
+
+    List<T> parseList<T>(
+      String key,
+      T Function(Map<String, dynamic>) parser,
+    ) {
+      final rawValues = rawContributions[key] ?? const <dynamic>[];
+      if (rawValues is! List<dynamic> || rawValues.length > 100) {
+        throw FormatException('Invalid $key contribution list.');
+      }
+      return rawValues.map((value) {
         if (value is! Map<String, dynamic>) {
           throw FormatException('Invalid $key contribution.');
         }
@@ -264,11 +368,29 @@ class MichaelPluginManifest {
       }).toList(growable: false);
     }
 
-    final commands = parseList('commands', MichaelPluginCommand.fromJson);
-    final commandIds = <String>{};
-    for (final command in commands) {
-      if (!commandIds.add(command.id)) {
-        throw const FormatException('Duplicate plugin command id.');
+    final commands = parseList(
+      'commands',
+      MichaelPluginCommand.fromJson,
+    );
+    final homeContributions = parseList(
+      'home',
+      MichaelPluginHomeContribution.fromJson,
+    );
+    final settingsContributions = parseList(
+      'settings',
+      MichaelPluginSettingContribution.fromJson,
+    );
+
+    final contributionIds = <String>{};
+    for (final id in <String>[
+      ...commands.map((item) => item.id),
+      ...homeContributions.map((item) => item.id),
+      ...settingsContributions.map((item) => item.id),
+    ]) {
+      if (!contributionIds.add(id)) {
+        throw const FormatException(
+          'Duplicate plugin contribution id.',
+        );
       }
     }
 
@@ -284,19 +406,21 @@ class MichaelPluginManifest {
       minHostApi: minHostApi,
       maxHostApi: maxHostApi,
       entrypoint: entrypoint,
-      permissions: permissions,
+      permissions: Set.unmodifiable(permissions),
       platforms: Map.unmodifiable(platforms),
       hardware: hardware,
-      commands: commands,
-      homeContributions: parseList('home', MichaelPluginHomeContribution.fromJson),
-      settingsContributions: parseList('settings', MichaelPluginSettingContribution.fromJson),
+      commands: List.unmodifiable(commands),
+      homeContributions: List.unmodifiable(homeContributions),
+      settingsContributions: List.unmodifiable(settingsContributions),
     );
   }
 
   static MichaelPluginManifest decode(String source) {
     final decoded = jsonDecode(source);
     if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Plugin manifest root must be a JSON object.');
+      throw const FormatException(
+        'Plugin manifest root must be a JSON object.',
+      );
     }
     return MichaelPluginManifest.fromJson(decoded);
   }
@@ -304,7 +428,9 @@ class MichaelPluginManifest {
 
 Set<String> _stringSet(dynamic value, String field) {
   if (value == null) return <String>{};
-  if (value is! List<dynamic>) throw FormatException('$field must be an array.');
+  if (value is! List<dynamic>) {
+    throw FormatException('$field must be an array.');
+  }
   final result = <String>{};
   for (final item in value) {
     if (item is! String || item.trim().isEmpty) {
@@ -334,8 +460,16 @@ String _requiredString(Map<String, dynamic> json, String key) {
 
 List<int> _parseVersion(String value, String field) {
   final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)$').firstMatch(value);
-  if (match == null) throw FormatException('$field must use stable x.y.z version syntax.');
-  return [int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!)];
+  if (match == null) {
+    throw FormatException(
+      '$field must use stable x.y.z version syntax.',
+    );
+  }
+  return [
+    int.parse(match[1]!),
+    int.parse(match[2]!),
+    int.parse(match[3]!),
+  ];
 }
 
 void _validateVersionRange(String value, String field) {
@@ -346,15 +480,26 @@ void _validateVersionRange(String value, String field) {
 int _compareVersionRanges(String minimum, String maximum) {
   final lower = _rangeLowerBound(minimum);
   if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final upperExclusive = [int.parse(maximum.split('.')[0]) + 1, 0, 0];
+    final upperExclusive = [
+      int.parse(maximum.split('.')[0]) + 1,
+      0,
+      0,
+    ];
     return _compareParts(lower, upperExclusive) < 0 ? -1 : 1;
   }
-  return _compareParts(lower, _parseVersion(maximum, 'maximum version'));
+  return _compareParts(
+    lower,
+    _parseVersion(maximum, 'maximum version'),
+  );
 }
 
 List<int> _rangeLowerBound(String value) {
   if (RegExp(r'^\d+\.x$').hasMatch(value)) {
-    return [int.parse(value.split('.')[0]), 0, 0];
+    return [
+      int.parse(value.split('.')[0]),
+      0,
+      0,
+    ];
   }
   return _parseVersion(value, 'version range');
 }
@@ -372,1014 +517,10 @@ bool michaelPluginVersionInRange({
     final major = int.parse(maximum.split('.')[0]);
     return currentParts[0] < major + 1;
   }
-  return _compareParts(currentParts, _parseVersion(maximum, 'maximum version')) <= 0;
-}
-
-int _compareParts(List<int> a, List<int> b) {
-  for (var i = 0; i < 3; i++) {
-    final comparison = a[i].compareTo(b[i]);
-    if (comparison != 0) return comparison;
-  }
-  return 0;
-}
-).hasMatch(publisherId) ||
-        !RegExp(r'^[A-Za-z0-9._-]{1,64}
-
-    final host = json['host'];
-    if (host is! Map<String, dynamic>) {
-      throw const FormatException('Host compatibility is required.');
-    }
-    final minHostVersion = _requiredString(host, 'minVersion');
-    _parseVersion(minHostVersion, 'host.minVersion');
-    final maxHostVersion = _optionalString(host, 'maxVersion');
-    if (maxHostVersion != null) _validateVersionRange(maxHostVersion, 'host.maxVersion');
-    final minHostBuild = host['minBuild'];
-    if (minHostBuild != null && (minHostBuild is! int || minHostBuild < 1)) {
-      throw const FormatException('host.minBuild must be a positive integer.');
-    }
-    if (maxHostVersion != null && _compareVersionRanges(minHostVersion, maxHostVersion) > 0) {
-      throw const FormatException('host.maxVersion cannot be lower than host.minVersion.');
-    }
-
-    final api = json['api'];
-    if (api is! Map<String, dynamic>) {
-      throw const FormatException('Plugin API compatibility is required.');
-    }
-    final minHostApi = _requiredString(api, 'min');
-    _parseVersion(minHostApi, 'api.min');
-    final maxHostApi = _optionalString(api, 'max');
-    if (maxHostApi != null) _validateVersionRange(maxHostApi, 'api.max');
-    if (maxHostApi != null && _compareVersionRanges(minHostApi, maxHostApi) > 0) {
-      throw const FormatException('api.max cannot be lower than api.min.');
-    }
-
-    final entrypoint = _requiredString(json, 'entrypoint');
-    if (entrypoint.startsWith('/') ||
-        entrypoint.contains(r'\') ||
-        entrypoint.split('/').any((part) => part == '..' || part.isEmpty)) {
-      throw const FormatException('Plugin entrypoint must be a safe relative path.');
-    }
-
-    final permissions = _stringSet(json['permissions'], 'permissions');
-    final rawPlatforms = json['platforms'];
-    final platforms = <String, MichaelPluginPlatformSupport>{};
-    if (rawPlatforms != null) {
-      if (rawPlatforms is! Map<String, dynamic>) {
-        throw const FormatException('platforms must be an object.');
-      }
-      const platformNames = {'android', 'web', 'ios'};
-      for (final entry in rawPlatforms.entries) {
-        if (!platformNames.contains(entry.key) || entry.value is! Map<String, dynamic>) {
-          throw const FormatException('Unknown or invalid plugin platform declaration.');
-        }
-        final support = _requiredString(entry.value as Map<String, dynamic>, 'support');
-        final parsed = switch (support) {
-          'full' => MichaelPluginPlatformSupport.full,
-          'partial' => MichaelPluginPlatformSupport.partial,
-          'unsupported' => MichaelPluginPlatformSupport.unsupported,
-          _ => throw const FormatException('Invalid platform support value.'),
-        };
-        platforms[entry.key] = parsed;
-      }
-    }
-
-    final hardwareJson = json['hardware'];
-    if (hardwareJson != null && hardwareJson is! Map<String, dynamic>) {
-      throw const FormatException('hardware must be an object.');
-    }
-    final hardware = MichaelPluginHardwareDeclaration.fromJson(
-      hardwareJson as Map<String, dynamic>?,
-    );
-
-    final contributions = json['contributions'] as Map<String, dynamic>? ?? const {};
-    List<T> parseList<T>(String key, T Function(Map<String, dynamic>) parser) {
-      final values = contributions[key] as List<dynamic>? ?? const [];
-      return values.map((value) {
-        if (value is! Map<String, dynamic>) {
-          throw FormatException('Invalid $key contribution.');
-        }
-        return parser(value);
-      }).toList(growable: false);
-    }
-
-    final commands = parseList('commands', MichaelPluginCommand.fromJson);
-    final commandIds = <String>{};
-    for (final command in commands) {
-      if (!commandIds.add(command.id)) {
-        throw const FormatException('Duplicate plugin command id.');
-      }
-    }
-
-    return MichaelPluginManifest(
-      id: id,
-      name: _requiredString(json, 'name'),
-      version: version,
-      publisherId: publisherId,
-      publisherKeyId: publisherKeyId,
-      minHostVersion: minHostVersion,
-      maxHostVersion: maxHostVersion,
-      minHostBuild: minHostBuild as int?,
-      minHostApi: minHostApi,
-      maxHostApi: maxHostApi,
-      entrypoint: entrypoint,
-      permissions: permissions,
-      platforms: Map.unmodifiable(platforms),
-      hardware: hardware,
-      commands: commands,
-      homeContributions: parseList('home', MichaelPluginHomeContribution.fromJson),
-      settingsContributions: parseList('settings', MichaelPluginSettingContribution.fromJson),
-    );
-  }
-
-  static MichaelPluginManifest decode(String source) {
-    final decoded = jsonDecode(source);
-    if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Plugin manifest root must be a JSON object.');
-    }
-    return MichaelPluginManifest.fromJson(decoded);
-  }
-}
-
-Set<String> _stringSet(dynamic value, String field) {
-  if (value == null) return <String>{};
-  if (value is! List<dynamic>) throw FormatException('$field must be an array.');
-  final result = <String>{};
-  for (final item in value) {
-    if (item is! String || item.trim().isEmpty) {
-      throw FormatException('$field contains an invalid value.');
-    }
-    result.add(item.trim());
-  }
-  return Set.unmodifiable(result);
-}
-
-String? _optionalString(Map<String, dynamic> json, String key) {
-  final value = json[key];
-  if (value == null) return null;
-  if (value is! String || value.trim().isEmpty) {
-    throw FormatException('$key must be a non-empty string.');
-  }
-  return value.trim();
-}
-
-String _requiredString(Map<String, dynamic> json, String key) {
-  final value = json[key];
-  if (value is! String || value.trim().isEmpty) {
-    throw FormatException('Missing required plugin field: $key');
-  }
-  return value.trim();
-}
-
-List<int> _parseVersion(String value, String field) {
-  final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)$').firstMatch(value);
-  if (match == null) throw FormatException('$field must use stable x.y.z version syntax.');
-  return [int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!)];
-}
-
-void _validateVersionRange(String value, String field) {
-  if (RegExp(r'^\d+\.x$').hasMatch(value)) return;
-  _parseVersion(value, field);
-}
-
-int _compareVersionRanges(String minimum, String maximum) {
-  final lower = _rangeLowerBound(minimum);
-  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final upperExclusive = [int.parse(maximum.split('.')[0]) + 1, 0, 0];
-    return _compareParts(lower, upperExclusive) < 0 ? -1 : 1;
-  }
-  return _compareParts(lower, _parseVersion(maximum, 'maximum version'));
-}
-
-List<int> _rangeLowerBound(String value) {
-  if (RegExp(r'^\d+\.x$').hasMatch(value)) {
-    return [int.parse(value.split('.')[0]), 0, 0];
-  }
-  return _parseVersion(value, 'version range');
-}
-
-bool michaelPluginVersionInRange({
-  required String current,
-  required String minimum,
-  String? maximum,
-}) {
-  final currentParts = _parseVersion(current, 'host version');
-  final minParts = _rangeLowerBound(minimum);
-  if (_compareParts(currentParts, minParts) < 0) return false;
-  if (maximum == null) return true;
-  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final major = int.parse(maximum.split('.')[0]);
-    return currentParts[0] < major + 1;
-  }
-  return _compareParts(currentParts, _parseVersion(maximum, 'maximum version')) <= 0;
-}
-
-int _compareParts(List<int> a, List<int> b) {
-  for (var i = 0; i < 3; i++) {
-    final comparison = a[i].compareTo(b[i]);
-    if (comparison != 0) return comparison;
-  }
-  return 0;
-}
-).hasMatch(publisherKeyId)) {
-      throw const FormatException('Plugin publisher identity is invalid.');
-    }
-
-    final host = json['host'];
-    if (host is! Map<String, dynamic>) {
-      throw const FormatException('Host compatibility is required.');
-    }
-    final minHostVersion = _requiredString(host, 'minVersion');
-    _parseVersion(minHostVersion, 'host.minVersion');
-    final maxHostVersion = _optionalString(host, 'maxVersion');
-    if (maxHostVersion != null) _validateVersionRange(maxHostVersion, 'host.maxVersion');
-    final minHostBuild = host['minBuild'];
-    if (minHostBuild != null && (minHostBuild is! int || minHostBuild < 1)) {
-      throw const FormatException('host.minBuild must be a positive integer.');
-    }
-    if (maxHostVersion != null && _compareVersionRanges(minHostVersion, maxHostVersion) > 0) {
-      throw const FormatException('host.maxVersion cannot be lower than host.minVersion.');
-    }
-
-    final api = json['api'];
-    if (api is! Map<String, dynamic>) {
-      throw const FormatException('Plugin API compatibility is required.');
-    }
-    final minHostApi = _requiredString(api, 'min');
-    _parseVersion(minHostApi, 'api.min');
-    final maxHostApi = _optionalString(api, 'max');
-    if (maxHostApi != null) _validateVersionRange(maxHostApi, 'api.max');
-    if (maxHostApi != null && _compareVersionRanges(minHostApi, maxHostApi) > 0) {
-      throw const FormatException('api.max cannot be lower than api.min.');
-    }
-
-    final entrypoint = _requiredString(json, 'entrypoint');
-    if (entrypoint.startsWith('/') ||
-        entrypoint.contains(r'\') ||
-        entrypoint.split('/').any((part) => part == '..' || part.isEmpty)) {
-      throw const FormatException('Plugin entrypoint must be a safe relative path.');
-    }
-
-    final permissions = _stringSet(json['permissions'], 'permissions');
-    final rawPlatforms = json['platforms'];
-    final platforms = <String, MichaelPluginPlatformSupport>{};
-    if (rawPlatforms != null) {
-      if (rawPlatforms is! Map<String, dynamic>) {
-        throw const FormatException('platforms must be an object.');
-      }
-      const platformNames = {'android', 'web', 'ios'};
-      for (final entry in rawPlatforms.entries) {
-        if (!platformNames.contains(entry.key) || entry.value is! Map<String, dynamic>) {
-          throw const FormatException('Unknown or invalid plugin platform declaration.');
-        }
-        final support = _requiredString(entry.value as Map<String, dynamic>, 'support');
-        final parsed = switch (support) {
-          'full' => MichaelPluginPlatformSupport.full,
-          'partial' => MichaelPluginPlatformSupport.partial,
-          'unsupported' => MichaelPluginPlatformSupport.unsupported,
-          _ => throw const FormatException('Invalid platform support value.'),
-        };
-        platforms[entry.key] = parsed;
-      }
-    }
-
-    final hardwareJson = json['hardware'];
-    if (hardwareJson != null && hardwareJson is! Map<String, dynamic>) {
-      throw const FormatException('hardware must be an object.');
-    }
-    final hardware = MichaelPluginHardwareDeclaration.fromJson(
-      hardwareJson as Map<String, dynamic>?,
-    );
-
-    final contributions = json['contributions'] as Map<String, dynamic>? ?? const {};
-    List<T> parseList<T>(String key, T Function(Map<String, dynamic>) parser) {
-      final values = contributions[key] as List<dynamic>? ?? const [];
-      return values.map((value) {
-        if (value is! Map<String, dynamic>) {
-          throw FormatException('Invalid $key contribution.');
-        }
-        return parser(value);
-      }).toList(growable: false);
-    }
-
-    final commands = parseList('commands', MichaelPluginCommand.fromJson);
-    final commandIds = <String>{};
-    for (final command in commands) {
-      if (!commandIds.add(command.id)) {
-        throw const FormatException('Duplicate plugin command id.');
-      }
-    }
-
-    return MichaelPluginManifest(
-      id: id,
-      name: _requiredString(json, 'name'),
-      version: version,
-      publisherId: publisherId,
-      publisherKeyId: publisherKeyId,
-      minHostVersion: minHostVersion,
-      maxHostVersion: maxHostVersion,
-      minHostBuild: minHostBuild as int?,
-      minHostApi: minHostApi,
-      maxHostApi: maxHostApi,
-      entrypoint: entrypoint,
-      permissions: permissions,
-      platforms: Map.unmodifiable(platforms),
-      hardware: hardware,
-      commands: commands,
-      homeContributions: parseList('home', MichaelPluginHomeContribution.fromJson),
-      settingsContributions: parseList('settings', MichaelPluginSettingContribution.fromJson),
-    );
-  }
-
-  static MichaelPluginManifest decode(String source) {
-    final decoded = jsonDecode(source);
-    if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Plugin manifest root must be a JSON object.');
-    }
-    return MichaelPluginManifest.fromJson(decoded);
-  }
-}
-
-Set<String> _stringSet(dynamic value, String field) {
-  if (value == null) return <String>{};
-  if (value is! List<dynamic>) throw FormatException('$field must be an array.');
-  final result = <String>{};
-  for (final item in value) {
-    if (item is! String || item.trim().isEmpty) {
-      throw FormatException('$field contains an invalid value.');
-    }
-    result.add(item.trim());
-  }
-  return Set.unmodifiable(result);
-}
-
-String? _optionalString(Map<String, dynamic> json, String key) {
-  final value = json[key];
-  if (value == null) return null;
-  if (value is! String || value.trim().isEmpty) {
-    throw FormatException('$key must be a non-empty string.');
-  }
-  return value.trim();
-}
-
-String _requiredString(Map<String, dynamic> json, String key) {
-  final value = json[key];
-  if (value is! String || value.trim().isEmpty) {
-    throw FormatException('Missing required plugin field: $key');
-  }
-  return value.trim();
-}
-
-List<int> _parseVersion(String value, String field) {
-  final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)$').firstMatch(value);
-  if (match == null) throw FormatException('$field must use stable x.y.z version syntax.');
-  return [int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!)];
-}
-
-void _validateVersionRange(String value, String field) {
-  if (RegExp(r'^\d+\.x$').hasMatch(value)) return;
-  _parseVersion(value, field);
-}
-
-int _compareVersionRanges(String minimum, String maximum) {
-  final lower = _rangeLowerBound(minimum);
-  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final upperExclusive = [int.parse(maximum.split('.')[0]) + 1, 0, 0];
-    return _compareParts(lower, upperExclusive) < 0 ? -1 : 1;
-  }
-  return _compareParts(lower, _parseVersion(maximum, 'maximum version'));
-}
-
-List<int> _rangeLowerBound(String value) {
-  if (RegExp(r'^\d+\.x$').hasMatch(value)) {
-    return [int.parse(value.split('.')[0]), 0, 0];
-  }
-  return _parseVersion(value, 'version range');
-}
-
-bool michaelPluginVersionInRange({
-  required String current,
-  required String minimum,
-  String? maximum,
-}) {
-  final currentParts = _parseVersion(current, 'host version');
-  final minParts = _rangeLowerBound(minimum);
-  if (_compareParts(currentParts, minParts) < 0) return false;
-  if (maximum == null) return true;
-  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final major = int.parse(maximum.split('.')[0]);
-    return currentParts[0] < major + 1;
-  }
-  return _compareParts(currentParts, _parseVersion(maximum, 'maximum version')) <= 0;
-}
-
-int _compareParts(List<int> a, List<int> b) {
-  for (var i = 0; i < 3; i++) {
-    final comparison = a[i].compareTo(b[i]);
-    if (comparison != 0) return comparison;
-  }
-  return 0;
-}
-).hasMatch(id)) {
-      throw const FormatException('Plugin id must be a reverse-domain identifier.');
-    }
-
-    final version = _requiredString(json, 'version');
-    if (!RegExp(r'^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$').hasMatch(version)) {
-      throw const FormatException('Plugin version must be semantic versioning.');
-    }
-
-    final publisher = json['publisher'];
-    if (publisher is! Map<String, dynamic>) {
-      throw const FormatException('Plugin publisher identity is required.');
-    }
-    final publisherId = _requiredString(publisher, 'id');
-    final publisherKeyId = _requiredString(publisher, 'keyId');
-    if (publisherId.length > 128 ||
-        !RegExp(r'^[a-zA-Z0-9]+(\.[a-zA-Z0-9_-]+){1,}
-
-    final host = json['host'];
-    if (host is! Map<String, dynamic>) {
-      throw const FormatException('Host compatibility is required.');
-    }
-    final minHostVersion = _requiredString(host, 'minVersion');
-    _parseVersion(minHostVersion, 'host.minVersion');
-    final maxHostVersion = _optionalString(host, 'maxVersion');
-    if (maxHostVersion != null) _validateVersionRange(maxHostVersion, 'host.maxVersion');
-    final minHostBuild = host['minBuild'];
-    if (minHostBuild != null && (minHostBuild is! int || minHostBuild < 1)) {
-      throw const FormatException('host.minBuild must be a positive integer.');
-    }
-    if (maxHostVersion != null && _compareVersionRanges(minHostVersion, maxHostVersion) > 0) {
-      throw const FormatException('host.maxVersion cannot be lower than host.minVersion.');
-    }
-
-    final api = json['api'];
-    if (api is! Map<String, dynamic>) {
-      throw const FormatException('Plugin API compatibility is required.');
-    }
-    final minHostApi = _requiredString(api, 'min');
-    _parseVersion(minHostApi, 'api.min');
-    final maxHostApi = _optionalString(api, 'max');
-    if (maxHostApi != null) _validateVersionRange(maxHostApi, 'api.max');
-    if (maxHostApi != null && _compareVersionRanges(minHostApi, maxHostApi) > 0) {
-      throw const FormatException('api.max cannot be lower than api.min.');
-    }
-
-    final entrypoint = _requiredString(json, 'entrypoint');
-    if (entrypoint.startsWith('/') ||
-        entrypoint.contains(r'\') ||
-        entrypoint.split('/').any((part) => part == '..' || part.isEmpty)) {
-      throw const FormatException('Plugin entrypoint must be a safe relative path.');
-    }
-
-    final permissions = _stringSet(json['permissions'], 'permissions');
-    final rawPlatforms = json['platforms'];
-    final platforms = <String, MichaelPluginPlatformSupport>{};
-    if (rawPlatforms != null) {
-      if (rawPlatforms is! Map<String, dynamic>) {
-        throw const FormatException('platforms must be an object.');
-      }
-      const platformNames = {'android', 'web', 'ios'};
-      for (final entry in rawPlatforms.entries) {
-        if (!platformNames.contains(entry.key) || entry.value is! Map<String, dynamic>) {
-          throw const FormatException('Unknown or invalid plugin platform declaration.');
-        }
-        final support = _requiredString(entry.value as Map<String, dynamic>, 'support');
-        final parsed = switch (support) {
-          'full' => MichaelPluginPlatformSupport.full,
-          'partial' => MichaelPluginPlatformSupport.partial,
-          'unsupported' => MichaelPluginPlatformSupport.unsupported,
-          _ => throw const FormatException('Invalid platform support value.'),
-        };
-        platforms[entry.key] = parsed;
-      }
-    }
-
-    final hardwareJson = json['hardware'];
-    if (hardwareJson != null && hardwareJson is! Map<String, dynamic>) {
-      throw const FormatException('hardware must be an object.');
-    }
-    final hardware = MichaelPluginHardwareDeclaration.fromJson(
-      hardwareJson as Map<String, dynamic>?,
-    );
-
-    final contributions = json['contributions'] as Map<String, dynamic>? ?? const {};
-    List<T> parseList<T>(String key, T Function(Map<String, dynamic>) parser) {
-      final values = contributions[key] as List<dynamic>? ?? const [];
-      return values.map((value) {
-        if (value is! Map<String, dynamic>) {
-          throw FormatException('Invalid $key contribution.');
-        }
-        return parser(value);
-      }).toList(growable: false);
-    }
-
-    final commands = parseList('commands', MichaelPluginCommand.fromJson);
-    final commandIds = <String>{};
-    for (final command in commands) {
-      if (!commandIds.add(command.id)) {
-        throw const FormatException('Duplicate plugin command id.');
-      }
-    }
-
-    return MichaelPluginManifest(
-      id: id,
-      name: _requiredString(json, 'name'),
-      version: version,
-      publisherId: publisherId,
-      publisherKeyId: publisherKeyId,
-      minHostVersion: minHostVersion,
-      maxHostVersion: maxHostVersion,
-      minHostBuild: minHostBuild as int?,
-      minHostApi: minHostApi,
-      maxHostApi: maxHostApi,
-      entrypoint: entrypoint,
-      permissions: permissions,
-      platforms: Map.unmodifiable(platforms),
-      hardware: hardware,
-      commands: commands,
-      homeContributions: parseList('home', MichaelPluginHomeContribution.fromJson),
-      settingsContributions: parseList('settings', MichaelPluginSettingContribution.fromJson),
-    );
-  }
-
-  static MichaelPluginManifest decode(String source) {
-    final decoded = jsonDecode(source);
-    if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Plugin manifest root must be a JSON object.');
-    }
-    return MichaelPluginManifest.fromJson(decoded);
-  }
-}
-
-Set<String> _stringSet(dynamic value, String field) {
-  if (value == null) return <String>{};
-  if (value is! List<dynamic>) throw FormatException('$field must be an array.');
-  final result = <String>{};
-  for (final item in value) {
-    if (item is! String || item.trim().isEmpty) {
-      throw FormatException('$field contains an invalid value.');
-    }
-    result.add(item.trim());
-  }
-  return Set.unmodifiable(result);
-}
-
-String? _optionalString(Map<String, dynamic> json, String key) {
-  final value = json[key];
-  if (value == null) return null;
-  if (value is! String || value.trim().isEmpty) {
-    throw FormatException('$key must be a non-empty string.');
-  }
-  return value.trim();
-}
-
-String _requiredString(Map<String, dynamic> json, String key) {
-  final value = json[key];
-  if (value is! String || value.trim().isEmpty) {
-    throw FormatException('Missing required plugin field: $key');
-  }
-  return value.trim();
-}
-
-List<int> _parseVersion(String value, String field) {
-  final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)$').firstMatch(value);
-  if (match == null) throw FormatException('$field must use stable x.y.z version syntax.');
-  return [int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!)];
-}
-
-void _validateVersionRange(String value, String field) {
-  if (RegExp(r'^\d+\.x$').hasMatch(value)) return;
-  _parseVersion(value, field);
-}
-
-int _compareVersionRanges(String minimum, String maximum) {
-  final lower = _rangeLowerBound(minimum);
-  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final upperExclusive = [int.parse(maximum.split('.')[0]) + 1, 0, 0];
-    return _compareParts(lower, upperExclusive) < 0 ? -1 : 1;
-  }
-  return _compareParts(lower, _parseVersion(maximum, 'maximum version'));
-}
-
-List<int> _rangeLowerBound(String value) {
-  if (RegExp(r'^\d+\.x$').hasMatch(value)) {
-    return [int.parse(value.split('.')[0]), 0, 0];
-  }
-  return _parseVersion(value, 'version range');
-}
-
-bool michaelPluginVersionInRange({
-  required String current,
-  required String minimum,
-  String? maximum,
-}) {
-  final currentParts = _parseVersion(current, 'host version');
-  final minParts = _rangeLowerBound(minimum);
-  if (_compareParts(currentParts, minParts) < 0) return false;
-  if (maximum == null) return true;
-  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final major = int.parse(maximum.split('.')[0]);
-    return currentParts[0] < major + 1;
-  }
-  return _compareParts(currentParts, _parseVersion(maximum, 'maximum version')) <= 0;
-}
-
-int _compareParts(List<int> a, List<int> b) {
-  for (var i = 0; i < 3; i++) {
-    final comparison = a[i].compareTo(b[i]);
-    if (comparison != 0) return comparison;
-  }
-  return 0;
-}
-).hasMatch(publisherId) ||
-        !RegExp(r'^[A-Za-z0-9._-]{1,64}
-
-    final host = json['host'];
-    if (host is! Map<String, dynamic>) {
-      throw const FormatException('Host compatibility is required.');
-    }
-    final minHostVersion = _requiredString(host, 'minVersion');
-    _parseVersion(minHostVersion, 'host.minVersion');
-    final maxHostVersion = _optionalString(host, 'maxVersion');
-    if (maxHostVersion != null) _validateVersionRange(maxHostVersion, 'host.maxVersion');
-    final minHostBuild = host['minBuild'];
-    if (minHostBuild != null && (minHostBuild is! int || minHostBuild < 1)) {
-      throw const FormatException('host.minBuild must be a positive integer.');
-    }
-    if (maxHostVersion != null && _compareVersionRanges(minHostVersion, maxHostVersion) > 0) {
-      throw const FormatException('host.maxVersion cannot be lower than host.minVersion.');
-    }
-
-    final api = json['api'];
-    if (api is! Map<String, dynamic>) {
-      throw const FormatException('Plugin API compatibility is required.');
-    }
-    final minHostApi = _requiredString(api, 'min');
-    _parseVersion(minHostApi, 'api.min');
-    final maxHostApi = _optionalString(api, 'max');
-    if (maxHostApi != null) _validateVersionRange(maxHostApi, 'api.max');
-    if (maxHostApi != null && _compareVersionRanges(minHostApi, maxHostApi) > 0) {
-      throw const FormatException('api.max cannot be lower than api.min.');
-    }
-
-    final entrypoint = _requiredString(json, 'entrypoint');
-    if (entrypoint.startsWith('/') ||
-        entrypoint.contains(r'\') ||
-        entrypoint.split('/').any((part) => part == '..' || part.isEmpty)) {
-      throw const FormatException('Plugin entrypoint must be a safe relative path.');
-    }
-
-    final permissions = _stringSet(json['permissions'], 'permissions');
-    final rawPlatforms = json['platforms'];
-    final platforms = <String, MichaelPluginPlatformSupport>{};
-    if (rawPlatforms != null) {
-      if (rawPlatforms is! Map<String, dynamic>) {
-        throw const FormatException('platforms must be an object.');
-      }
-      const platformNames = {'android', 'web', 'ios'};
-      for (final entry in rawPlatforms.entries) {
-        if (!platformNames.contains(entry.key) || entry.value is! Map<String, dynamic>) {
-          throw const FormatException('Unknown or invalid plugin platform declaration.');
-        }
-        final support = _requiredString(entry.value as Map<String, dynamic>, 'support');
-        final parsed = switch (support) {
-          'full' => MichaelPluginPlatformSupport.full,
-          'partial' => MichaelPluginPlatformSupport.partial,
-          'unsupported' => MichaelPluginPlatformSupport.unsupported,
-          _ => throw const FormatException('Invalid platform support value.'),
-        };
-        platforms[entry.key] = parsed;
-      }
-    }
-
-    final hardwareJson = json['hardware'];
-    if (hardwareJson != null && hardwareJson is! Map<String, dynamic>) {
-      throw const FormatException('hardware must be an object.');
-    }
-    final hardware = MichaelPluginHardwareDeclaration.fromJson(
-      hardwareJson as Map<String, dynamic>?,
-    );
-
-    final contributions = json['contributions'] as Map<String, dynamic>? ?? const {};
-    List<T> parseList<T>(String key, T Function(Map<String, dynamic>) parser) {
-      final values = contributions[key] as List<dynamic>? ?? const [];
-      return values.map((value) {
-        if (value is! Map<String, dynamic>) {
-          throw FormatException('Invalid $key contribution.');
-        }
-        return parser(value);
-      }).toList(growable: false);
-    }
-
-    final commands = parseList('commands', MichaelPluginCommand.fromJson);
-    final commandIds = <String>{};
-    for (final command in commands) {
-      if (!commandIds.add(command.id)) {
-        throw const FormatException('Duplicate plugin command id.');
-      }
-    }
-
-    return MichaelPluginManifest(
-      id: id,
-      name: _requiredString(json, 'name'),
-      version: version,
-      publisherId: publisherId,
-      publisherKeyId: publisherKeyId,
-      minHostVersion: minHostVersion,
-      maxHostVersion: maxHostVersion,
-      minHostBuild: minHostBuild as int?,
-      minHostApi: minHostApi,
-      maxHostApi: maxHostApi,
-      entrypoint: entrypoint,
-      permissions: permissions,
-      platforms: Map.unmodifiable(platforms),
-      hardware: hardware,
-      commands: commands,
-      homeContributions: parseList('home', MichaelPluginHomeContribution.fromJson),
-      settingsContributions: parseList('settings', MichaelPluginSettingContribution.fromJson),
-    );
-  }
-
-  static MichaelPluginManifest decode(String source) {
-    final decoded = jsonDecode(source);
-    if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Plugin manifest root must be a JSON object.');
-    }
-    return MichaelPluginManifest.fromJson(decoded);
-  }
-}
-
-Set<String> _stringSet(dynamic value, String field) {
-  if (value == null) return <String>{};
-  if (value is! List<dynamic>) throw FormatException('$field must be an array.');
-  final result = <String>{};
-  for (final item in value) {
-    if (item is! String || item.trim().isEmpty) {
-      throw FormatException('$field contains an invalid value.');
-    }
-    result.add(item.trim());
-  }
-  return Set.unmodifiable(result);
-}
-
-String? _optionalString(Map<String, dynamic> json, String key) {
-  final value = json[key];
-  if (value == null) return null;
-  if (value is! String || value.trim().isEmpty) {
-    throw FormatException('$key must be a non-empty string.');
-  }
-  return value.trim();
-}
-
-String _requiredString(Map<String, dynamic> json, String key) {
-  final value = json[key];
-  if (value is! String || value.trim().isEmpty) {
-    throw FormatException('Missing required plugin field: $key');
-  }
-  return value.trim();
-}
-
-List<int> _parseVersion(String value, String field) {
-  final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)$').firstMatch(value);
-  if (match == null) throw FormatException('$field must use stable x.y.z version syntax.');
-  return [int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!)];
-}
-
-void _validateVersionRange(String value, String field) {
-  if (RegExp(r'^\d+\.x$').hasMatch(value)) return;
-  _parseVersion(value, field);
-}
-
-int _compareVersionRanges(String minimum, String maximum) {
-  final lower = _rangeLowerBound(minimum);
-  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final upperExclusive = [int.parse(maximum.split('.')[0]) + 1, 0, 0];
-    return _compareParts(lower, upperExclusive) < 0 ? -1 : 1;
-  }
-  return _compareParts(lower, _parseVersion(maximum, 'maximum version'));
-}
-
-List<int> _rangeLowerBound(String value) {
-  if (RegExp(r'^\d+\.x$').hasMatch(value)) {
-    return [int.parse(value.split('.')[0]), 0, 0];
-  }
-  return _parseVersion(value, 'version range');
-}
-
-bool michaelPluginVersionInRange({
-  required String current,
-  required String minimum,
-  String? maximum,
-}) {
-  final currentParts = _parseVersion(current, 'host version');
-  final minParts = _rangeLowerBound(minimum);
-  if (_compareParts(currentParts, minParts) < 0) return false;
-  if (maximum == null) return true;
-  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final major = int.parse(maximum.split('.')[0]);
-    return currentParts[0] < major + 1;
-  }
-  return _compareParts(currentParts, _parseVersion(maximum, 'maximum version')) <= 0;
-}
-
-int _compareParts(List<int> a, List<int> b) {
-  for (var i = 0; i < 3; i++) {
-    final comparison = a[i].compareTo(b[i]);
-    if (comparison != 0) return comparison;
-  }
-  return 0;
-}
-).hasMatch(publisherKeyId)) {
-      throw const FormatException('Plugin publisher identity is invalid.');
-    }
-
-    final host = json['host'];
-    if (host is! Map<String, dynamic>) {
-      throw const FormatException('Host compatibility is required.');
-    }
-    final minHostVersion = _requiredString(host, 'minVersion');
-    _parseVersion(minHostVersion, 'host.minVersion');
-    final maxHostVersion = _optionalString(host, 'maxVersion');
-    if (maxHostVersion != null) _validateVersionRange(maxHostVersion, 'host.maxVersion');
-    final minHostBuild = host['minBuild'];
-    if (minHostBuild != null && (minHostBuild is! int || minHostBuild < 1)) {
-      throw const FormatException('host.minBuild must be a positive integer.');
-    }
-    if (maxHostVersion != null && _compareVersionRanges(minHostVersion, maxHostVersion) > 0) {
-      throw const FormatException('host.maxVersion cannot be lower than host.minVersion.');
-    }
-
-    final api = json['api'];
-    if (api is! Map<String, dynamic>) {
-      throw const FormatException('Plugin API compatibility is required.');
-    }
-    final minHostApi = _requiredString(api, 'min');
-    _parseVersion(minHostApi, 'api.min');
-    final maxHostApi = _optionalString(api, 'max');
-    if (maxHostApi != null) _validateVersionRange(maxHostApi, 'api.max');
-    if (maxHostApi != null && _compareVersionRanges(minHostApi, maxHostApi) > 0) {
-      throw const FormatException('api.max cannot be lower than api.min.');
-    }
-
-    final entrypoint = _requiredString(json, 'entrypoint');
-    if (entrypoint.startsWith('/') ||
-        entrypoint.contains(r'\') ||
-        entrypoint.split('/').any((part) => part == '..' || part.isEmpty)) {
-      throw const FormatException('Plugin entrypoint must be a safe relative path.');
-    }
-
-    final permissions = _stringSet(json['permissions'], 'permissions');
-    final rawPlatforms = json['platforms'];
-    final platforms = <String, MichaelPluginPlatformSupport>{};
-    if (rawPlatforms != null) {
-      if (rawPlatforms is! Map<String, dynamic>) {
-        throw const FormatException('platforms must be an object.');
-      }
-      const platformNames = {'android', 'web', 'ios'};
-      for (final entry in rawPlatforms.entries) {
-        if (!platformNames.contains(entry.key) || entry.value is! Map<String, dynamic>) {
-          throw const FormatException('Unknown or invalid plugin platform declaration.');
-        }
-        final support = _requiredString(entry.value as Map<String, dynamic>, 'support');
-        final parsed = switch (support) {
-          'full' => MichaelPluginPlatformSupport.full,
-          'partial' => MichaelPluginPlatformSupport.partial,
-          'unsupported' => MichaelPluginPlatformSupport.unsupported,
-          _ => throw const FormatException('Invalid platform support value.'),
-        };
-        platforms[entry.key] = parsed;
-      }
-    }
-
-    final hardwareJson = json['hardware'];
-    if (hardwareJson != null && hardwareJson is! Map<String, dynamic>) {
-      throw const FormatException('hardware must be an object.');
-    }
-    final hardware = MichaelPluginHardwareDeclaration.fromJson(
-      hardwareJson as Map<String, dynamic>?,
-    );
-
-    final contributions = json['contributions'] as Map<String, dynamic>? ?? const {};
-    List<T> parseList<T>(String key, T Function(Map<String, dynamic>) parser) {
-      final values = contributions[key] as List<dynamic>? ?? const [];
-      return values.map((value) {
-        if (value is! Map<String, dynamic>) {
-          throw FormatException('Invalid $key contribution.');
-        }
-        return parser(value);
-      }).toList(growable: false);
-    }
-
-    final commands = parseList('commands', MichaelPluginCommand.fromJson);
-    final commandIds = <String>{};
-    for (final command in commands) {
-      if (!commandIds.add(command.id)) {
-        throw const FormatException('Duplicate plugin command id.');
-      }
-    }
-
-    return MichaelPluginManifest(
-      id: id,
-      name: _requiredString(json, 'name'),
-      version: version,
-      publisherId: publisherId,
-      publisherKeyId: publisherKeyId,
-      minHostVersion: minHostVersion,
-      maxHostVersion: maxHostVersion,
-      minHostBuild: minHostBuild as int?,
-      minHostApi: minHostApi,
-      maxHostApi: maxHostApi,
-      entrypoint: entrypoint,
-      permissions: permissions,
-      platforms: Map.unmodifiable(platforms),
-      hardware: hardware,
-      commands: commands,
-      homeContributions: parseList('home', MichaelPluginHomeContribution.fromJson),
-      settingsContributions: parseList('settings', MichaelPluginSettingContribution.fromJson),
-    );
-  }
-
-  static MichaelPluginManifest decode(String source) {
-    final decoded = jsonDecode(source);
-    if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Plugin manifest root must be a JSON object.');
-    }
-    return MichaelPluginManifest.fromJson(decoded);
-  }
-}
-
-Set<String> _stringSet(dynamic value, String field) {
-  if (value == null) return <String>{};
-  if (value is! List<dynamic>) throw FormatException('$field must be an array.');
-  final result = <String>{};
-  for (final item in value) {
-    if (item is! String || item.trim().isEmpty) {
-      throw FormatException('$field contains an invalid value.');
-    }
-    result.add(item.trim());
-  }
-  return Set.unmodifiable(result);
-}
-
-String? _optionalString(Map<String, dynamic> json, String key) {
-  final value = json[key];
-  if (value == null) return null;
-  if (value is! String || value.trim().isEmpty) {
-    throw FormatException('$key must be a non-empty string.');
-  }
-  return value.trim();
-}
-
-String _requiredString(Map<String, dynamic> json, String key) {
-  final value = json[key];
-  if (value is! String || value.trim().isEmpty) {
-    throw FormatException('Missing required plugin field: $key');
-  }
-  return value.trim();
-}
-
-List<int> _parseVersion(String value, String field) {
-  final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)$').firstMatch(value);
-  if (match == null) throw FormatException('$field must use stable x.y.z version syntax.');
-  return [int.parse(match[1]!), int.parse(match[2]!), int.parse(match[3]!)];
-}
-
-void _validateVersionRange(String value, String field) {
-  if (RegExp(r'^\d+\.x$').hasMatch(value)) return;
-  _parseVersion(value, field);
-}
-
-int _compareVersionRanges(String minimum, String maximum) {
-  final lower = _rangeLowerBound(minimum);
-  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final upperExclusive = [int.parse(maximum.split('.')[0]) + 1, 0, 0];
-    return _compareParts(lower, upperExclusive) < 0 ? -1 : 1;
-  }
-  return _compareParts(lower, _parseVersion(maximum, 'maximum version'));
-}
-
-List<int> _rangeLowerBound(String value) {
-  if (RegExp(r'^\d+\.x$').hasMatch(value)) {
-    return [int.parse(value.split('.')[0]), 0, 0];
-  }
-  return _parseVersion(value, 'version range');
-}
-
-bool michaelPluginVersionInRange({
-  required String current,
-  required String minimum,
-  String? maximum,
-}) {
-  final currentParts = _parseVersion(current, 'host version');
-  final minParts = _rangeLowerBound(minimum);
-  if (_compareParts(currentParts, minParts) < 0) return false;
-  if (maximum == null) return true;
-  if (RegExp(r'^\d+\.x$').hasMatch(maximum)) {
-    final major = int.parse(maximum.split('.')[0]);
-    return currentParts[0] < major + 1;
-  }
-  return _compareParts(currentParts, _parseVersion(maximum, 'maximum version')) <= 0;
+  return _compareParts(
+    currentParts,
+    _parseVersion(maximum, 'maximum version'),
+  ) <= 0;
 }
 
 int _compareParts(List<int> a, List<int> b) {
