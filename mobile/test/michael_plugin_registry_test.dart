@@ -55,8 +55,8 @@ void main() {
       expect(manifest.homeContributions.single.title, 'وضعیت فوتبال');
       expect(manifest.settingsContributions.single.label, 'رنگ توپ');
       expect(manifest.platforms['web'], MichaelPluginPlatformSupport.partial);
-      expect(manifest.hardware.required, contains('camera.capture'));
-      expect(manifest.hardware.optional, contains('sensors.gyroscope'));
+      expect(manifest.hardware.requiredCapabilities, contains('camera.capture'));
+      expect(manifest.hardware.optionalCapabilities, contains('sensors.gyroscope'));
     });
 
     test('rejects unsafe entrypoints', () {
