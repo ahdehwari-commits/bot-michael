@@ -1,7 +1,11 @@
-/* Browser hardware inventory for Michael Web Lab. No permission prompts are issued here. */
+/* Browser capability broker adapter for Michael Web Lab.
+ * All prompts are host-owned and must be triggered from a user gesture.
+ */
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
+  const GRANTS='michael_web_plugin_capability_grants_v1';
+  const resources=new Map();
   const labels={
     'camera.capture':'دوربین','microphone.capture':'میکروفون','speaker.playback':'بلندگو / گفتار',
     'sensors.accelerometer':'شتاب‌سنج','sensors.gyroscope':'ژیروسکوپ','sensors.magnetometer':'قطب‌نما',
@@ -10,21 +14,21 @@
     'device.flashlight':'چراغ‌قوه','device.vibration':'لرزش','device.battery.read':'وضعیت باتری',
     'security.biometric.prompt':'تأیید زیست‌سنجی سیستم‌عامل'
   };
-  function state(id){
+  function inspect(id){
     const n=navigator;
     switch(id){
-      case 'camera.capture': return n.mediaDevices?.getUserMedia?'permission_required':'unsupported';
-      case 'microphone.capture': return n.mediaDevices?.getUserMedia?'permission_required':'unsupported';
+      case 'camera.capture': case 'microphone.capture': return n.mediaDevices?.getUserMedia?'permission_required':'unsupported';
       case 'speaker.playback': return 'speechSynthesis' in window?'available':'unsupported';
       case 'sensors.accelerometer': return ('DeviceMotionEvent' in window||'Accelerometer' in window)?'permission_required':'unsupported';
       case 'sensors.gyroscope': return ('DeviceOrientationEvent' in window||'Gyroscope' in window)?'permission_required':'unsupported';
       case 'sensors.magnetometer': return 'Magnetometer' in window?'permission_required':'unsupported';
-      case 'location.approximate': case 'location.precise': return n.geolocation?'permission_required':'unsupported';
+      case 'location.approximate': return n.geolocation?'permission_required':'unsupported';
+      case 'location.precise': return 'unsupported';
       case 'bluetooth.scan': case 'bluetooth.connect': return n.bluetooth?.requestDevice?'permission_required':'unsupported';
       case 'device.flashlight': return 'unsupported';
       case 'device.vibration': return typeof n.vibrate==='function'?'available':'unsupported';
       case 'device.battery.read': return n.getBattery?'available':'unsupported';
-      case 'security.biometric.prompt': return window.PublicKeyCredential?'permission_required':'unsupported';
+      case 'security.biometric.prompt': return 'unsupported';
       default:return 'unsupported';
     }
   }
@@ -34,20 +38,101 @@
   function render(){
     const host=$('hardwareInventory');if(!host)return;
     host.replaceChildren();
-    const ids=Object.keys(labels);
-    for(const id of ids){
+    for(const id of Object.keys(labels)){
       const row=document.createElement('div');row.className='status hardware-row';
       const name=document.createElement('span');name.textContent=labels[id]+' · '+id;
-      const value=state(id);const status=document.createElement('strong');status.textContent=labelState(value);
-      status.className='hardware-state '+(value==='available'?'ok':value==='permission_required'?'pending':'muted');
+      const value=inspect(id),status=document.createElement('strong');
+      status.textContent=labelState(value);status.className='hardware-state '+(value==='available'?'ok':value==='permission_required'?'pending':'muted');
       row.append(name,status);host.append(row);
     }
     const ios=!('bluetooth' in navigator);
     $('hardwareNote').textContent=ios
-      ?'این مرورگر API بلوتوث وب را ارائه نمی‌کند؛ در Safari آیفون افزونه‌ها نباید به Web Bluetooth متکی باشند. برای BLE واقعی به میزبان بومی iOS نیاز است.'
-      :'این فهرست فقط وجود APIهای مرورگر را بررسی می‌کند؛ موجودبودن API به معنی اجازه کاربر یا کارکرد واقعی حسگر نیست. مجوزها فقط هنگام استفاده و با اقدام کاربر درخواست می‌شوند.';
+      ?'Safari آیفون Web Bluetooth ارائه نمی‌کند؛ برای BLE واقعی و کنترل ربات به میزبان بومی iOS و CoreBluetooth نیاز است. مکان دقیق و زیست‌سنجی نیز در این میزبان وب عمومی ارائه نمی‌شوند.'
+      :'این فهرست فقط وجود API مرورگر را بررسی می‌کند؛ اجازه و کارکرد واقعی سخت‌افزار جداگانه و هنگام استفاده بررسی می‌شود.';
+    renderActivity();
   }
-  function init(){if($('hardwareRefresh'))$('hardwareRefresh').addEventListener('click',render);render();}
+  function renderActivity(){
+    const active=[];
+    for(const [pluginId,items] of resources.entries())for(const [id,resource] of items.entries())
+      if(resource.stream||resource.device||resource.listener)active.push(pluginId+' · '+id);
+    const box=$('hardwareActivity');
+    if(box){box.hidden=!active.length;box.textContent=active.length?'دسترسی فعال: '+active.join('، '):'';}
+  }
+  function grants(){try{return JSON.parse(localStorage.getItem(GRANTS)||'{}');}catch{return {};}}
+  function saveGrants(value){localStorage.setItem(GRANTS,JSON.stringify(value));}
+  async function request(manifest,id){
+    const supported=manifest?.platforms?.web?.support;
+    if(!['full','partial'].includes(supported))return {state:'unsupported',detail:'Plugin has no web support.'};
+    const hw=manifest.hardware||{required:[],optional:[],useCases:{}};
+    if(!hw.required?.includes(id)&&!hw.optional?.includes(id))return {state:'not_declared'};
+    const useCase=hw.useCases?.[id];
+    if(typeof useCase!=='string'||!useCase.trim())return {state:'not_declared'};
+    const current=inspect(id);
+    if(current==='unsupported')return {state:'unsupported'};
+    const key=manifest.id+'|'+id,stored=grants();
+    if(!stored[key]){
+      if(!window.confirm('افزونه «'+manifest.name+'» برای این هدف درخواست دسترسی دارد:\n'+useCase+'\n\nاجازه می‌دهی؟'))
+        return {state:'denied',detail:'user_consent_denied'};
+      stored[key]=true;saveGrants(stored);
+    }
+    let pluginResources=resources.get(manifest.id);
+    if(!pluginResources){pluginResources=new Map();resources.set(manifest.id,pluginResources);}
+    try{
+      if(id==='camera.capture'||id==='microphone.capture'){
+        const stream=await navigator.mediaDevices.getUserMedia({
+          video:id==='camera.capture'?{facingMode:{ideal:'environment'}}:false,
+          audio:id==='microphone.capture'?true:false
+        });
+        const previous=pluginResources.get(id);
+        previous?.stream?.getTracks().forEach(t=>t.stop());
+        pluginResources.set(id,{stream});
+      }else if(id==='location.approximate'){
+        await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(
+          ()=>resolve(),error=>reject(error),{enableHighAccuracy:false,timeout:12000,maximumAge:0}
+        ));
+      }else if(id==='bluetooth.scan'||id==='bluetooth.connect'){
+        const device=await navigator.bluetooth.requestDevice({acceptAllDevices:true});
+        pluginResources.set(id,{device});
+      }else if(id==='sensors.accelerometer'||id==='sensors.gyroscope'){
+        const EventType=id==='sensors.accelerometer'?window.DeviceMotionEvent:window.DeviceOrientationEvent;
+        if(EventType&&typeof EventType.requestPermission==='function'){
+          const permission=await EventType.requestPermission();
+          if(permission!=='granted')return {state:'denied'};
+        }
+      }else if(id==='sensors.magnetometer'){
+        const sensor=new Magnetometer();sensor.start();sensor.stop();
+      }
+      renderActivity();
+      return {state:'available'};
+    }catch(error){
+      const name=error?.name||'';
+      if(name==='NotAllowedError'||name==='SecurityError')return {state:'denied',detail:name};
+      if(name==='NotFoundError'||name==='NotReadableError')return {state:'unavailable',detail:name};
+      if(name==='NotSupportedError')return {state:'unsupported',detail:name};
+      return {state:'unavailable',detail:error?.message||String(error)};
+    }
+  }
+  async function releasePluginResources(pluginId){
+    const items=resources.get(pluginId);
+    if(items)for(const item of items.values()){
+      item.stream?.getTracks().forEach(track=>track.stop());
+      if(item.device?.gatt?.connected)item.device.gatt.disconnect();
+      if(item.listener)item.listener();
+    }
+    resources.delete(pluginId);renderActivity();
+  }
+  function revokePluginGrants(pluginId){
+    const all=grants();
+    for(const key of Object.keys(all))if(key.startsWith(pluginId+'|'))delete all[key];
+    saveGrants(all);
+  }
+  function init(){
+    $('hardwareRefresh')?.addEventListener('click',render);
+    $('hardwareStopAll')?.addEventListener('click',async()=>{
+      for(const id of [...resources.keys()])await releasePluginResources(id);
+    });
+    render();
+  }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-  window.MichaelWebCapabilities={refresh:render,getState:state};
+  window.MichaelWebCapabilities={refresh:render,inspect,request,releasePluginResources,revokePluginGrants};
 })();
