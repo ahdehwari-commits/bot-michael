@@ -101,12 +101,17 @@
         }
       }else if(id==='sensors.magnetometer'){
         const sensor=new Magnetometer();sensor.start();sensor.stop();
+      }else if(id==='device.vibration'){
+        navigator.vibrate?.(12);
+      }else if(id==='device.battery.read'){
+        await navigator.getBattery();
       }
       renderActivity();
       return {state:'available'};
     }catch(error){
       const name=error?.name||'';
       if(name==='NotAllowedError'||name==='SecurityError')return {state:'denied',detail:name};
+      if(name==='NotFoundError'&&(id==='bluetooth.scan'||id==='bluetooth.connect'))return {state:'denied',detail:'user_cancelled'};
       if(name==='NotFoundError'||name==='NotReadableError')return {state:'unavailable',detail:name};
       if(name==='NotSupportedError')return {state:'unsupported',detail:name};
       return {state:'unavailable',detail:error?.message||String(error)};
@@ -121,16 +126,22 @@
     }
     resources.delete(pluginId);renderActivity();
   }
-  function revokePluginGrants(pluginId){
+  async function revokePluginGrants(pluginId){
+    await releasePluginResources(pluginId);
     const all=grants();
     for(const key of Object.keys(all))if(key.startsWith(pluginId+'|'))delete all[key];
     saveGrants(all);
   }
+  async function stopAll(){
+    for(const id of [...resources.keys()])await releasePluginResources(id);
+  }
   function init(){
     $('hardwareRefresh')?.addEventListener('click',render);
     $('hardwareStopAll')?.addEventListener('click',async()=>{
-      for(const id of [...resources.keys()])await releasePluginResources(id);
+      await stopAll();
     });
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAll();});
+    window.addEventListener('pagehide',stopAll);
     render();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
