@@ -129,6 +129,8 @@ class MichaelPluginManifest {
     required this.id,
     required this.name,
     required this.version,
+    required this.publisherId,
+    required this.publisherKeyId,
     required this.minHostVersion,
     required this.maxHostVersion,
     required this.minHostBuild,
@@ -146,6 +148,8 @@ class MichaelPluginManifest {
   final String id;
   final String name;
   final String version;
+  final String publisherId;
+  final String publisherKeyId;
   final String minHostVersion;
   final String? maxHostVersion;
   final int? minHostBuild;
@@ -173,6 +177,13 @@ class MichaelPluginManifest {
     if (!RegExp(r'^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$').hasMatch(version)) {
       throw const FormatException('Plugin version must be semantic versioning.');
     }
+
+    final publisher = json['publisher'];
+    if (publisher is! Map<String, dynamic>) {
+      throw const FormatException('Plugin publisher identity is required.');
+    }
+    final publisherId = _requiredString(publisher, 'id');
+    final publisherKeyId = _requiredString(publisher, 'keyId');
 
     final host = json['host'];
     if (host is! Map<String, dynamic>) {
@@ -263,6 +274,8 @@ class MichaelPluginManifest {
       id: id,
       name: _requiredString(json, 'name'),
       version: version,
+      publisherId: publisherId,
+      publisherKeyId: publisherKeyId,
       minHostVersion: minHostVersion,
       maxHostVersion: maxHostVersion,
       minHostBuild: minHostBuild as int?,
