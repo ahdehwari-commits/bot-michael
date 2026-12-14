@@ -57,11 +57,12 @@
   }
   function validateManifest(m) {
     if(!m||typeof m!=='object'||m.schemaVersion!==1)throw new Error('نسخه Manifest پشتیبانی نمی‌شود.');
-    if(typeof m.id!=='string'||!/^[a-zA-Z0-9]+(\.[a-zA-Z0-9_-]+){2,}$/.test(m.id))throw new Error('شناسه افزونه معتبر نیست.');
+    if(typeof m.id!=='string'||!/^[a-z0-9]+(\.[a-z0-9_-]+){2,}$/.test(m.id))throw new Error('شناسه افزونه باید reverse-domain و با حروف کوچک باشد.');
     if(typeof m.name!=='string'||!m.name.trim()||m.name.length>100)throw new Error('نام افزونه معتبر نیست.');
-    version(m.version,'نسخه افزونه');
+    if(typeof m.version!=='string'||!/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(m.version))throw new Error('نسخه افزونه باید SemVer باشد.');
     if(!m.publisher||typeof m.publisher.id!=='string'||typeof m.publisher.keyId!=='string'||
-      !m.publisher.id.trim()||!m.publisher.keyId.trim())throw new Error('شناسه ناشر و کلید امضا در Manifest اجباری است.');
+      !m.publisher.id.trim()||m.publisher.id.length>128||!/^[A-Za-z0-9._-]{1,64}$/.test(m.publisher.keyId))
+      throw new Error('شناسه ناشر و کلید امضا در Manifest اجباری و محدود هستند.');
     if(!m.host||typeof m.host!=='object')throw new Error('بخش سازگاری میزبان وجود ندارد.');
     version(m.host.minVersion,'حداقل نسخه مایکل');
     if(m.host.maxVersion&&!/^\d+\.x$/.test(m.host.maxVersion))version(m.host.maxVersion,'حداکثر نسخه مایکل');
@@ -95,8 +96,21 @@
     if(!m.contributions||typeof m.contributions!=='object')throw new Error('بخش contributions وجود ندارد.');
     for(const key of Object.keys(m.contributions))if(!['commands','home','settings','skills'].includes(key))
       throw new Error('نوع contribution پشتیبانی نمی‌شود: '+key);
+    const contributionIds=new Set();
     for(const key of Object.keys(m.contributions)){
-      if(!Array.isArray(m.contributions[key]))throw new Error('contributions.'+key+' باید آرایه باشد.');
+      const items=m.contributions[key];
+      if(!Array.isArray(items)||items.length>100)throw new Error('contributions.'+key+' باید آرایه محدود باشد.');
+      for(const item of items){
+        if(!item||typeof item!=='object'||typeof item.id!=='string'||!item.id.trim()||item.id.length>100)
+          throw new Error('شناسه contribution نامعتبر است.');
+        if(contributionIds.has(item.id))throw new Error('شناسه contribution تکراری است: '+item.id);
+        contributionIds.add(item.id);
+        const required=key==='commands'?['skill','phrases']:key==='home'?['kind','title','source']:key==='settings'?['kind','label']:['handler'];
+        for(const field of required)if(item[field]==null||(typeof item[field]==='string'&&!item[field].trim()))
+          throw new Error('فیلد '+field+' در contribution '+item.id+' اجباری است.');
+        if(key==='commands'&&(!Array.isArray(item.phrases)||!item.phrases.length||item.phrases.length>40||item.phrases.some(x=>typeof x!=='string'||!x.trim())))
+          throw new Error('عبارت‌های فرمان نامعتبر هستند.');
+      }
     }
     return m;
   }
