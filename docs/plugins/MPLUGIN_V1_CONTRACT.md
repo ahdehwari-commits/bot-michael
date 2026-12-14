@@ -50,6 +50,11 @@ Example:
     "id": "org.example",
     "keyId": "example-2026"
   },
+  "host": {
+    "minVersion": "1.2.0",
+    "maxVersion": "2.0.0",
+    "minBuild": 120
+  },
   "api": {
     "min": "1.0.0",
     "max": "1.9.9"
@@ -76,7 +81,9 @@ Example:
 - `id` must be lowercase reverse-domain notation and stable across releases.
 - `version` must be valid SemVer. Build metadata does not change precedence.
 - `publisher.id` and `publisher.keyId` identify the signing publisher and key.
-- `api.min` is required; `api.max` is optional. Both are SemVer values. Reject when the host API is outside the declared inclusive range.
+- `host.minVersion` is mandatory and is the minimum Michael application/host version required by this plugin. `host.maxVersion` is optional and, when present, is an inclusive upper bound. Both use SemVer and are compared against the installed host version, not the plugin version.
+- `host.minBuild` is optional and, when present, is a minimum monotonically increasing Android build/versionCode requirement. The installer must compare it with the installed package build number; it must not infer build compatibility from a display string.
+- `api.min` is required; `api.max` is optional. Both are SemVer values. Reject when the host API is outside the declared inclusive range. Host app version compatibility and Host API compatibility are separate mandatory checks.
 - `entrypoint` must be a normalized relative path inside the archive and must point to an allowed script file.
 - Every permission must be in the host's explicit allowlist. No wildcard permissions.
 - Contribution IDs must be unique within the plugin; the registry must namespace them by plugin ID.
@@ -142,10 +149,11 @@ The trust store must be shipped or updated through a trusted host-controlled mec
 4. Parse and strictly validate the manifest.
 5. Verify every declared checksum.
 6. Verify Ed25519 signature and publisher trust/revocation state.
-7. Check host API compatibility and required permissions.
-8. Show the user publisher, requested capabilities, data scopes, and any sensitive permissions.
-9. Install into a versioned private directory and atomically switch the active version.
-10. Activate contributions only after registration and self-check succeed.
+7. Check installed Michael host version against `host.minVersion` and optional `host.maxVersion`; check `host.minBuild` when declared.
+8. Independently check Host API compatibility against `api.min` and optional `api.max`. Reject if either compatibility check fails.
+9. Resolve required permissions and show the user publisher, required Michael version, API range, requested capabilities, data scopes, and sensitive permissions.
+10. Install into a versioned private directory and atomically switch the active version.
+11. Activate contributions only after registration and self-check succeed.
 
 On failure, remove staging data and leave the previously active version untouched.
 
@@ -167,7 +175,7 @@ Initial distribution can use local `.mplugin` files and a static catalog JSON ho
 
 - malformed ZIP, duplicate entries, path traversal, symlink, ZIP bomb, and limit enforcement;
 - checksum mismatch, signature tampering, unknown key, revoked key, key rotation, and canonicalization test vectors;
-- duplicate plugin/contribution IDs, unsupported schema, invalid SemVer, incompatible API range, and unknown permission;
+- duplicate plugin/contribution IDs, unsupported schema, invalid SemVer, minimum/maximum Michael host version failures, minimum build failures, incompatible API range, and unknown permission;
 - permission denial, disabled plugin, failed update, rollback, uninstall/data preservation;
 - script exception, oversized input/output, malformed JSON, repeated failure, and runaway execution behavior;
 - Persian phrase normalization, command collisions, plugin priority, and STOP precedence;
@@ -176,4 +184,4 @@ Initial distribution can use local `.mplugin` files and a static catalog JSON ho
 
 ## 12. Release boundary
 
-A one-time host/APK update is required to ship the installer, interpreter, trust store, manager UI, and host APIs. After that release, a plugin can be delivered without a new APK only when it uses already-shipped, compatible host APIs and permissions. New native code, new Android manifest permissions, or new OS-level capabilities may require a host update and explicit user approval.
+A one-time host/APK update is required to ship the installer, interpreter, trust store, manager UI, and host APIs. After that release, a plugin can be delivered without a new APK only when the installed Michael version satisfies the plugin's declared host version range and it uses already-shipped, compatible host APIs and permissions. New native code, new Android manifest permissions, or new OS-level capabilities may require a host update and explicit user approval.
