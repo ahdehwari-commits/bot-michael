@@ -75,7 +75,12 @@
       throw new Error('این افزونه به نسخه مایکل '+m.host.minVersion+' نیاز دارد؛ نسخه وب فعلی '+HOST_VERSION+' است.');
     if(compare(HOST_API,m.api.min)<0||!maxAllows(HOST_API,m.api.max))
       throw new Error('نسخه Host API وب با این افزونه سازگار نیست.');
-    if(!m.platforms||!m.platforms.web||!['full','partial'].includes(m.platforms.web.support))
+    if(!m.platforms||typeof m.platforms!=='object')throw new Error('تعریف پلتفرم‌ها وجود ندارد.');
+    for(const [platform,meta] of Object.entries(m.platforms)){
+      if(!['android','web','ios'].includes(platform)||!meta||!['full','partial','unsupported'].includes(meta.support))
+        throw new Error('تعریف پلتفرم ناشناخته یا نامعتبر است.');
+    }
+    if(!m.platforms.web||!['full','partial'].includes(m.platforms.web.support))
       throw new Error('این افزونه برای نسخه وب اعلام پشتیبانی نکرده است.');
     if(typeof m.entrypoint!=='string'||safePath(m.entrypoint)!==m.entrypoint)throw new Error('مسیر entrypoint معتبر نیست.');
     if(!Array.isArray(m.permissions)||m.permissions.length>40)throw new Error('فهرست مجوزها معتبر نیست.');
@@ -120,24 +125,36 @@
       if(!(flags&0x800))throw new Error('نام فایل‌های ZIP باید UTF-8 باشد.');
       if(![0,8].includes(method))throw new Error('روش فشرده‌سازی ZIP پشتیبانی نمی‌شود.');
       const name=text(bytes.slice(pos+46,pos+46+nameLen));
-      const isDir=name.endsWith('/'),path=isDir?null:safePath(name);
+      const isDir=name.endsWith('/'),path=safePath(isDir?name.slice(0,-1):name);
       const unixMode=(external>>>16)&0xf000;
       if(madeBy>>>8===3&&unixMode===0xa000)throw new Error('پیوند نمادین در بسته مجاز نیست.');
       if(expanded>MAX_FILE)throw new Error('یکی از فایل‌های افزونه بیش از حد بزرگ است.');
       total+=expanded;if(total>MAX_EXPANDED)throw new Error('حجم بازشده بسته بیش از حد مجاز است.');
-      if(path&&files.has(path))throw new Error('مسیر تکراری در بسته: '+path);
+      if(!isDir&&files.has(path))throw new Error('مسیر تکراری در بسته: '+path);
       const next=pos+46+nameLen+extraLen+commentLen;
       if(next>centralOffset+centralSize)throw new Error('مرز فهرست ZIP نامعتبر است.');
-      if(path){
+      if(!isDir){
         if(localOffset+30>centralOffset||view.getUint32(localOffset,true)!==0x04034b50)throw new Error('سرآیند فایل ZIP معتبر نیست.');
+        const localFlags=view.getUint16(localOffset+6,true),localMethod=view.getUint16(localOffset+8,true);
         const localNameLen=view.getUint16(localOffset+26,true),localExtraLen=view.getUint16(localOffset+28,true);
+        const localName=text(bytes.slice(localOffset+30,localOffset+30+localNameLen));
+        if(localName!==name||localFlags!==flags||localMethod!==method)throw new Error('اطلاعات سرآیند محلی و مرکزی ZIP هم‌خوان نیست.');
         const dataStart=localOffset+30+localNameLen+localExtraLen,dataEnd=dataStart+compressed;
         if(dataEnd>centralOffset)throw new Error('داده فایل از محدوده ZIP خارج شده است.');
         let content=bytes.slice(dataStart,dataEnd);
         if(method===8){
           if(typeof DecompressionStream==='undefined')throw new Error('این مرورگر بازکردن ZIP فشرده را پشتیبانی نمی‌کند؛ بسته STORE لازم است.');
-          try{content=new Uint8Array(await new Response(new Blob([content]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
-          catch(_){throw new Error('بازکردن یکی از فایل‌های فشرده ZIP ناموفق بود.');}
+          try{
+            const reader=new Blob([content]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+            const chunks=[];let totalOut=0;
+            while(true){
+              const part=await reader.read();if(part.done)break;
+              totalOut+=part.value.length;
+              if(totalOut>expanded||totalOut>MAX_FILE){await reader.cancel();throw new Error('حجم واقعی فایل فشرده از حد اعلام‌شده بیشتر است.');}
+              chunks.push(part.value);
+            }
+            content=concat(...chunks);
+          }catch(error){if(error&&error.message&&error.message.includes('حجم واقعی'))throw error;throw new Error('بازکردن یکی از فایل‌های فشرده ZIP ناموفق بود.');}
         }
         if(content.length!==expanded)throw new Error('اندازه فایل پس از بازکردن ZIP صحیح نیست.');
         files.set(path,content);
