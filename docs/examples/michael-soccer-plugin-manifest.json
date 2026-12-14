@@ -3,8 +3,12 @@
   "id": "com.michael.skills.soccer",
   "name": "مهارت فوتبال",
   "version": "1.0.0",
+  "publisher": {
+    "id": "org.michael.example",
+    "keyId": "example-2026"
+  },
   "host": {
-    "minVersion": "0.3.0",
+    "minVersion": "0.1.0",
     "minBuild": 3
   },
   "platforms": {
