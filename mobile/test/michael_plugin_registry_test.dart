@@ -8,6 +8,7 @@ const manifestJson = '''
   "id": "com.michael.skills.soccer",
   "name": "مهارت فوتبال",
   "version": "1.0.0",
+      "publisher": {"id": "org.michael.test", "keyId": "test-key-1"},
   "host": {"minVersion": "0.3.0", "maxVersion": "2.0.0", "minBuild": 3},
   "api": {"min": "1.0.0", "max": "1.x"},
   "platforms": {
