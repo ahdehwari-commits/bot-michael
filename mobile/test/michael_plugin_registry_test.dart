@@ -65,6 +65,14 @@ void main() {
       expect(() => MichaelPluginManifest.decode(source), throwsFormatException);
     });
 
+    test('rejects manifests without publisher identity', () {
+      final source = manifestJson.replaceFirst(
+        '"publisher": {"id": "org.michael.test", "keyId": "test-key-1"},',
+        '',
+      );
+      expect(() => MichaelPluginManifest.decode(source), throwsFormatException);
+    });
+
     test('rejects unsupported manifest schemas', () {
       final source = manifestJson.replaceFirst('"schemaVersion": 1', '"schemaVersion": 2');
       expect(() => MichaelPluginManifest.decode(source), throwsFormatException);
