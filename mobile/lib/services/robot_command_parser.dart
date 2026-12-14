@@ -1,4 +1,5 @@
 import 'michael_persian_speech.dart';
+import '../plugins/michael_plugin_registry.dart';
 
 enum MichaelCommandType {
   moveForward,
@@ -13,16 +14,29 @@ enum MichaelCommandType {
   identifyScene,
   followLine,
   footballMode,
+  pluginSkill,
 }
 
 class MichaelCommand {
-  const MichaelCommand(this.type, {this.degrees});
+  const MichaelCommand(
+    this.type, {
+    this.degrees,
+    this.pluginId,
+    this.pluginCommandId,
+    this.pluginSkill,
+  });
   final MichaelCommandType type;
   final int? degrees;
+  final String? pluginId;
+  final String? pluginCommandId;
+  final String? pluginSkill;
 }
 
 class MichaelCommandParser {
-  static MichaelCommand? parse(String input) {
+  static MichaelCommand? parse(
+    String input, {
+    MichaelPluginRegistry? pluginRegistry,
+  }) {
     var text = MichaelPersianSpeech.normalize(input)
         .replaceAll('۰', '0').replaceAll('۱', '1').replaceAll('۲', '2')
         .replaceAll('۳', '3').replaceAll('۴', '4').replaceAll('۵', '5')
@@ -50,6 +64,16 @@ class MichaelCommandParser {
       'همین جا بمان', 'حرکت را متوقف کن', 'موتورها را قطع کن',
     ])) {
       return const MichaelCommand(MichaelCommandType.stop);
+    }
+
+    final pluginMatch = pluginRegistry?.resolveCommand(text);
+    if (pluginMatch != null) {
+      return MichaelCommand(
+        MichaelCommandType.pluginSkill,
+        pluginId: pluginMatch.pluginId,
+        pluginCommandId: pluginMatch.commandId,
+        pluginSkill: pluginMatch.skill,
+      );
     }
 
     if (_matches(text, const [
