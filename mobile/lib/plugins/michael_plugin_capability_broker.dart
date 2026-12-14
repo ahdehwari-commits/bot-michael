@@ -1,0 +1,120 @@
+import 'michael_plugin_manifest.dart';
+
+enum MichaelCapabilityState {
+  available,
+  permissionRequired,
+  denied,
+  restricted,
+  unavailable,
+  unsupported,
+}
+
+enum MichaelCapabilityResultCode {
+  available,
+  notDeclared,
+  userConsentDenied,
+  permissionRequired,
+  denied,
+  restricted,
+  unavailable,
+  unsupported,
+}
+
+/// Implemented by the platform host (Android, browser, or iOS).
+/// Implementations must not expose raw platform handles to plugin code.
+abstract interface class MichaelHardwareCapabilityAdapter {
+  String get platform;
+
+  Future<MichaelCapabilityState> requestCapability(String capabilityId);
+
+  /// Stops streams and releases camera, microphone, and sensor resources
+  /// owned by this plugin. It does not erase the user's saved consent.
+  Future<void> releasePluginResources(String pluginId);
+}
+
+/// Consent is separate from the operating-system permission.
+/// The host owns the UI and persistence for this decision.
+abstract interface class MichaelPluginCapabilityConsent {
+  Future<bool> isGranted(String pluginId, String capabilityId);
+
+  Future<bool> requestGrant({
+    required String pluginId,
+    required String capabilityId,
+    required String useCase,
+  });
+
+  Future<void> revokePluginGrants(String pluginId);
+}
+
+class MichaelCapabilityResult {
+  const MichaelCapabilityResult(this.code, {this.detail});
+
+  final MichaelCapabilityResultCode code;
+  final String? detail;
+
+  bool get isAvailable => code == MichaelCapabilityResultCode.available;
+}
+
+/// Mediates every plugin hardware request. A manifest declaration alone is
+/// never treated as user consent or as an OS/browser permission grant.
+class MichaelHardwareCapabilityBroker {
+  const MichaelHardwareCapabilityBroker({
+    required this.adapter,
+    required this.consent,
+  });
+
+  final MichaelHardwareCapabilityAdapter adapter;
+  final MichaelPluginCapabilityConsent consent;
+
+  Future<MichaelCapabilityResult> request({
+    required MichaelPluginManifest manifest,
+    required String capabilityId,
+  }) async {
+    final declared = manifest.hardware.required.contains(capabilityId) ||
+        manifest.hardware.optional.contains(capabilityId);
+    if (!declared) {
+      return const MichaelCapabilityResult(
+        MichaelCapabilityResultCode.notDeclared,
+        detail: 'Capability was not declared in the signed manifest.',
+      );
+    }
+
+    final useCase = manifest.hardware.useCases[capabilityId];
+    if (useCase == null || useCase.isEmpty) {
+      return const MichaelCapabilityResult(
+        MichaelCapabilityResultCode.notDeclared,
+        detail: 'Capability use case is missing.',
+      );
+    }
+
+    if (!await consent.isGranted(manifest.id, capabilityId)) {
+      final approved = await consent.requestGrant(
+        pluginId: manifest.id,
+        capabilityId: capabilityId,
+        useCase: useCase,
+      );
+      if (!approved) {
+        return const MichaelCapabilityResult(
+          MichaelCapabilityResultCode.userConsentDenied,
+        );
+      }
+    }
+
+    final state = await adapter.requestCapability(capabilityId);
+    return MichaelCapabilityResult(switch (state) {
+      MichaelCapabilityState.available => MichaelCapabilityResultCode.available,
+      MichaelCapabilityState.permissionRequired =>
+        MichaelCapabilityResultCode.permissionRequired,
+      MichaelCapabilityState.denied => MichaelCapabilityResultCode.denied,
+      MichaelCapabilityState.restricted => MichaelCapabilityResultCode.restricted,
+      MichaelCapabilityState.unavailable => MichaelCapabilityResultCode.unavailable,
+      MichaelCapabilityState.unsupported => MichaelCapabilityResultCode.unsupported,
+    });
+  }
+
+  Future<void> releasePluginResources(String pluginId) =>
+      adapter.releasePluginResources(pluginId);
+
+  Future<void> revokePluginGrants(String pluginId) =>
+      consent.revokePluginGrants(pluginId);
+}
