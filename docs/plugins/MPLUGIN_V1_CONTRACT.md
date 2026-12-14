@@ -60,7 +60,15 @@ Example:
     "max": "1.9.9"
   },
   "entrypoint": "main.js",
-  "permissions": ["voice.registerCommand"],
+  "permissions": ["voice.registerCommand", "device.camera.capture"],
+  "hardware": {
+    "required": ["camera"],
+    "optional": ["gyroscope", "accelerometer"],
+    "useCases": {
+      "camera": "تشخیص اشیای محیط",
+      "gyroscope": "تخمین جهت حرکت گوشی"
+    }
+  },
   "contributions": {
     "commands": [
       {
@@ -86,6 +94,10 @@ Example:
 - `api.min` is required; `api.max` is optional. Both are SemVer values. Reject when the host API is outside the declared inclusive range. Host app version compatibility and Host API compatibility are separate mandatory checks.
 - `entrypoint` must be a normalized relative path inside the archive and must point to an allowed script file.
 - Every permission must be in the host's explicit allowlist. No wildcard permissions.
+- `hardware.required` and `hardware.optional` declare device capabilities needed by the plugin. Each capability must map to a known host capability identifier; unknown capabilities are rejected.
+- Every requested hardware capability must have a specific use case in `hardware.useCases`. Reject declarations that request hardware without explaining its purpose.
+- Required hardware means the plugin cannot activate if the device or host does not provide it. Optional hardware may be unavailable; the plugin must provide a documented degraded mode.
+- A plugin may request only capabilities exposed by the installed host. If a required capability needs a new native adapter or Android permission absent from the host, the plugin is incompatible and a host update is required.
 - Contribution IDs must be unique within the plugin; the registry must namespace them by plugin ID.
 - Handler names must match exported functions in the entrypoint and must not be arbitrary source snippets.
 - Reject unknown contribution shapes rather than silently interpreting them.
@@ -102,7 +114,41 @@ V1 contribution points are declarative and host-rendered:
 
 No arbitrary HTML, Flutter widget construction, native view injection, or dynamic navigation is allowed in v1. The host owns layout, accessibility, localization, and visual consistency.
 
-## 5. Host API boundary
+## 5. Phone hardware access and capability broker
+
+Plugins may use the phone's hardware when it advances the plugin's declared purpose. Hardware access is mediated by a host-owned Capability Broker; plugin JavaScript never receives direct Android APIs, platform channels, device handles, or raw permission bypasses.
+
+### Initial capability identifiers
+
+- `camera`: capture still frames or short clips through host camera service.
+- `microphone`: audio capture through host audio service, with visible recording state.
+- `speaker`: audio playback through host audio service.
+- `accelerometer`, `gyroscope`, `magnetometer`: motion/orientation sensor streams.
+- `location.precise`, `location.approximate`: location only when the use case requires it.
+- `bluetooth.scan`, `bluetooth.connect`: discovery and connection to external accessories, subject to Android permission and pairing flows.
+- `flashlight`, `vibration`: light and haptic feedback.
+- `biometric.prompt`: OS-mediated biometric confirmation only; never expose biometric templates.
+- `battery.status`: read-only battery/charging state.
+
+The host must maintain a device capability inventory at runtime. A capability may be absent, disabled, restricted by Android version, unavailable because another app owns the sensor/camera, or denied by the user. Do not assume every Android phone has the same hardware.
+
+### Permission and use rules
+
+- Manifest declarations are requests, not grants. The user approves sensitive capabilities at install time and Android runtime permission prompts occur at first actual use where required.
+- Ask at the point of use when possible; explain the purpose in plain language. Do not request camera, microphone, location, or Bluetooth merely because they might be useful someday.
+- Provide a persistent, clear in-app indicator while camera/microphone/location-sensitive capture is active, plus an immediate stop control.
+- Respect Android foreground-service and background-execution limits. Do not promise continuous background sensing if the OS does not permit it.
+- Stream only the minimum data needed. Prefer on-device processing; disclose when data leaves the phone. Do not store raw audio, images, or location unless the plugin's declared purpose requires it and the user consents.
+- Each API call is checked against plugin identity, declared capability, granted permission, current OS permission, app lifecycle, and rate limits.
+- If optional hardware is unavailable or permission is denied, the plugin must degrade gracefully. If required hardware is unavailable, installation may be retained but activation/use must be blocked with a clear explanation; do not silently pretend the feature works.
+- Revoke access immediately when the user disables the plugin, revokes a permission, or uninstalls it. Stop active streams and release camera/sensor/Bluetooth resources.
+- Never expose raw biometric data or unrestricted device identifiers. Avoid persistent tracking identifiers.
+
+### Important distinction: phone hardware vs robot hardware
+
+Phone hardware capabilities (camera, microphone, sensors, location, Bluetooth, speaker, etc.) are separate from robot controller and motor capabilities. A plugin may use Bluetooth only through an approved host adapter. It never receives raw BLE characteristics, motor bytes, pairing secrets, or safety-control access. Robot intents must pass through the existing safety supervisor, connection checks, heartbeat/watchdog, telemetry, and emergency-stop rules.
+
+## 6. Host API boundary
 
 The JavaScript runtime receives a versioned, capability-limited bridge. It does not receive raw platform channels, filesystem handles, sockets, or unrestricted HTTP clients.
 
@@ -175,7 +221,7 @@ Initial distribution can use local `.mplugin` files and a static catalog JSON ho
 
 - malformed ZIP, duplicate entries, path traversal, symlink, ZIP bomb, and limit enforcement;
 - checksum mismatch, signature tampering, unknown key, revoked key, key rotation, and canonicalization test vectors;
-- duplicate plugin/contribution IDs, unsupported schema, invalid SemVer, minimum/maximum Michael host version failures, minimum build failures, incompatible API range, and unknown permission;
+- duplicate plugin/contribution IDs, unsupported schema, invalid SemVer, minimum/maximum Michael host version failures, minimum build failures, incompatible API range, unknown permission, unknown hardware capability, missing use case, and unavailable required hardware;
 - permission denial, disabled plugin, failed update, rollback, uninstall/data preservation;
 - script exception, oversized input/output, malformed JSON, repeated failure, and runaway execution behavior;
 - Persian phrase normalization, command collisions, plugin priority, and STOP precedence;
