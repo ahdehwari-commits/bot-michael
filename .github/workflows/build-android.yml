@@ -97,7 +97,7 @@ jobs:
           print(f"Configured CameraX compile dependency in {root_gradle}") 
           PY
 
-      - name: Align Kotlin JVM target with Java 17
+      - name: Align Java and Kotlin JVM targets with Java 17
         working-directory: mobile
         shell: bash
         run: |
@@ -108,13 +108,17 @@ jobs:
           if root_gradle is None:
               raise SystemExit("Generated Android root Gradle file was not found")
           content = root_gradle.read_text()
-          marker = "// MICHAEL_KOTLIN_JVM_TARGET"
+          marker = "// MICHAEL_JVM_TARGETS_17"
           if marker not in content:
               if root_gradle.suffix == ".kts":
                   block = '''
-          // MICHAEL_KOTLIN_JVM_TARGET
-          // Match Kotlin plugin compilation to the app's Java 17 bytecode target.
+          // MICHAEL_JVM_TARGETS_17
+          // Align Java and Kotlin compilation for every Android plugin subproject.
           subprojects {
+              tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+                  sourceCompatibility = "17"
+                  targetCompatibility = "17"
+              }
               tasks.configureEach {
                   if (name.startsWith("compile") && name.endsWith("Kotlin")) {
                       val options = javaClass.getMethod("getKotlinOptions").invoke(this)
@@ -125,9 +129,13 @@ jobs:
           '''
               else:
                   block = '''
-          // MICHAEL_KOTLIN_JVM_TARGET
-          // Match Kotlin plugin compilation to the app's Java 17 bytecode target.
+          // MICHAEL_JVM_TARGETS_17
+          // Align Java and Kotlin compilation for every Android plugin subproject.
           subprojects {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                  sourceCompatibility = "17"
+                  targetCompatibility = "17"
+              }
               tasks.configureEach { task ->
                   if (task.name.startsWith("compile") && task.name.endsWith("Kotlin")) {
                       task.kotlinOptions.jvmTarget = "17"
@@ -135,8 +143,8 @@ jobs:
               }
           }
           '''
-              root_gradle.write_text(content.rstrip() + "\n" + block)
-          print(f"Configured Kotlin JVM target 17 in {root_gradle}")
+              root_gradle.write_text(content.rstrip() + "\\n" + block)
+          print(f"Configured Java and Kotlin JVM targets 17 in {root_gradle}")
           PY
 
       - name: Configure Android permissions and TTS visibility
