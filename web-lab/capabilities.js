@@ -55,8 +55,8 @@
     const active=[];
     for(const [pluginId,items] of resources.entries())for(const [id,resource] of items.entries())
       if(resource.stream||resource.device||resource.listener)active.push(pluginId+' · '+id);
-    const box=$('hardwareActivity');
-    if(box){box.hidden=!active.length;box.textContent=active.length?'دسترسی فعال: '+active.join('، '):'';}
+    const box=$('hardwareActivity'),label=$('hardwareActivityText');
+    if(box&&label){box.hidden=!active.length;label.textContent=active.length?'دسترسی فعال: '+active.join('، '):'';}
   }
   function grants(){try{return JSON.parse(localStorage.getItem(GRANTS)||'{}');}catch{return {};}}
   function saveGrants(value){localStorage.setItem(GRANTS,JSON.stringify(value));}
@@ -137,9 +137,8 @@
   }
   function init(){
     $('hardwareRefresh')?.addEventListener('click',render);
-    $('hardwareStopAll')?.addEventListener('click',async()=>{
-      await stopAll();
-    });
+    $('hardwareStopAll')?.addEventListener('click',stopAll);
+    $('hardwareStopAllFloating')?.addEventListener('click',stopAll);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stopAll();});
     window.addEventListener('pagehide',stopAll);
     render();
