@@ -74,7 +74,7 @@ final class MichaelPluginCapabilityBridge: NSObject, CLLocationManagerDelegate, 
         case "bluetooth.scan", "bluetooth.connect":
             if #available(iOS 13.1, *) {
                 switch CBManager.authorization {
-                case .allowedAlways: return centralManager?.state == .poweredOn ? "available" : "unavailable"
+                case .allowedAlways: return "available"
                 case .notDetermined: return "permission_required"
                 case .denied: return "denied"
                 case .restricted: return "restricted"
@@ -166,8 +166,16 @@ final class MichaelPluginCapabilityBridge: NSObject, CLLocationManagerDelegate, 
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        completeLocationAuthorization(manager.authorizationStatus)
+    }
+
+    func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
+        completeLocationAuthorization(status)
+    }
+
+    private func completeLocationAuthorization(_ status: CLAuthorizationStatus) {
         guard let result = pendingLocationResult else { return }
-        switch manager.authorizationStatus {
+        switch status {
         case .authorizedAlways, .authorizedWhenInUse:
             pendingLocationResult = nil; result("available")
         case .denied:
