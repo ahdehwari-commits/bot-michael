@@ -13,7 +13,7 @@
 input,select{background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--txt);min-width:0;width:100%}.status{padding:9px 11px;background:#0c1727;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:13px}canvas.sim-map{width:100%;height:auto;display:block;background:#0b1727;border:1px solid var(--line);border-radius:12px;margin:8px 0}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.metric{background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:9px}.metric b{display:block;font-size:19px}.metric span{color:var(--muted);font-size:11px}.log{max-height:160px;overflow:auto;background:#0c1727;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:12px;color:var(--muted);white-space:pre-wrap}
 video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1px solid var(--line);border-radius:12px}.scene{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.object{background:#0c1727;border:1px solid var(--line);padding:9px;border-radius:10px;font-size:13px}.object b{display:block}.note{border-right:3px solid var(--orange);background:#392c1c;padding:9px 11px;border-radius:8px;color:#ffe0b3;font-size:12px;margin:8px 0}
 .footer{text-align:center;color:var(--muted);font-size:11px;padding:18px 0}
-.plugin-list{display:grid;gap:8px}.plugin-item{display:grid;gap:7px;background:#0c1727;border:1px solid var(--line);padding:10px;border-radius:11px}.plugin-item .status{color:#ffd99a}
+.plugin-list{display:grid;gap:8px}.plugin-item{display:grid;gap:7px;background:#0c1727;border:1px solid var(--line);padding:10px;border-radius:11px}.plugin-item .status{color:#ffd99a}.hardware-row{display:flex;justify-content:space-between;gap:10px;align-items:center}.hardware-state{white-space:nowrap}.hardware-state.ok{color:#8ee5bb}.hardware-state.pending{color:#ffd28b}.hardware-state.muted{color:#a9bad0}
 @media(max-width:700px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.wrap{padding:12px}.metrics{grid-template-columns:repeat(3,1fr)}}
 </style>
 </head>
@@ -103,6 +103,10 @@ video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1p
 <h2 style="margin-top:15px">افزونه‌های نصب‌شده</h2>
 <div id="pluginInstalled" class="plugin-list">در حال خواندن فهرست…</div>
 <div class="hint">فضای ذخیره‌سازی افزونه‌ها در IndexedDB همین مرورگر و همین مبدأ است؛ نصب در مرورگر دیگر یا نسخه اندروید/آیفون جداگانه انجام می‌شود.</div>
+<h2 style="margin-top:15px">سخت‌افزار قابل دسترس از مرورگر</h2>
+<div class="row"><button id="hardwareRefresh">بررسی قابلیت‌های این دستگاه</button></div>
+<div id="hardwareInventory" class="plugin-list" style="margin-top:8px">در حال بررسی…</div>
+<div class="hint" id="hardwareNote">این فهرست فقط APIهای قابل شناسایی را نشان می‌دهد و هنوز مجوزی درخواست نمی‌کند.</div>
 </div>
 <div class="card full">
 <h2>تمرین محلی واژه‌ها و عبارت‌های مایکل</h2>
@@ -113,7 +117,7 @@ video{width:100%;aspect-ratio:16/9;object-fit:cover;background:#07101c;border:1p
 </div>
 <div class="card full"><h2>گزارش آزمایش</h2><div class="log" id="log">آزمایشگاه آماده است.</div></div>
 </section>
-<div class="footer">Michael Web Lab · PWA سبک · نسخه 0.1.3 · گزارشگر و دنبال‌کردن خط رنگی</div>
+<div class="footer">Michael Web Lab · PWA سبک · نسخه 0.2.0 · گزارشگر و دنبال‌کردن خط رنگی</div>
 </main>
 <script>
 const $=id=>document.getElementById(id);const STORE='michael_web_lab_v1';let state={heading:0,x:0,y:0,leftWheel:0,rightWheel:0,moving:false,speaking:true,aliases:['مایکل','مایکال','مایک','میکائیل'],phrases:{},logs:[],visionLogs:[]};let timer=null,stream=null,recognition=null,gyroHandler=null,waitingForCommand=false,wakeTimeout=null;
@@ -304,4 +308,4 @@ $('cameraOff').onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());st
 $('gyro').onclick=async()=>{try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('اجازه حسگر داده نشد');}gyroHandler=e=>{if(e.alpha!=null)$('gyroState').textContent='جهت گوشی: '+Math.round(e.alpha)+'° (خام)';};window.addEventListener('deviceorientation',gyroHandler);$('gyroState').textContent='حسگر فعال؛ عدد خام نیازمند کالیبراسیون است.';}catch(e){$('gyroState').textContent='حسگر در دسترس نیست: '+e.message;}};
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 render();
-</script><script src="./plugins.js" defer></script></body></html>
+</script><script src="./plugins.js" defer></script><script src="./capabilities.js" defer></script></body></html>
