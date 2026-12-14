@@ -8,6 +8,7 @@ const _manifestJson = '''
   "id": "com.michael.test.camera",
   "name": "Camera test",
   "version": "1.0.0",
+      "publisher": {"id": "org.michael.test", "keyId": "test-key-1"},
   "host": {"minVersion": "0.3.0"},
   "api": {"min": "1.0.0"},
   "platforms": {"android": {"support": "full"}, "web": {"support": "partial"}, "ios": {"support": "full"}},
