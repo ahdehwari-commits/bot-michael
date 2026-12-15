@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../services/michael_ble_transport.dart';
@@ -46,7 +47,8 @@ class MichaelPluginHardwareHost {
     required Iterable<MichaelPluginHardwareAdapter> adapters,
     required this.requestConsent,
     this.maxRequestsPerCommand = 4,
-  }) {
+    FlutterSecureStorage? secureStorage,
+  }) : _secureStorage = secureStorage ?? const FlutterSecureStorage() {
     for (final adapter in adapters) {
       for (final capability in adapter.capabilityIds) {
         if (_adapters.containsKey(capability)) {
@@ -59,6 +61,7 @@ class MichaelPluginHardwareHost {
 
   final MichaelPluginHardwareConsent requestConsent;
   final int maxRequestsPerCommand;
+  final FlutterSecureStorage _secureStorage;
   final Map<String, MichaelPluginHardwareAdapter> _adapters = {};
 
   Set<String> get registeredCapabilities => Set.unmodifiable(_adapters.keys);
@@ -169,12 +172,19 @@ class MichaelPluginHardwareHost {
       return _failure('unsupported', 'آداپتور سخت‌افزار موردنیاز موجود نیست.');
     }
 
-    final approved = await requestConsent(
-      pluginId: manifest.id,
-      capabilityId: capabilityId,
-      useCase: useCase,
-    );
-    if (!approved) return _failure('user_denied', 'کاربر اجازه استفاده از این سخت‌افزار را نداد.');
+    final storedGrants = await _readGrants(manifest.id);
+    if (!storedGrants.contains(capabilityId)) {
+      final approved = await requestConsent(
+        pluginId: manifest.id,
+        capabilityId: capabilityId,
+        useCase: useCase,
+      );
+      if (!approved) {
+        return _failure('user_denied', 'کاربر اجازه استفاده از این سخت‌افزار را نداد.');
+      }
+      storedGrants.add(capabilityId);
+      await _writeGrants(manifest.id, storedGrants);
+    }
 
     var state = await driver.inspectCapability(capabilityId);
     if (state == MichaelCapabilityState.permissionRequired ||
@@ -192,6 +202,33 @@ class MichaelPluginHardwareHost {
       await adapter.releasePluginResources(pluginId);
     }
   }
+
+  Future<void> revokePluginGrants(String pluginId) async {
+    await _secureStorage.delete(key: _grantsStorageKey(pluginId));
+  }
+
+  Future<Set<String>> _readGrants(String pluginId) async {
+    final encoded = await _secureStorage.read(key: _grantsStorageKey(pluginId));
+    if (encoded == null) return <String>{};
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is List && decoded.every((item) => item is String)) {
+        return decoded.cast<String>().toSet();
+      }
+    } catch (_) {
+      // Corrupt consent data fails closed and asks the user again.
+    }
+    return <String>{};
+  }
+
+  Future<void> _writeGrants(String pluginId, Set<String> grants) =>
+      _secureStorage.write(
+        key: _grantsStorageKey(pluginId),
+        value: jsonEncode(grants.toList()..sort()),
+      );
+
+  String _grantsStorageKey(String pluginId) =>
+      'michael.plugin.hardware.grants.$pluginId';
 
   Map<String, dynamic> _failure(String code, String message) =>
       <String, dynamic>{'ok': false, 'error': code, 'message': message};
