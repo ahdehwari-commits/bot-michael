@@ -142,7 +142,18 @@ function main() {
   const checksumsBytes = Buffer.from(JSON.stringify(checksums, null, 2) + "\n", "utf8");
   const privateKey = crypto.createPrivateKey(fs.readFileSync(privateKeyFile));
   if (privateKey.asymmetricKeyType !== "ed25519") fail("publisher private key must be Ed25519");
-  const payload = Buffer.concat([manifestBytes, Buffer.from("\n"), checksumsBytes]);
+  const publicDer = crypto.createPublicKey(privateKey).export({ type: "spki", format: "der" });
+  const publicKeyHex = publicDer.subarray(-32).toString("hex");
+  const embeddedKey = Buffer.from(JSON.stringify({
+    algorithm: "Ed25519",
+    publicKeyHex
+  }, null, 2) + "\\n", "utf8");
+  files.push({ name: "publisher-public-key.json", data: embeddedKey });
+  const checksums = Object.fromEntries(files.sort((a,b) => a.name.localeCompare(b.name)).map(file =>
+    [file.name, crypto.createHash("sha256").update(file.data).digest("hex")]
+  ));
+  const checksumsBytes = Buffer.from(JSON.stringify(checksums, null, 2) + "\\n", "utf8");
+  const payload = Buffer.concat([manifestBytes, Buffer.from("\\n"), checksumsBytes]);
   const signature = crypto.sign(null, payload, privateKey);
   if (signature.length !== 64) fail("unexpected Ed25519 signature length");
   const archive = zipStore([
@@ -154,7 +165,7 @@ function main() {
   fs.writeFileSync(outputFile, archive, { flag: "wx" });
   console.log(`Created ${path.resolve(outputFile)}`);
   console.log(`Plugin: ${manifest.id}@${manifest.version}; entries: ${files.length + 2}; bytes: ${archive.length}`);
-  console.log("Register the matching publisher public key in Web Lab before installing.");
+  console.log("The matching Ed25519 public key is embedded in publisher-public-key.json; verify its fingerprint from the trusted release source before first install.");
 }
 try { main(); }
 catch (error) { console.error("mplugin:", error.message); process.exitCode = 1; }
