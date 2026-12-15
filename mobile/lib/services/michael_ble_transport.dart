@@ -273,7 +273,7 @@ class MichaelBleTransport {
     await characteristic.write(frame, withoutResponse: false);
   }
 
-  void _ensureMotionPermitted() {
+  void _ensureMotionPermitted({required MichaelBleMode requestedMode}) {
     if (!isConnected) throw StateError('کنترلر مایکل از طریق BLE متصل نیست.');
     final telemetry = _latestTelemetry;
     if (telemetry == null || !telemetry.linkConnected || !telemetry.heartbeatFresh) {
@@ -285,10 +285,14 @@ class MichaelBleTransport {
     if (telemetry.emergencyStopLatched) {
       throw StateError('توقف اضطراری فعال است؛ ابتدا علت را بررسی و توقف را آزاد کن.');
     }
+    if (telemetry.mode != MichaelBleMode.stop &&
+        telemetry.mode != requestedMode) {
+      throw StateError('برای جابه‌جایی بین حرکت چرخ‌ها و بازوی ربات، ابتدا فرمان توقف مستقل صادر کن.');
+    }
   }
 
   Future<void> sendDrive({required int left, required int right}) async {
-    _ensureMotionPermitted();
+    _ensureMotionPermitted(requestedMode: MichaelBleMode.drive);
     await _sendMotion(MichaelBleCommandFrame(
       sequence: _nextCommandSequence(),
       mode: MichaelBleMode.drive,
@@ -298,7 +302,7 @@ class MichaelBleTransport {
   }
 
   Future<void> sendArm({required int speed}) async {
-    _ensureMotionPermitted();
+    _ensureMotionPermitted(requestedMode: MichaelBleMode.arm);
     await _sendMotion(MichaelBleCommandFrame(
       sequence: _nextCommandSequence(),
       mode: MichaelBleMode.arm,
