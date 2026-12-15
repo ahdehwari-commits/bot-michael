@@ -84,6 +84,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     hardwareHost: MichaelPluginHardwareHost(
       adapters: <MichaelPluginHardwareAdapter>[
         MichaelAndroidCameraPluginAdapter(),
+        MichaelAndroidMicrophonePluginAdapter(),
+        MichaelAndroidMotionSensorPluginAdapter(),
         MichaelAndroidBlePluginAdapter(_bleTransport),
       ],
       requestConsent: _requestPluginHardwareConsent,
