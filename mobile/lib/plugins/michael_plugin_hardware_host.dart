@@ -270,6 +270,8 @@ class MichaelPluginHardwareHost {
 /// Android camera driver using the same camera plugin as Michael's vision page.
 /// Image bytes are returned as bounded base64 JSON for on-device plugin analysis.
 class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
+  final Map<String, CameraController> _active = <String, CameraController>{};
+
   @override
   String get platform => 'android';
 
@@ -331,11 +333,15 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       (item) => item.lensDirection == lens,
       orElse: () => cameras.first,
     );
+    if (_active.containsKey(pluginId)) {
+      throw StateError('This plugin already owns an active camera session.');
+    }
     final controller = CameraController(
       camera,
       ResolutionPreset.medium,
       enableAudio: false,
     );
+    _active[pluginId] = controller;
     try {
       await controller.initialize();
       final photo = await controller.takePicture();
@@ -355,12 +361,17 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
         if (await photoFile.exists()) await photoFile.delete();
       }
     } finally {
-      await controller.dispose();
+      if (identical(_active.remove(pluginId), controller)) {
+        await controller.dispose();
+      }
     }
   }
 
   @override
-  Future<void> releasePluginResources(String pluginId) async {}
+  Future<void> releasePluginResources(String pluginId) async {
+    final controller = _active.remove(pluginId);
+    if (controller != null) await controller.dispose();
+  }
 }
 
 /// BLE driver reuses Michael's existing authenticated robot transport.
@@ -571,6 +582,9 @@ class MichaelAndroidMicrophonePluginAdapter extends MichaelPluginHardwareAdapter
     final durationMs = durationValue is int ? durationValue.clamp(250, 1500).toInt() : 800;
     final directory = await getTemporaryDirectory();
     final path = '${directory.path}/michael-plugin-audio-${DateTime.now().microsecondsSinceEpoch}.wav';
+    if (_active.containsKey(pluginId)) {
+      throw StateError('This plugin already owns an active microphone session.');
+    }
     final recorder = AudioRecorder();
     _active[pluginId] = recorder;
     try {
@@ -601,8 +615,9 @@ class MichaelAndroidMicrophonePluginAdapter extends MichaelPluginHardwareAdapter
         'bytes': bytes.length,
       };
     } finally {
-      _active.remove(pluginId);
-      await recorder.dispose();
+      if (identical(_active.remove(pluginId), recorder)) {
+        await recorder.dispose();
+      }
       final file = File(path);
       if (await file.exists()) await file.delete();
     }
