@@ -68,8 +68,11 @@ class MichaelPluginPlatform {
 
   MichaelPluginManifest inspectPackage(Uint8List packageBytes) {
     final archive = ZipDecoder().decodeBytes(packageBytes, verify: true);
-    final entry = archive.files.where((file) => file.name == 'manifest.json').firstOrNull;
-    if (entry == null || !entry.isFile) {
+    ArchiveFile? entry;
+    for (final file in archive.files) {
+      if (file.name == 'manifest.json' && file.isFile) { entry = file; break; }
+    }
+    if (entry == null) {
       throw const FormatException('بسته افزونه manifest.json ندارد.');
     }
     final decoded = jsonDecode(utf8.decode(entry.content));
@@ -187,7 +190,8 @@ class MichaelPluginPlatform {
     });
     final message = result?['message'];
     if (message is String && message.trim().isNotEmpty) {
-      return message.trim().substring(0, message.trim().length.clamp(0, 4000));
+      final safeMessage = message.trim();
+      return safeMessage.length > 4000 ? safeMessage.substring(0, 4000) : safeMessage;
     }
     return 'افزونه ${plugin.manifest.name} فرمان را دریافت کرد، اما پاسخ متنی معتبری نداد.';
   }
