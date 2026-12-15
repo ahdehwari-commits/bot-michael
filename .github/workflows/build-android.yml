@@ -287,6 +287,7 @@ jobs:
           ls -lh "$ANDROID_JAR"
 
       - name: Diagnose Android plugin Java bootclasspath
+        continue-on-error: true
         working-directory: mobile/android
         shell: bash
         run: |
