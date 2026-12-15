@@ -123,6 +123,10 @@ class MichaelPluginPlatform {
       );
       _installed[manifest.id] = managed;
       await _secureStorage.write(
+        key: _enabledStorageId(manifest.id),
+        value: 'true',
+      );
+      await _secureStorage.write(
         key: _publisherKeyStorageId(manifest.publisherId, manifest.publisherKeyId),
         value: base64.encode(keyBytes),
       );
@@ -163,14 +167,17 @@ class MichaelPluginPlatform {
     );
     if (!valid) throw const FormatException('Installed plugin signature is invalid.');
 
-    final runtime = MichaelPluginJsRuntime();
-    await runtime.load(manifest: manifest, packageDirectory: directory);
-    registry.register(manifest, enabled: true);
-    _runtimes[manifest.id] = runtime;
+    final enabled = await _secureStorage.read(key: _enabledStorageId(manifest.id)) != 'false';
+    registry.register(manifest, enabled: enabled);
+    if (enabled) {
+      final runtime = MichaelPluginJsRuntime();
+      await runtime.load(manifest: manifest, packageDirectory: directory);
+      _runtimes[manifest.id] = runtime;
+    }
     _installed[manifest.id] = MichaelManagedPlugin(
       manifest: manifest,
       directory: directory,
-      enabled: true,
+      enabled: enabled,
     );
   }
 
@@ -214,6 +221,7 @@ class MichaelPluginPlatform {
       directory: plugin.directory,
       enabled: enabled,
     );
+    await _secureStorage.write(key: _enabledStorageId(pluginId), value: enabled ? 'true' : 'false');
   }
 
   Future<void> uninstall(String pluginId) async {
@@ -225,6 +233,8 @@ class MichaelPluginPlatform {
     await _installer.uninstall(pluginId, plugin.manifest.version);
     _installed.remove(pluginId);
   }
+
+  String _enabledStorageId(String pluginId) => 'michael.plugin.enabled.$pluginId';
 
   String _publisherKeyStorageId(String publisherId, String keyId) =>
       'michael.plugin.publisher.$publisherId.$keyId';
