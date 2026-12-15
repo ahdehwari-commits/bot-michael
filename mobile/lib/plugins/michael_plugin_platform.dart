@@ -390,6 +390,7 @@ class MichaelPluginPlatform {
         // Release every resource acquired by this plugin before unloading JS.
         try {
           await hardwareHost?.releasePluginResources(pluginId);
+          await hardwareHost?.revokePluginGrants(pluginId);
         } catch (_) {
           // Resource release is best-effort; the platform watchdog remains active.
         }
@@ -425,6 +426,7 @@ class MichaelPluginPlatform {
     // plugin references the same publisher key.
     try {
       await hardwareHost?.releasePluginResources(pluginId);
+      await hardwareHost?.revokePluginGrants(pluginId);
     } catch (_) {
       // Continue cleanup; individual host drivers must also observe app lifecycle.
     }
