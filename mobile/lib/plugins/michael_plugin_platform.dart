@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:cryptography/cryptography.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -133,6 +134,9 @@ class MichaelPluginPlatform {
       return managed;
     } catch (_) {
       await runtime.dispose();
+      registry.unregister(manifest.id);
+      _runtimes.remove(manifest.id);
+      _installed.remove(manifest.id);
       await _installer.uninstall(manifest.id, manifest.version);
       rethrow;
     }
@@ -166,6 +170,24 @@ class MichaelPluginPlatform {
       signature: Signature(signatureBytes, publicKey: key),
     );
     if (!valid) throw const FormatException('Installed plugin signature is invalid.');
+    final checksums = jsonDecode(utf8.decode(checksumsBytes));
+    if (checksums is! Map<String, dynamic>) {
+      throw const FormatException('Installed plugin checksums are malformed.');
+    }
+    for (final item in checksums.entries) {
+      final relative = item.key;
+      if (relative is! String || relative.startsWith('/') ||
+          relative.split('/').any((part) => part.isEmpty || part == '.' || part == '..') ||
+          item.value is! String) {
+        throw const FormatException('Installed plugin contains an unsafe checksum path.');
+      }
+      final file = File('${directory.path}/$relative');
+      if (!await file.exists()) throw FormatException('Installed plugin file is missing: $relative');
+      final actual = sha256.convert(await file.readAsBytes()).toString();
+      if (actual != (item.value as String).toLowerCase()) {
+        throw FormatException('Installed plugin file integrity check failed: $relative');
+      }
+    }
 
     final enabled = await _secureStorage.read(key: _enabledStorageId(manifest.id)) != 'false';
     registry.register(manifest, enabled: enabled);
