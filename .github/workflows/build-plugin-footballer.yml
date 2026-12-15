@@ -105,7 +105,7 @@ jobs:
               available: true, heartbeatFresh: false, hardwareMappingVerified: false, emergencyStopLatched: false
             }}
           ]}});
-          assert.match(unsafe.message, /حرکت نکن/);
+          assert.match(unsafe.message, /مسابقه و حرکت خودکار مسدود است/);
           const estop = plugin.onHardwareResult({ context: { hardwareResults: [
             { ok: true, capability: 'bluetooth.connect', data: {
               available: true, heartbeatFresh: true, hardwareMappingVerified: true, emergencyStopLatched: true
