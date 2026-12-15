@@ -18,6 +18,38 @@ permissions:
   contents: write
 
 jobs:
+  validate-hardware-bridge-plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate hardware bridge manifest and source
+        run: |
+          node tools/package-mplugin.mjs --check examples/plugins/hardware-bridge
+          node --check --input-type=module < examples/plugins/hardware-bridge/main.js
+
+      - name: Build signed development package with an ephemeral CI key
+        run: |
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/hardware-bridge-ci-private.pem" | tee "$RUNNER_TEMP/hardware-bridge-key-info.txt"
+          tail -n 1 "$RUNNER_TEMP/hardware-bridge-key-info.txt" > "$RUNNER_TEMP/hardware-bridge-public-key.hex"
+          node tools/package-mplugin.mjs examples/plugins/hardware-bridge "$RUNNER_TEMP/hardware-bridge.mplugin" "$RUNNER_TEMP/hardware-bridge-ci-private.pem"
+          unzip -t "$RUNNER_TEMP/hardware-bridge.mplugin"
+
+      - name: Upload signed hardware bridge development package
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-hardware-bridge-plugin-dev
+          path: |
+            ${{ runner.temp }}/hardware-bridge.mplugin
+            ${{ runner.temp }}/hardware-bridge-public-key.hex
+          retention-days: 14
+
   validate-footballer-plugin:
     runs-on: ubuntu-latest
     steps:
