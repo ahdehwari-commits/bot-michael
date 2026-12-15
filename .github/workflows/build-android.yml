@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -388,3 +388,21 @@ jobs:
           retention-days: 14
           # GitHub artifact storage can be exhausted independently of repository storage.
           # The release asset below is the durable fallback download path.
+
+
+      - name: Publish ARM64 APK as GitHub Release asset
+        if: github.event_name != 'pull_request'
+        working-directory: mobile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk"
+          test -s "$APK"
+          TAG="michael-android-arm64-${GITHUB_SHA::12}"
+          gh release create "$TAG" "$APK#Michael Android ARM64 debug APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Michael Android ARM64 debug APK (${GITHUB_SHA::12})" \
+            --notes "Automated ARM64 debug APK built from commit $GITHUB_SHA. Install on compatible Android ARM64 devices." \
+            --target "$GITHUB_SHA"
