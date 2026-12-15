@@ -80,6 +80,8 @@ jobs:
           const connect = run('footballer.connect');
           assert.equal(connect.hardwareRequests[0].operation, 'connect');
           assert.equal(connect.hardwareRequests[1].operation, 'telemetry');
+          assert.equal(connect.hardwareRequests[2].capability, 'camera.capture');
+          assert.equal(connect.hardwareRequests[2].operation, 'prepare');
           const safe = plugin.onHardwareResult({ context: { hardwareResults: [
             { ok: true, capability: 'bluetooth.connect', data: {
               available: true, heartbeatFresh: true, hardwareMappingVerified: true, emergencyStopLatched: false
@@ -98,6 +100,10 @@ jobs:
             }}
           ]}});
           assert.match(estop.message, /توقف اضطراری فعال است/);
+          const cameraReady = plugin.onHardwareResult({ context: { hardwareResults: [
+            { ok: true, capability: 'camera.capture', data: { prepared: true, permissionGranted: true, cameraAvailable: true } }
+          ]}});
+          assert.match(cameraReady.message, /مجوز دوربین تأیید شد/);
           assert.equal(run('unknown').ok, false);
           console.log('PASS: manual movement, per-match jersey setup/reset, score, clock, coach overrides, BLE telemetry and E-stop');
           NODE
