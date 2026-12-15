@@ -172,6 +172,54 @@ jobs:
           print(f"Configured Java and Kotlin JVM targets 17 in {root_gradle}")
           PY
 
+      - name: Expose Android bootclasspath to Java 17 compiler
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
+          root_gradle = next((p for p in candidates if p.exists()), None)
+          if root_gradle is None:
+              raise SystemExit("Generated Android root Gradle file was not found")
+          content = root_gradle.read_text()
+          marker = "// MICHAEL_ANDROID_BOOTCLASSPATH_ON_JAVAC_CLASSPATH"
+          if marker not in content:
+              if root_gradle.suffix == ".kts":
+                  block = '''
+          // MICHAEL_ANDROID_BOOTCLASSPATH_ON_JAVAC_CLASSPATH
+          // JDK 17 ignores the legacy bootclasspath for Android API classes.
+          // Keep the Android SDK jars on each Android plugin JavaCompile classpath.
+          gradle.projectsEvaluated {
+              rootProject.subprojects {
+                  tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+                      val androidBoot = options.bootstrapClasspath
+                      if (androidBoot != null) {
+                          classpath = project.files(classpath, androidBoot)
+                      }
+                  }
+              }
+          }
+          '''
+              else:
+                  block = '''
+          // MICHAEL_ANDROID_BOOTCLASSPATH_ON_JAVAC_CLASSPATH
+          // JDK 17 ignores the legacy bootclasspath for Android API classes.
+          gradle.projectsEvaluated {
+              rootProject.subprojects { androidPluginProject ->
+                  androidPluginProject.tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      def androidBoot = options.bootstrapClasspath
+                      if (androidBoot != null) {
+                          classpath = androidPluginProject.files(classpath, androidBoot)
+                      }
+                  }
+              }
+          }
+          '''
+              root_gradle.write_text(content.rstrip() + "\\n" + block)
+          print(f"Exposed Android bootclasspath to Java 17 javac in {root_gradle}")
+          PY
+
       - name: Configure Android permissions and TTS visibility
         working-directory: mobile
         shell: bash
