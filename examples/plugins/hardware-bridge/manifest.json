@@ -9,12 +9,12 @@
   "entrypoint": "main.js",
   "permissions": [
     "voice.registerCommand",
-    "device.camera.capture",
-    "device.microphone.capture",
+    "camera.frames.read",
+    "microphone.audio.capture",
     "sensors.motion.read",
     "bluetooth.scan",
     "bluetooth.connect",
-    "robot.motion.request"
+    "robot.intent.request"
   ],
   "platforms": {
     "android": {"support": "full"},
