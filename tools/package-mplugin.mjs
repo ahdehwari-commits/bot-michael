@@ -14,7 +14,7 @@ const HARDWARE = new Set([
   "sensors.accelerometer", "sensors.gyroscope", "sensors.magnetometer",
   "location.approximate", "location.precise", "bluetooth.scan", "bluetooth.connect",
   "device.flashlight", "device.vibration", "device.battery.read",
-  "security.biometric.prompt"
+  "security.biometric.prompt", "robot.motion.request"
 ]);
 
 function fail(message) { throw new Error(message); }
