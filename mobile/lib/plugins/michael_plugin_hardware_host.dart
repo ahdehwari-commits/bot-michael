@@ -49,6 +49,7 @@ class MichaelPluginHardwareHost {
     required Iterable<MichaelPluginHardwareAdapter> adapters,
     required this.requestConsent,
     this.maxRequestsPerCommand = 4,
+    this.persistConsent = true,
     FlutterSecureStorage? secureStorage,
   }) : _secureStorage = secureStorage ?? const FlutterSecureStorage() {
     for (final adapter in adapters) {
@@ -63,8 +64,10 @@ class MichaelPluginHardwareHost {
 
   final MichaelPluginHardwareConsent requestConsent;
   final int maxRequestsPerCommand;
+  final bool persistConsent;
   final FlutterSecureStorage _secureStorage;
   final Map<String, MichaelPluginHardwareAdapter> _adapters = {};
+  final Map<String, Set<String>> _sessionGrants = {};
 
   Set<String> get registeredCapabilities => Set.unmodifiable(_adapters.keys);
 
@@ -210,16 +213,21 @@ class MichaelPluginHardwareHost {
   }
 
   Future<void> revokePluginGrants(String pluginId) async {
-    await _secureStorage.delete(key: _grantsStorageKey(pluginId));
+    _sessionGrants.remove(pluginId);
+    if (persistConsent) {
+      await _secureStorage.delete(key: _grantsStorageKey(pluginId));
+    }
   }
 
   Future<Set<String>> _readGrants(String pluginId) async {
+    final session = <String>{...?_sessionGrants[pluginId]};
+    if (!persistConsent) return session;
     final encoded = await _secureStorage.read(key: _grantsStorageKey(pluginId));
-    if (encoded == null) return <String>{};
+    if (encoded == null) return session;
     try {
       final decoded = jsonDecode(encoded);
       if (decoded is List && decoded.every((item) => item is String)) {
-        return decoded.cast<String>().toSet();
+        return <String>{...session, ...decoded.cast<String>()};
       }
     } catch (_) {
       // Corrupt consent data fails closed and asks the user again.
@@ -227,11 +235,14 @@ class MichaelPluginHardwareHost {
     return <String>{};
   }
 
-  Future<void> _writeGrants(String pluginId, Set<String> grants) =>
-      _secureStorage.write(
-        key: _grantsStorageKey(pluginId),
-        value: jsonEncode(grants.toList()..sort()),
-      );
+  Future<void> _writeGrants(String pluginId, Set<String> grants) async {
+    _sessionGrants[pluginId] = <String>{...grants};
+    if (!persistConsent) return;
+    await _secureStorage.write(
+      key: _grantsStorageKey(pluginId),
+      value: jsonEncode(grants.toList()..sort()),
+    );
+  }
 
   String _grantsStorageKey(String pluginId) =>
       'michael.plugin.hardware.grants.$pluginId';
