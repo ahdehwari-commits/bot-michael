@@ -216,7 +216,7 @@ jobs:
               }
           }
           '''
-              root_gradle.write_text(content.rstrip() + "\\n" + block)
+              root_gradle.write_text(content.rstrip() + "\n" + block)
           print(f"Exposed Android bootclasspath to Java 17 javac in {root_gradle}")
           PY
 
