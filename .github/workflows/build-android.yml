@@ -302,6 +302,15 @@ jobs:
               print("No cached plugin declarations changed; Gradle plugin hook remains the fallback.")
           PY
 
+      - name: Verify plugin manager import workflow source
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q "_pickPublicKeyFile" lib/michael_plugin_manager_page.dart
+          grep -q "انتخاب فایل کلید عمومی .hex" lib/michael_plugin_manager_page.dart
+          grep -q "FileType.any" lib/michael_plugin_manager_page.dart
+
       - name: Run Flutter unit tests
         working-directory: mobile
         run: flutter test
