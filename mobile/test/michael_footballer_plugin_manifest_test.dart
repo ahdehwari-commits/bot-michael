@@ -5,7 +5,7 @@ import 'package:michael_mobile/plugins/michael_plugin_manifest.dart';
 import 'package:michael_mobile/plugins/michael_plugin_registry.dart';
 
 void main() {
-  test('Footballer Coach example manifest parses and registers safely', () async {
+  test('Footballer player plugin manifest parses and registers commands', () async {
     final manifestFile = File('../examples/plugins/footballer/manifest.json');
     expect(manifestFile.existsSync(), isTrue);
 
@@ -14,14 +14,16 @@ void main() {
     );
 
     expect(manifest.id, 'org.michael.plugins.footballer');
-    expect(manifest.name, 'مربی فوتبالیست');
-    expect(manifest.commands, hasLength(2));
-    expect(manifest.homeContributions.single.id, 'training.summary');
-    expect(manifest.settingsContributions, hasLength(2));
+    expect(manifest.name, 'ربات فوتبالیست مایکل');
+    expect(manifest.commands, hasLength(7));
     expect(manifest.hardware.requiredCapabilities, isEmpty);
     expect(
       manifest.hardware.optionalCapabilities,
-      containsAll(<String>['camera.capture', 'sensors.gyroscope']),
+      containsAll(<String>[
+        'bluetooth.scan',
+        'bluetooth.connect',
+        'robot.motion.request',
+      ]),
     );
 
     final registry = MichaelPluginRegistry(
@@ -30,13 +32,16 @@ void main() {
       platform: 'android',
     );
     registry.register(manifest);
-    expect(registry.resolveCommand('تمرین فوتبال را شروع کن'), isNull);
+    expect(registry.resolveCommand('فوتبالیست جلو برو'), isNull);
 
     registry.setEnabled(manifest.id, true);
     expect(
-      registry.resolveCommand('لطفا تمرین فوتبال را شروع کن')?.skill,
-      'footballer.training.start',
+      registry.resolveCommand('لطفا فوتبالیست جلو برو')?.skill,
+      'footballer.forward',
     );
-    expect(registry.homeContributions.single.id, 'training.summary');
+    expect(
+      registry.resolveCommand('ربات فوتبالیست توقف')?.skill,
+      'footballer.stop',
+    );
   });
 }
