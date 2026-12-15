@@ -286,6 +286,37 @@ jobs:
           echo "Verified Android compile SDK API ${SDK_API}: $ANDROID_JAR"
           ls -lh "$ANDROID_JAR"
 
+      - name: Diagnose Android plugin Java bootclasspath
+        working-directory: mobile/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/michael-android-compile-diagnostic.gradle" <<'GRADLE'
+          gradle.projectsEvaluated {
+              def target = rootProject.findProject(":flutter_secure_storage")
+              if (target != null) {
+                  def androidExtension = target.extensions.findByName("android")
+                  println("MICHAEL_STORAGE_COMPILE_SDK=" + (androidExtension == null ? "NO_ANDROID_EXTENSION" : androidExtension.compileSdkVersion))
+                  target.tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      if (name == "compileDebugJavaWithJavac") {
+                          doFirst {
+                              println("MICHAEL_JAVAC_TASK=" + path)
+                              println("MICHAEL_JAVA_VERSION=" + System.getProperty("java.version"))
+                              println("MICHAEL_BOOTCLASSPATH=" + (options.bootstrapClasspath == null ? "NULL" : options.bootstrapClasspath.asPath))
+                              println("MICHAEL_COMPILE_CLASSPATH=" + classpath.asPath)
+                              println("MICHAEL_RELEASE=" + options.release.orNull)
+                          }
+                      }
+                  }
+              } else {
+                  println("MICHAEL_STORAGE_PROJECT_NOT_FOUND")
+              }
+          }
+          GRADLE
+          echo "Installed temporary Gradle diagnostic init script."
+          ./gradlew :flutter_secure_storage:compileDebugJavaWithJavac --no-daemon --console=plain
+
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
         run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
