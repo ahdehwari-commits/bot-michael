@@ -396,7 +396,7 @@ jobs:
               }
           }
           """
-              root_gradle.write_text(content.rstrip() + "\\n" + block)
+              root_gradle.write_text(content.rstrip() + "\n" + block)
           print(f"Aligned Android plugin compile SDK to API 36 in {root_gradle}")
           PY
 
