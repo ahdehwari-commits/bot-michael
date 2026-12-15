@@ -16,6 +16,7 @@ void main() {
     expect(manifest.id, 'org.michael.plugins.footballer');
     expect(manifest.name, 'ربات فوتبالیست مایکل');
     expect(manifest.version, '0.2.0');
+    expect(manifest.permissions, contains('camera.frames.read'));
     expect(manifest.commands.length, 36);
     expect(manifest.hardware.requiredCapabilities, isEmpty);
     expect(
