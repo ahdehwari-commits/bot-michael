@@ -1,0 +1,411 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:camera/camera.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../services/michael_ble_transport.dart';
+import 'michael_plugin_capability_broker.dart';
+import 'michael_plugin_manifest.dart';
+
+/// A host-owned hardware driver. Drivers expose bounded JSON operations only;
+/// they never hand platform channels, file handles, or native objects to JS.
+abstract class MichaelPluginHardwareAdapter {
+  String get platform;
+  Set<String> get capabilityIds;
+
+  Set<String> dependenciesForOperation(String capabilityId, String operation) =>
+      const <String>{};
+
+  Future<MichaelCapabilityState> inspectCapability(String capabilityId);
+  Future<MichaelCapabilityState> requestCapability(String capabilityId);
+
+  Future<Map<String, dynamic>> invoke({
+    required String pluginId,
+    required String capabilityId,
+    required String operation,
+    required Map<String, dynamic> arguments,
+  });
+
+  Future<void> releasePluginResources(String pluginId);
+}
+
+typedef MichaelPluginHardwareConsent = Future<bool> Function({
+  required String pluginId,
+  required String capabilityId,
+  required String useCase,
+});
+
+/// Routes signed plugin requests to explicitly registered host drivers.
+/// New hardware is added by registering another adapter; the JS runtime and
+/// package format do not need to know the hardware vendor or transport.
+class MichaelPluginHardwareHost {
+  MichaelPluginHardwareHost({
+    required Iterable<MichaelPluginHardwareAdapter> adapters,
+    required this.requestConsent,
+    this.maxRequestsPerCommand = 4,
+  }) {
+    for (final adapter in adapters) {
+      for (final capability in adapter.capabilityIds) {
+        if (_adapters.containsKey(capability)) {
+          throw ArgumentError('Duplicate hardware adapter for $capability');
+        }
+        _adapters[capability] = adapter;
+      }
+    }
+  }
+
+  final MichaelPluginHardwareConsent requestConsent;
+  final int maxRequestsPerCommand;
+  final Map<String, MichaelPluginHardwareAdapter> _adapters = {};
+
+  Set<String> get registeredCapabilities => Set.unmodifiable(_adapters.keys);
+
+  Future<List<Map<String, dynamic>>> executeRequests({
+    required MichaelPluginManifest manifest,
+    required List<dynamic> requests,
+  }) async {
+    if (requests.length > maxRequestsPerCommand) {
+      throw const FormatException('تعداد درخواست‌های سخت‌افزاری افزونه بیش از حد مجاز است.');
+    }
+    final results = <Map<String, dynamic>>[];
+    for (final raw in requests) {
+      if (raw is! Map<String, dynamic>) {
+        results.add(_failure('invalid_request', 'ساختار درخواست سخت‌افزاری معتبر نیست.'));
+        continue;
+      }
+      final capability = raw['capability'];
+      final operation = raw['operation'];
+      final arguments = raw['arguments'] ?? const <String, dynamic>{};
+      if (capability is! String ||
+          operation is! String ||
+          arguments is! Map<String, dynamic> ||
+          capability.length > 80 ||
+          operation.length > 80 ||
+          utf8.encode(jsonEncode(arguments)).length > 16 * 1024) {
+        results.add(_failure('invalid_request', 'پارامترهای درخواست سخت‌افزاری معتبر نیستند.'));
+        continue;
+      }
+      results.add(await _executeOne(
+        manifest: manifest,
+        capabilityId: capability,
+        operation: operation,
+        arguments: arguments,
+      ));
+    }
+    return List.unmodifiable(results);
+  }
+
+  Future<Map<String, dynamic>> _executeOne({
+    required MichaelPluginManifest manifest,
+    required String capabilityId,
+    required String operation,
+    required Map<String, dynamic> arguments,
+  }) async {
+    final adapter = _adapters[capabilityId];
+    if (adapter == null || adapter.platform != _hostPlatform) {
+      return _failure('unsupported', 'این سخت‌افزار در میزبان فعلی آداپتور ندارد.');
+    }
+
+    final declared = manifest.hardware.requiredCapabilities
+            .contains(capabilityId) ||
+        manifest.hardware.optionalCapabilities.contains(capabilityId);
+    if (!declared) {
+      return _failure('not_declared', 'افزونه این قابلیت سخت‌افزاری را در manifest اعلام نکرده است.');
+    }
+
+    final dependencies = adapter.dependenciesForOperation(capabilityId, operation);
+    for (final dependency in dependencies) {
+      final dependencyResult = await _authorize(
+        manifest: manifest,
+        capabilityId: dependency,
+      );
+      if (dependencyResult != null) return dependencyResult;
+    }
+
+    final authorization = await _authorize(
+      manifest: manifest,
+      capabilityId: capabilityId,
+      adapter: adapter,
+    );
+    if (authorization != null) return authorization;
+
+    try {
+      final result = await adapter.invoke(
+        pluginId: manifest.id,
+        capabilityId: capabilityId,
+        operation: operation,
+        arguments: Map.unmodifiable(arguments),
+      );
+      final encoded = jsonEncode(result);
+      if (utf8.encode(encoded).length > 24 * 1024) {
+        return _failure('result_too_large', 'خروجی سخت‌افزار از اندازه مجاز بیشتر است.');
+      }
+      return <String, dynamic>{'ok': true, 'capability': capabilityId, 'data': result};
+    } catch (error) {
+      return _failure('hardware_error', 'عملیات سخت‌افزاری انجام نشد: ${error.runtimeType}');
+    }
+  }
+
+  Future<Map<String, dynamic>?> _authorize({
+    required MichaelPluginManifest manifest,
+    required String capabilityId,
+    MichaelPluginHardwareAdapter? adapter,
+  }) async {
+    final declared = manifest.hardware.requiredCapabilities
+            .contains(capabilityId) ||
+        manifest.hardware.optionalCapabilities.contains(capabilityId);
+    if (!declared) {
+      return _failure('dependency_not_declared', 'قابلیت وابسته در manifest افزونه اعلام نشده است.');
+    }
+    final useCase = manifest.hardware.useCases[capabilityId];
+    if (useCase == null || useCase.trim().isEmpty) {
+      return _failure('missing_use_case', 'کاربرد این سخت‌افزار در manifest مشخص نشده است.');
+    }
+    final driver = adapter ?? _adapters[capabilityId];
+    if (driver == null || driver.platform != _hostPlatform) {
+      return _failure('unsupported', 'آداپتور سخت‌افزار موردنیاز موجود نیست.');
+    }
+
+    final approved = await requestConsent(
+      pluginId: manifest.id,
+      capabilityId: capabilityId,
+      useCase: useCase,
+    );
+    if (!approved) return _failure('user_denied', 'کاربر اجازه استفاده از این سخت‌افزار را نداد.');
+
+    var state = await driver.inspectCapability(capabilityId);
+    if (state == MichaelCapabilityState.permissionRequired ||
+        state == MichaelCapabilityState.denied) {
+      state = await driver.requestCapability(capabilityId);
+    }
+    if (state != MichaelCapabilityState.available) {
+      return _failure(state.name, _stateMessage(state));
+    }
+    return null;
+  }
+
+  Future<void> releasePluginResources(String pluginId) async {
+    for (final adapter in _adapters.values.toSet()) {
+      await adapter.releasePluginResources(pluginId);
+    }
+  }
+
+  Map<String, dynamic> _failure(String code, String message) =>
+      <String, dynamic>{'ok': false, 'error': code, 'message': message};
+
+  String _stateMessage(MichaelCapabilityState state) => switch (state) {
+        MichaelCapabilityState.available => 'سخت‌افزار آماده است.',
+        MichaelCapabilityState.permissionRequired => 'مجوز سیستم‌عامل لازم است.',
+        MichaelCapabilityState.denied => 'مجوز سخت‌افزار رد شده است.',
+        MichaelCapabilityState.restricted => 'دسترسی سخت‌افزار توسط سیستم محدود شده است.',
+        MichaelCapabilityState.unavailable => 'سخت‌افزار در دسترس نیست یا مشغول است.',
+        MichaelCapabilityState.unsupported => 'این دستگاه از قابلیت پشتیبانی نمی‌کند.',
+      };
+
+  String get _hostPlatform =>
+      Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : 'unsupported';
+}
+
+/// Android camera driver using the same camera plugin as Michael's vision page.
+/// Image bytes are returned as bounded base64 JSON for on-device plugin analysis.
+class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
+  @override
+  String get platform => 'android';
+
+  @override
+  Set<String> get capabilityIds => const {'camera.capture'};
+
+  @override
+  Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
+    if (capabilityId != 'camera.capture' || !Platform.isAndroid) {
+      return MichaelCapabilityState.unsupported;
+    }
+    final permission = await Permission.camera.status;
+    if (permission.isPermanentlyDenied || permission.isRestricted) {
+      return MichaelCapabilityState.restricted;
+    }
+    if (!permission.isGranted) return MichaelCapabilityState.permissionRequired;
+    try {
+      return (await availableCameras()).isEmpty
+          ? MichaelCapabilityState.unavailable
+          : MichaelCapabilityState.available;
+    } catch (_) {
+      return MichaelCapabilityState.unavailable;
+    }
+  }
+
+  @override
+  Future<MichaelCapabilityState> requestCapability(String capabilityId) async {
+    if (capabilityId != 'camera.capture' || !Platform.isAndroid) {
+      return MichaelCapabilityState.unsupported;
+    }
+    final status = await Permission.camera.request();
+    if (status.isPermanentlyDenied || status.isRestricted) {
+      return MichaelCapabilityState.restricted;
+    }
+    if (!status.isGranted) return MichaelCapabilityState.denied;
+    return inspectCapability(capabilityId);
+  }
+
+  @override
+  Future<Map<String, dynamic>> invoke({
+    required String pluginId,
+    required String capabilityId,
+    required String operation,
+    required Map<String, dynamic> arguments,
+  }) async {
+    if (capabilityId != 'camera.capture' || operation != 'capture') {
+      throw UnsupportedError('Unsupported camera operation.');
+    }
+    final cameras = await availableCameras();
+    if (cameras.isEmpty) throw StateError('No camera is available.');
+    final lens = arguments['lens'] == 'front'
+        ? CameraLensDirection.front
+        : CameraLensDirection.back;
+    final camera = cameras.firstWhere(
+      (item) => item.lensDirection == lens,
+      orElse: () => cameras.first,
+    );
+    final qualityValue = arguments['quality'];
+    final quality = qualityValue is int ? qualityValue.clamp(30, 90) : 70;
+    final controller = CameraController(
+      camera,
+      ResolutionPreset.medium,
+      enableAudio: false,
+    );
+    try {
+      await controller.initialize();
+      final photo = await controller.takePicture();
+      final bytes = await photo.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 1024 * 1024) {
+        throw StateError('Captured image exceeds the 1 MiB plugin payload limit.');
+      }
+      return <String, dynamic>{
+        'mimeType': 'image/jpeg',
+        'base64': base64Encode(bytes),
+        'bytes': bytes.length,
+        'lens': camera.lensDirection.name,
+        'qualityHint': quality,
+      };
+    } finally {
+      await controller.dispose();
+    }
+  }
+
+  @override
+  Future<void> releasePluginResources(String pluginId) async {}
+}
+
+/// BLE driver reuses Michael's existing authenticated robot transport.
+/// It deliberately exposes status/telemetry and connection lifecycle only;
+/// plugins cannot write GATT characteristics or bypass the firmware safety gate.
+class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
+  MichaelAndroidBlePluginAdapter(this.transport);
+
+  final MichaelBleTransport transport;
+  final Set<String> _owners = <String>{};
+
+  @override
+  String get platform => 'android';
+
+  @override
+  Set<String> get capabilityIds => const {
+        'bluetooth.scan',
+        'bluetooth.connect',
+      };
+
+  @override
+  Set<String> dependenciesForOperation(String capabilityId, String operation) =>
+      capabilityId == 'bluetooth.connect' && operation == 'connect'
+          ? const {'bluetooth.scan'}
+          : const <String>{};
+
+  @override
+  Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
+    if (!Platform.isAndroid || !capabilityIds.contains(capabilityId)) {
+      return MichaelCapabilityState.unsupported;
+    }
+    final supported = await FlutterBluePlus.isSupported;
+    if (!supported) return MichaelCapabilityState.unsupported;
+    final permissions = capabilityId == 'bluetooth.scan'
+        ? <Permission>[Permission.bluetoothScan]
+        : <Permission>[Permission.bluetoothConnect];
+    final statuses = await Future.wait(permissions.map((permission) => permission.status));
+    if (statuses.any((status) => status.isPermanentlyDenied || status.isRestricted)) {
+      return MichaelCapabilityState.restricted;
+    }
+    if (statuses.any((status) => !status.isGranted)) {
+      return MichaelCapabilityState.permissionRequired;
+    }
+    return MichaelCapabilityState.available;
+  }
+
+  @override
+  Future<MichaelCapabilityState> requestCapability(String capabilityId) async {
+    if (!Platform.isAndroid || !capabilityIds.contains(capabilityId)) {
+      return MichaelCapabilityState.unsupported;
+    }
+    final permissions = capabilityId == 'bluetooth.scan'
+        ? <Permission>[Permission.bluetoothScan]
+        : <Permission>[Permission.bluetoothConnect];
+    final statuses = await permissions.request();
+    if (statuses.values.any((status) => status.isPermanentlyDenied || status.isRestricted)) {
+      return MichaelCapabilityState.restricted;
+    }
+    if (statuses.values.any((status) => !status.isGranted)) {
+      return MichaelCapabilityState.denied;
+    }
+    return inspectCapability(capabilityId);
+  }
+
+  @override
+  Future<Map<String, dynamic>> invoke({
+    required String pluginId,
+    required String capabilityId,
+    required String operation,
+    required Map<String, dynamic> arguments,
+  }) async {
+    if (capabilityId == 'bluetooth.connect' && operation == 'connect') {
+      await transport.scanAndConnect();
+      _owners.add(pluginId);
+      return <String, dynamic>{'connected': transport.isConnected, 'device': michaelBleDeviceName};
+    }
+    if (capabilityId == 'bluetooth.connect' && operation == 'disconnect') {
+      if (_owners.contains(pluginId)) {
+        await transport.disconnect();
+        _owners.remove(pluginId);
+      }
+      return <String, dynamic>{'connected': transport.isConnected};
+    }
+    if ((capabilityId == 'bluetooth.scan' || capabilityId == 'bluetooth.connect') &&
+        operation == 'status') {
+      return <String, dynamic>{
+        'connected': transport.isConnected,
+        'status': transport.status.name,
+      };
+    }
+    if (capabilityId == 'bluetooth.connect' && operation == 'telemetry') {
+      final telemetry = transport.latestTelemetry;
+      if (telemetry == null) return <String, dynamic>{'available': false};
+      return <String, dynamic>{
+        'available': true,
+        'linkConnected': telemetry.linkConnected,
+        'heartbeatFresh': telemetry.heartbeatFresh,
+        'hardwareMappingVerified': telemetry.hardwareMappingVerified,
+        'emergencyStopLatched': telemetry.emergencyStopLatched,
+        'motorOutputsEnabled': telemetry.motorOutputsEnabled,
+        'batteryMillivolts': telemetry.batteryMillivolts,
+        'sequence': telemetry.sequence,
+      };
+    }
+    throw UnsupportedError('Unsupported BLE plugin operation.');
+  }
+
+  @override
+  Future<void> releasePluginResources(String pluginId) async {
+    if (_owners.remove(pluginId)) await transport.disconnect();
+  }
+}
