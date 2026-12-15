@@ -56,8 +56,10 @@ class MichaelPluginHardwareHost {
     required this.requestConsent,
     this.maxRequestsPerCommand = 4,
     this.persistConsent = true,
+    String? hostPlatform,
     FlutterSecureStorage? secureStorage,
-  }) : _secureStorage = secureStorage ?? const FlutterSecureStorage() {
+  })  : _hostPlatformOverride = hostPlatform,
+        _secureStorage = secureStorage ?? const FlutterSecureStorage() {
     for (final adapter in adapters) {
       for (final capability in adapter.capabilityIds) {
         if (_adapters.containsKey(capability)) {
@@ -71,6 +73,7 @@ class MichaelPluginHardwareHost {
   final MichaelPluginHardwareConsent requestConsent;
   final int maxRequestsPerCommand;
   final bool persistConsent;
+  final String? _hostPlatformOverride;
   final FlutterSecureStorage _secureStorage;
   final Map<String, MichaelPluginHardwareAdapter> _adapters = {};
   final Map<String, Set<String>> _sessionGrants = {};
@@ -267,8 +270,8 @@ class MichaelPluginHardwareHost {
         MichaelCapabilityState.unsupported => 'این دستگاه از قابلیت پشتیبانی نمی‌کند.',
       };
 
-  String get _hostPlatform =>
-      Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : 'unsupported';
+  String get _hostPlatform => _hostPlatformOverride ??
+      (Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : 'unsupported');
 }
 
 /// Android camera driver using the same camera plugin as Michael's vision page.
