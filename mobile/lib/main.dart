@@ -323,8 +323,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('درخواست دسترسی سخت‌افزاری افزونه'),
         content: Text(
-          'افزونه $pluginId درخواست دسترسی به $capabilityId را دارد.\\n\\n'
-          'کاربرد اعلام‌شده: $useCase\\n\\n'
+          'افزونه $pluginId درخواست دسترسی به $capabilityId را دارد.\n\n'
+          'کاربرد اعلام‌شده: $useCase\n\n'
           'دسترسی فقط از طریق میزبان مایکل انجام می‌شود و هر زمان می‌توانی افزونه را غیرفعال کنی.',
         ),
         actions: [
