@@ -94,6 +94,7 @@ class MichaelBleTransport {
   bool _handlingLinkLoss = false;
   bool _disposed = false;
   MichaelBleTelemetry? _latestTelemetry;
+  MichaelBleMode _lastRequestedMotionMode = MichaelBleMode.stop;
 
   Stream<MichaelBleStatus> get statusStream => _statusController.stream;
   Stream<MichaelBleTelemetry> get telemetryStream =>
@@ -271,6 +272,7 @@ class MichaelBleTransport {
     final frame =
         MichaelBleCommandFrame.stop(sequence: _nextCommandSequence()).encode();
     await characteristic.write(frame, withoutResponse: false);
+    _lastRequestedMotionMode = MichaelBleMode.stop;
   }
 
   void _ensureMotionPermitted({required MichaelBleMode requestedMode}) {
@@ -285,8 +287,10 @@ class MichaelBleTransport {
     if (telemetry.emergencyStopLatched) {
       throw StateError('توقف اضطراری فعال است؛ ابتدا علت را بررسی و توقف را آزاد کن.');
     }
-    if (telemetry.mode != MichaelBleMode.stop &&
-        telemetry.mode != requestedMode) {
+    if ((telemetry.mode != MichaelBleMode.stop &&
+            telemetry.mode != requestedMode) ||
+        (_lastRequestedMotionMode != MichaelBleMode.stop &&
+            _lastRequestedMotionMode != requestedMode)) {
       throw StateError('برای جابه‌جایی بین حرکت چرخ‌ها و بازوی ربات، ابتدا فرمان توقف مستقل صادر کن.');
     }
   }
@@ -299,6 +303,7 @@ class MichaelBleTransport {
       left: left,
       right: right,
     ));
+    _lastRequestedMotionMode = MichaelBleMode.drive;
   }
 
   Future<void> sendArm({required int speed}) async {
@@ -308,6 +313,7 @@ class MichaelBleTransport {
       mode: MichaelBleMode.arm,
       arm: speed,
     ));
+    _lastRequestedMotionMode = MichaelBleMode.arm;
   }
 
   Future<void> _sendMotion(MichaelBleCommandFrame command) async {
@@ -350,6 +356,7 @@ class MichaelBleTransport {
     await _connectionSubscription?.cancel();
     _connectionSubscription = null;
     _latestTelemetry = null;
+    _lastRequestedMotionMode = MichaelBleMode.stop;
     _commandCharacteristic = null;
     _heartbeatCharacteristic = null;
     _telemetryCharacteristic = null;
