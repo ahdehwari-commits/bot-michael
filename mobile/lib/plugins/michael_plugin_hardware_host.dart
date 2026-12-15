@@ -5,6 +5,9 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:google_mlkit_commons/google_mlkit_commons.dart';
+import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -281,7 +284,8 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
 
   @override
   bool supportsOperation(String capabilityId, String operation) =>
-      capabilityId == 'camera.capture' && operation == 'capture';
+      capabilityId == 'camera.capture' &&
+      const {'capture', 'analyzeObjects', 'analyzeFaces'}.contains(operation);
 
   @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
@@ -347,6 +351,66 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       await controller.initialize();
       final photo = await controller.takePicture();
       try {
+        if (operation == 'analyzeObjects') {
+          final detector = ObjectDetector(
+            options: ObjectDetectorOptions(
+              mode: DetectionMode.single,
+              classifyObjects: true,
+              multipleObjects: true,
+            ),
+          );
+          try {
+            final objects = await detector.processImage(
+              InputImage.fromFilePath(photo.path),
+            );
+            return <String, dynamic>{
+              'analysis': 'objects',
+              'count': objects.length,
+              'objects': objects.map((object) => <String, dynamic>{
+                'trackingId': object.trackingId,
+                'bounds': <String, double>{
+                  'left': object.boundingBox.left,
+                  'top': object.boundingBox.top,
+                  'right': object.boundingBox.right,
+                  'bottom': object.boundingBox.bottom,
+                },
+                'labels': object.labels.map((label) => <String, dynamic>{
+                  'text': label.text,
+                  'confidence': label.confidence,
+                }).toList(growable: false),
+              }).toList(growable: false),
+            };
+          } finally {
+            await detector.close();
+          }
+        }
+        if (operation == 'analyzeFaces') {
+          final detector = FaceDetector(
+            options: FaceDetectorOptions(
+              performanceMode: FaceDetectorMode.fast,
+              enableTracking: false,
+            ),
+          );
+          try {
+            final faces = await detector.processImage(
+              InputImage.fromFilePath(photo.path),
+            );
+            return <String, dynamic>{
+              'analysis': 'faces',
+              'count': faces.length,
+              'faces': faces.map((face) => <String, dynamic>{
+                'bounds': <String, double>{
+                  'left': face.boundingBox.left,
+                  'top': face.boundingBox.top,
+                  'right': face.boundingBox.right,
+                  'bottom': face.boundingBox.bottom,
+                },
+              }).toList(growable: false),
+            };
+          } finally {
+            await detector.close();
+          }
+        }
         final bytes = await photo.readAsBytes();
         if (bytes.isEmpty || bytes.length > 768 * 1024) {
           throw StateError('Captured image exceeds the 768 KiB plugin payload limit.');
