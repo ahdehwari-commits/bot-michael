@@ -24,6 +24,7 @@ void main() {
         'bluetooth.scan',
         'bluetooth.connect',
         'robot.motion.request',
+        'camera.capture',
       ]),
     );
 
@@ -36,6 +37,7 @@ void main() {
     expect(registry.resolveCommand('فوتبالیست جلو برو'), isNull);
 
     registry.setEnabled(manifest.id, true);
+    expect(registry.resolveCommand('کانکت روبو فوتبال')?.skill, 'footballer.connect');
     expect(
       registry.resolveCommand('لطفا فوتبالیست جلو برو')?.skill,
       'footballer.forward',
