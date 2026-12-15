@@ -3,12 +3,12 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-smoke-test-20261215]
+    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-smoke-test-20261215, michael-plugin-smoke-test-tts-fix-20261215, michael-footballer-plugin-20261215]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
   pull_request:
-    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214]
+    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-smoke-test-tts-fix-20261215]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"

@@ -73,14 +73,26 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
         throw const FormatException('خواندن فایل انتخاب‌شده ناموفق بود.');
       }
       final manifest = widget.platform.inspectPackage(bytes);
+      final embeddedKey = widget.platform.inspectPackagePublisherPublicKey(bytes);
       if (!mounted) return;
       setState(() {
         _packageBytes = bytes;
         _packageName = file.name;
-        _status = 'افزونه: ${manifest.name} نسخه ${manifest.version}\n'
-            'شناسه ناشر: ${manifest.publisherId}\n'
-            'شناسه کلید: ${manifest.publisherKeyId}\n'
-            'کلید عمومی ناشر را از منبع مستقل دریافت و اثر انگشت آن را تطبیق بده.';
+        if (embeddedKey != null) {
+          _publicKey.text = embeddedKey;
+          _keyFileName = 'کلید تعبیه‌شده در بسته';
+          _publisherFingerprint = _fingerprintFor(embeddedKey);
+        } else {
+          _publicKey.clear();
+          _keyFileName = null;
+          _publisherFingerprint = '';
+        }
+        _status = 'افزونه: \${manifest.name} نسخه \${manifest.version}\n'
+            'شناسه ناشر: \${manifest.publisherId}\n'
+            'شناسه کلید: \${manifest.publisherKeyId}\n' +
+            (embeddedKey == null
+                ? 'این بسته کلید عمومی تعبیه‌شده ندارد؛ کلید ناشر را جداگانه وارد کن.'
+                : 'کلید عمومی از داخل خود بسته خوانده شد. اثر انگشت بالا را پیش از اولین اعتماد با اثر انگشت منبع رسمی تطبیق بده؛ کلید داخل بسته به‌تنهایی هویت ناشر را اثبات نمی‌کند.');
       });
     } catch (error) {
       if (mounted) setState(() => _status = 'فایل افزونه معتبر نیست: $error');

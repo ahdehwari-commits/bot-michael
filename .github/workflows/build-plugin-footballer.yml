@@ -1,0 +1,141 @@
+name: Build Michael Footballer plugin
+
+on:
+  push:
+    branches: [michael-footballer-plugin-20261215]
+    paths:
+      - "examples/plugins/footballer/**"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/build-plugin-footballer.yml"
+  pull_request:
+    branches: [michael-plugin-smoke-test-tts-fix-20261215]
+    paths:
+      - "examples/plugins/footballer/**"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/build-plugin-footballer.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate manifest and JavaScript
+        run: |
+          node tools/package-mplugin.mjs --check examples/plugins/footballer
+          node --check --input-type=module < examples/plugins/footballer/main.js
+      - name: Test footballer controls and match session
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const context = vm.createContext({ Date });
+          vm.runInContext(fs.readFileSync('examples/plugins/footballer/main.js', 'utf8'), context);
+          const plugin = context.MichaelPlugin;
+          const run = id => plugin.onCommand({ commandId: id, context: { source: 'test' } });
+          assert.equal(typeof plugin.onCommand, 'function');
+          const expected = {
+            'footballer.forward': [15, 15],
+            'footballer.reverse': [-12, -12],
+            'footballer.left': [-12, 12],
+            'footballer.right': [12, -12],
+            'footballer.stop': [0, 0]
+          };
+          for (const [id, pair] of Object.entries(expected)) {
+            const result = run(id);
+            assert.equal(result.hardwareRequests.length, 1);
+            assert.equal(result.hardwareRequests[0].capability, 'robot.motion.request');
+            assert.equal(result.hardwareRequests[0].arguments.left, pair[0]);
+            assert.equal(result.hardwareRequests[0].arguments.right, pair[1]);
+          }
+          const blockedBeforeConnect = run('footballer.match.start');
+          assert.equal(blockedBeforeConnect.ok, false, 'match must be blocked before hardware readiness');
+          assert.equal(blockedBeforeConnect.blocked, 'controller-not-ready');
+          const preflight = plugin.onHardwareResult({ context: { hardwareResults: [
+            { ok: true, capability: 'bluetooth.connect', data: {
+              available: true, heartbeatFresh: true, hardwareMappingVerified: true, emergencyStopLatched: false
+            }},
+            { ok: true, capability: 'camera.capture', data: {
+              prepared: true, permissionGranted: true, cameraAvailable: true
+            }}
+          ]}});
+          assert.equal(preflight.readiness.canStartMatch, true, 'match requires verified controller and camera');
+          const start = run('footballer.match.start');
+          assert.equal(start.awaiting, 'own-team-color');
+          assert.equal(start.hardwareRequests, undefined, 'match start must not move hardware');
+          assert.match(run('footballer.match.color.own.blue').message, /رنگ پیراهن تیم حریف/);
+          assert.equal(run('footballer.match.color.opponent.blue').ok, false, 'same jersey colors must be rejected');
+          assert.equal(run('footballer.match.color.opponent.red').awaiting, null);
+          assert.match(run('footballer.match.status').message, /آبی/);
+          assert.match(run('footballer.coach.attack').message, /فرمان مربی ثبت شد/);
+          assert.equal(run('footballer.coach.defend').hardwareRequests, undefined, 'tactics must not autonomously move');
+          assert.match(run('footballer.match.score.own').message, /1 به 0/);
+          assert.match(run('footballer.match.score.opponent').message, /1 به 1/);
+          assert.match(run('footballer.match.clock.start').message, /شروع شد/);
+          assert.match(run('footballer.match.clock.pause').message, /متوقف شد/);
+          assert.match(run('footballer.coach.resume').message, /شروع شد/);
+          assert.match(run('footballer.coach.stop').message, /توقف فوری/);
+          assert.equal(run('footballer.match.end').cleared, true);
+          assert.match(run('footballer.match.status').message, /مسابقه‌ای فعال نیست/);
+          assert.equal(run('footballer.match.color.own.green').ok, false, 'colors cannot leak into a later match');
+          const next = run('footballer.match.start');
+          assert.equal(next.awaiting, 'own-team-color', 'every match must ask jersey colors again');
+          assert.match(run('footballer.match.status').message, /تعیین‌نشده/);
+          const connect = run('footballer.connect');
+          assert.equal(connect.hardwareRequests[0].operation, 'connect');
+          assert.equal(connect.hardwareRequests[1].operation, 'telemetry');
+          assert.equal(connect.hardwareRequests[2].capability, 'camera.capture');
+          assert.equal(connect.hardwareRequests[2].operation, 'prepare');
+          const safe = plugin.onHardwareResult({ context: { hardwareResults: [
+            { ok: true, capability: 'bluetooth.connect', data: {
+              available: true, heartbeatFresh: true, hardwareMappingVerified: true, emergencyStopLatched: false
+            }}
+          ]}});
+          assert.match(safe.message, /تله‌متری معتبر/);
+          const unsafe = plugin.onHardwareResult({ context: { hardwareResults: [
+            { ok: true, capability: 'bluetooth.connect', data: {
+              available: true, heartbeatFresh: false, hardwareMappingVerified: false, emergencyStopLatched: false
+            }}
+          ]}});
+          assert.match(unsafe.message, /مسابقه و حرکت خودکار مسدود است/);
+          const estop = plugin.onHardwareResult({ context: { hardwareResults: [
+            { ok: true, capability: 'bluetooth.connect', data: {
+              available: true, heartbeatFresh: true, hardwareMappingVerified: true, emergencyStopLatched: true
+            }}
+          ]}});
+          assert.match(estop.message, /توقف اضطراری فعال است/);
+          const cameraReady = plugin.onHardwareResult({ context: { hardwareResults: [
+            { ok: true, capability: 'camera.capture', data: { prepared: true, permissionGranted: true, cameraAvailable: true } }
+          ]}});
+          assert.match(cameraReady.message, /مجوز دوربین تأیید شد/);
+          assert.equal(run('unknown').ok, false);
+          console.log('PASS: manual movement, per-match jersey setup/reset, score, clock, coach overrides, BLE telemetry and E-stop');
+          NODE
+      - name: Build signed development package
+        run: |
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/footballer-private.pem" | tee "$RUNNER_TEMP/key-info.txt"
+          tail -n 1 "$RUNNER_TEMP/key-info.txt" > "$RUNNER_TEMP/footballer-public-key.hex"
+          node tools/package-mplugin.mjs examples/plugins/footballer "$RUNNER_TEMP/michael-footballer.mplugin" "$RUNNER_TEMP/footballer-private.pem"
+          unzip -t "$RUNNER_TEMP/michael-footballer.mplugin"
+          embedded_key="$(unzip -p "$RUNNER_TEMP/michael-footballer.mplugin" publisher-public-key.json | node -e 'let s=""; process.stdin.on("data", d => s += d).on("end", () => process.stdout.write(JSON.parse(s).publicKeyHex));')"
+          release_key="$(tr '[:upper:]' '[:lower:]' < "$RUNNER_TEMP/footballer-public-key.hex")"
+          test "$embedded_key" = "$release_key"
+          echo "PASS: embedded publisher key matches the separately published fingerprint reference."
+      - name: Publish test package and matching public key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "michael-footballer-${GITHUB_RUN_ID}" \
+            "$RUNNER_TEMP/michael-footballer.mplugin" \
+            "$RUNNER_TEMP/footballer-public-key.hex" \
+            --prerelease \
+            --title "Michael Footballer Plugin ${GITHUB_RUN_NUMBER}" \
+            --notes "Development robot-player plugin with match-scoped colors, score, clock and coach commands. Private signing key is never published. CI does not certify physical motor operation."

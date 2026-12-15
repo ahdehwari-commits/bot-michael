@@ -449,19 +449,16 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         return 'اجرای افزونه با خطا روبه‌رو شد: $error';
       }
     }
-    if (command.type == MichaelCommandType.followLine ||
-        command.type == MichaelCommandType.footballMode) {
-      final mode = command.type == MichaelCommandType.followLine
-          ? MichaelTrackingMode.line
-          : MichaelTrackingMode.football;
+    if (command.type == MichaelCommandType.followLine) {
       if (mounted) {
         unawaited(Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => MichaelRobotSkillsPage(initialMode: mode)),
+          MaterialPageRoute(builder: (_) => const MichaelRobotSkillsPage(initialMode: MichaelTrackingMode.line)),
         ));
       }
-      return mode == MichaelTrackingMode.line
-          ? 'ردیابی زنده خط فعال شد؛ رنگ خط را از مرکز تصویر نمونه‌برداری کن. در صورت گم‌شدن خط، فرمان توقف صادر می‌شود.'
-          : 'حالت فوتبالیست فعال شد؛ رنگ توپ را از مرکز تصویر نمونه‌برداری کن. ابتدا توپ را پیدا و دنبال می‌کنم؛ حرکت خودکار تا تأیید سخت‌افزار و ایمنی غیرفعال است.';
+      return 'ردیابی خط در ابزار آزمایشگاهی جداگانه موجود است؛ برای فوتبالیست مایکل از فرمان «کانکت روبو فوتبال» در همین گفت‌وگو استفاده کن.';
+    }
+    if (command.type == MichaelCommandType.footballMode) {
+      return 'برای راه‌اندازی فوتبالیست در همین گفت‌وگو بگو «کانکت روبو فوتبال». مایکل اتصال کنترلر و مجوز دوربین را بررسی می‌کند؛ شروع حرکت فقط پس از تنظیم مسابقه و تأیید ایمنی ممکن است.';
     }
     if (command.type == MichaelCommandType.searchPerson ||
         command.type == MichaelCommandType.identifyScene) {
