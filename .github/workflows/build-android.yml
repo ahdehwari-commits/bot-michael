@@ -299,11 +299,10 @@ jobs:
               if root_gradle.suffix == ".kts":
                   block = """
           // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
-          // Some Flutter plugins still declare compileSdk 34 while depending on
-          // AndroidX artifacts that now require API 36. Align Android library
-          // subprojects without changing targetSdk or minSdk.
-          gradle.projectsEvaluated {
-              rootProject.subprojects {
+          // Configure Android library compileSdk as soon as the Android plugin
+          // is applied. projectsEvaluated is too late: AGP locks compileSdk.
+          rootProject.subprojects {
+              plugins.withId("com.android.library") {
                   val androidExtension = extensions.findByName("android")
                   if (androidExtension != null) {
                       val setter = androidExtension.javaClass.methods.firstOrNull {
@@ -320,9 +319,10 @@ jobs:
               else:
                   block = """
           // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
-          // Align plugin Android library compile SDKs with the app's API 36.
-          gradle.projectsEvaluated {
-              rootProject.subprojects { pluginProject ->
+          // Configure Android library compileSdk immediately when AGP is applied;
+          // projectsEvaluated is too late because AGP has locked compileSdk.
+          rootProject.subprojects { pluginProject ->
+              pluginProject.plugins.withId("com.android.library") {
                   def androidExtension = pluginProject.extensions.findByName("android")
                   if (androidExtension != null) {
                       def setter = androidExtension.class.methods.find {
@@ -355,4 +355,21 @@ jobs:
           retention-days: 14
           # GitHub artifact storage can be exhausted independently of repository storage.
           # The release asset below is the durable fallback download path.
+
+      - name: Publish ARM64 APK as private GitHub Release asset
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk"
+          test -s "$APK"
+          TAG="michael-android-plugin-${GITHUB_RUN_ID}"
+          gh release create "$TAG" "$APK#Michael Android ARM64 debug APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Michael Android plugin build ${GITHUB_RUN_ID}" \
+            --notes "Automated ARM64 debug APK build for the plugin-platform development branch. Installation and on-device plugin lifecycle tests are not yet certified." \
+            --prerelease
 
