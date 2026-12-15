@@ -293,17 +293,39 @@ jobs:
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-          for API in 34 36; do
-            ANDROID_JAR="$SDK_ROOT/platforms/android-$API/android.jar"
-            echo "MICHAEL_ANDROID_JAR_API_$API=$ANDROID_JAR"
-            if [[ -s "$ANDROID_JAR" ]]; then
-              ls -lh "$ANDROID_JAR"
-              jar tf "$ANDROID_JAR" | grep 'android/content/Context.class' | head -n 1 || true
-            else
-              echo "MICHAEL_ANDROID_JAR_API_$API=MISSING_OR_EMPTY"
-            fi
-          done
-          ./gradlew :flutter_secure_storage:compileDebugJavaWithJavac --no-daemon --console=plain
+          ANDROID_JAR="$SDK_ROOT/platforms/android-34/android.jar"
+          echo "MICHAEL_ANDROID_JAR_API_34=$ANDROID_JAR"
+          ls -lh "$ANDROID_JAR"
+          jar tf "$ANDROID_JAR" | grep -m 1 'android/content/Context.class'
+
+          cat > "$RUNNER_TEMP/MichaelAndroidSdkProbe.java" <<'JAVA'
+          import android.content.Context;
+          final class MichaelAndroidSdkProbe { Context context; }
+          JAVA
+          mkdir -p "$RUNNER_TEMP/michael-sdk-probe"
+          javac -proc:none -source 17 -target 17 -bootclasspath "$ANDROID_JAR" -d "$RUNNER_TEMP/michael-sdk-probe" "$RUNNER_TEMP/MichaelAndroidSdkProbe.java"
+          echo "MICHAEL_STANDALONE_JAVAC_API34=PASS"
+
+          cat > "$RUNNER_TEMP/michael-print-javac.gradle" <<'GRADLE'
+          allprojects {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                  if (name == "compileDebugJavaWithJavac" && project.name == "flutter_secure_storage") {
+                      doFirst {
+                          println("MICHAEL_JAVAC_PROJECT=" + project.path)
+                          println("MICHAEL_JAVAC_BOOTCLASSPATH=" + (options.bootstrapClasspath?.files ?: "NULL"))
+                          println("MICHAEL_JAVAC_CLASSPATH=" + classpath.files)
+                          println("MICHAEL_JAVAC_RELEASE=" + options.release.orNull)
+                          println("MICHAEL_JAVAC_SOURCE=" + sourceCompatibility)
+                          println("MICHAEL_JAVAC_TARGET=" + targetCompatibility)
+                          println("MICHAEL_JAVAC_ARGS=" + options.compilerArgs)
+                          println("MICHAEL_JAVAC_FORK=" + options.fork)
+                          println("MICHAEL_JAVAC_EXECUTABLE=" + options.forkOptions.executable)
+                      }
+                  }
+              }
+          }
+          GRADLE
+          ./gradlew -I "$RUNNER_TEMP/michael-print-javac.gradle" :flutter_secure_storage:compileDebugJavaWithJavac --no-daemon --console=plain --info
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
         run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
