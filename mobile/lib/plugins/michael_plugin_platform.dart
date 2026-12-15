@@ -308,24 +308,8 @@ class MichaelPluginPlatform {
   }
 
   Uint8List _decodePublisherKey(String encoded) {
-    final value = encoded.trim().replaceAll(RegExp(r'\\s+'), '');
-    if (RegExp(r'^[a-fA-F0-9]{64}
-
-  String _publisherKeyStorageId(String publisherId, String keyId) =>
-      'michael.plugin.publisher.$publisherId.$keyId';
-
-  void _ensureInitialized() {
-    if (!_initialized) throw StateError('مدیر افزونه هنوز آماده نشده است.');
-  }
-
-  Future<void> dispose() async {
-    for (final runtime in _runtimes.values) {
-      await runtime.dispose();
-    }
-    _runtimes.clear();
-  }
-}
-).hasMatch(value)) {
+    final value = encoded.trim().replaceAll(RegExp(r'\s+'), '');
+    if (RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(value)) {
       return Uint8List.fromList(List.generate(
         32,
         (index) => int.parse(value.substring(index * 2, index * 2 + 2), radix: 16),
@@ -339,23 +323,7 @@ class MichaelPluginPlatform {
   }
 
   int _compareVersionNames(String left, String right) {
-    final pattern = RegExp(r'^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?(?:\\+([0-9A-Za-z.-]+))?
-
-  String _publisherKeyStorageId(String publisherId, String keyId) =>
-      'michael.plugin.publisher.$publisherId.$keyId';
-
-  void _ensureInitialized() {
-    if (!_initialized) throw StateError('مدیر افزونه هنوز آماده نشده است.');
-  }
-
-  Future<void> dispose() async {
-    for (final runtime in _runtimes.values) {
-      await runtime.dispose();
-    }
-    _runtimes.clear();
-  }
-}
-);
+    final pattern = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$');
     final a = pattern.firstMatch(left);
     final b = pattern.firstMatch(right);
     if (a == null || b == null) return left.compareTo(right);
