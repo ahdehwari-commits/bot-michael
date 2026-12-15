@@ -355,12 +355,14 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
   Set<String> get capabilityIds => const {
         'bluetooth.scan',
         'bluetooth.connect',
+        'robot.motion.request',
       };
 
   @override
   Set<String> dependenciesForOperation(String capabilityId, String operation) =>
-      capabilityId == 'bluetooth.connect' && operation == 'connect'
-          ? const {'bluetooth.scan'}
+      (capabilityId == 'bluetooth.connect' && operation == 'connect') ||
+              capabilityId == 'robot.motion.request'
+          ? const {'bluetooth.connect', 'bluetooth.scan'}
           : const <String>{};
 
   @override
@@ -408,9 +410,28 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
     required String operation,
     required Map<String, dynamic> arguments,
   }) async {
+    if (capabilityId == 'robot.motion.request' && operation == 'drive') {
+      final left = arguments['left'];
+      final right = arguments['right'];
+      if (left is! int || right is! int ||
+          left < -30 || left > 30 || right < -30 || right > 30) {
+        throw ArgumentError('Drive values must be integers between -30 and 30.');
+      }
+      await transport.sendDrive(left: left, right: right);
+      return <String, dynamic>{'accepted': true, 'mode': 'drive'};
+    }
+    if (capabilityId == 'robot.motion.request' && operation == 'arm') {
+      final speed = arguments['speed'];
+      if (speed is! int || speed < -25 || speed > 25) {
+        throw ArgumentError('Arm speed must be an integer between -25 and 25.');
+      }
+      await transport.sendArm(speed: speed);
+      return <String, dynamic>{'accepted': true, 'mode': 'arm'};
+    }
     if (capabilityId == 'bluetooth.connect' && operation == 'connect') {
+      final alreadyConnected = transport.isConnected;
       await transport.scanAndConnect();
-      _owners.add(pluginId);
+      if (!alreadyConnected) _owners.add(pluginId);
       return <String, dynamic>{'connected': transport.isConnected, 'device': michaelBleDeviceName};
     }
     if (capabilityId == 'bluetooth.connect' && operation == 'disconnect') {
