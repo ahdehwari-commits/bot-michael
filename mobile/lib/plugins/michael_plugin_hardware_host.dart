@@ -365,13 +365,14 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
 }
 
 /// BLE driver reuses Michael's existing authenticated robot transport.
-/// It deliberately exposes status/telemetry and connection lifecycle only;
-/// plugins cannot write GATT characteristics or bypass the firmware safety gate.
+/// It exposes bounded drive/arm intents plus status/telemetry and connection
+/// lifecycle; plugins cannot write GATT characteristics or bypass firmware guards.
 class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
   MichaelAndroidBlePluginAdapter(this.transport);
 
   final MichaelBleTransport transport;
   final Set<String> _owners = <String>{};
+  DateTime? _lastRobotCommandAt;
 
   @override
   String get platform => 'android';
@@ -443,6 +444,16 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
     required String operation,
     required Map<String, dynamic> arguments,
   }) async {
+    if (capabilityId == 'robot.motion.request' &&
+        (operation == 'drive' || operation == 'arm')) {
+      final now = DateTime.now();
+      final previous = _lastRobotCommandAt;
+      if (previous != null &&
+          now.difference(previous) < const Duration(milliseconds: 250)) {
+        throw StateError('Robot motion requests are rate limited by the host.');
+      }
+      _lastRobotCommandAt = now;
+    }
     if (capabilityId == 'robot.motion.request' && operation == 'drive') {
       final left = arguments['left'];
       final right = arguments['right'];
