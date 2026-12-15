@@ -610,12 +610,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         setState(() => _status = 'صدایی تشخیص داده نشد');
         return;
       }
-      final command = MichaelCommandParser.parse(text);
+      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
       if (command != null) {
         final response = await _handleParsedCommand(command);
         setState(() {
           _answer = response;
-          _status = 'فرمان محلی شناسایی شد؛ اجرا غیرفعال است';
+          _status = command.type == MichaelCommandType.pluginSkill ? 'فرمان افزونه اجرا شد' : 'فرمان محلی شناسایی شد';
         });
         await _speakAnswer(response);
       } else {
@@ -624,7 +624,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         if (!mounted) return;
         setState(() {
           _answer = response;
-          _status = command == null ? _providerStatus() : 'فرمان مایکل / افزونه';
+          _status = _providerStatus();
         });
         await _speakAnswer(response);
       }
@@ -666,7 +666,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       setState(() {
         _answer = response;
-        _status = _providerStatus();
+        _status = command == null ? _providerStatus() : 'فرمان مایکل / افزونه';
       });
       final resumeWakeListening = _continuousEnabled;
       final speechTask = _speakAnswer(response);
