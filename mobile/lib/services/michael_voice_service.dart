@@ -178,18 +178,61 @@ class MichaelVoiceService {
   /// Offline Ganji/Amir is primary. If it fails, explicitly switch to
   /// Google's on-device Android TTS engine; do not silently use cloud speech.
   Future<bool> _speakWithGoogleTts(String text) async {
+    const googleEngine = 'com.google.android.tts';
     final engines = await _tts.getEngines;
     final available = engines is List &&
-        engines.any((engine) => engine.toString() == 'com.google.android.tts');
+        engines.any((engine) => engine.toString() == googleEngine);
     if (!available) {
       throw Exception('موتور Google Text-to-Speech روی دستگاه نصب یا فعال نیست.');
     }
-    await _tts.setEngine('com.google.android.tts');
-    _engine = 'Google Text-to-Speech (com.google.android.tts)';
+
+    _engine = 'Google Text-to-Speech ($googleEngine)';
+    final currentEngine = await _tts.getDefaultEngine;
+    if (currentEngine?.toString() != googleEngine) {
+      // setEngine() can return before Android has rebound the TTS service.
+      // Avoid needlessly restarting Google when it is already the active engine.
+      final result = await _tts.setEngine(googleEngine);
+      if (result == -1) {
+        throw Exception('اندروید نتوانست موتور Google TTS را فعال کند.');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      final activeEngine = await _tts.getDefaultEngine;
+      if (activeEngine?.toString() != googleEngine) {
+        throw Exception('پس از تغییر موتور، سرویس Google TTS هنوز فعال نشده است.');
+      }
+    }
+
+    final languageAvailability = await _tts.isLanguageAvailable('fa-IR');
     final language = await _tts.setLanguage('fa-IR');
-    _languageResult = 'Google TTS؛ setLanguage=$language';
-    await speak(text);
-    return true;
+    _languageResult =
+        'Google TTS؛ isLanguageAvailable=$languageAvailability ؛ setLanguage=$language';
+    await _tts.setSpeechRate(0.46);
+    await _tts.setPitch(1.0);
+    await _tts.setVolume(1.0);
+
+    // Android may briefly report ERROR_SERVICE (-3) while the selected engine
+    // reconnects. Retry only that transient service error; never mask other
+    // synthesis/language failures or report playback before callbacks confirm it.
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        await speak(text);
+        return true;
+      } catch (error) {
+        final isServiceError = error.toString().contains('-3');
+        if (!isServiceError || attempt == 2) rethrow;
+        await _tts.stop();
+        await Future<void>.delayed(
+          Duration(milliseconds: 700 * (attempt + 1)),
+        );
+        final activeEngine = await _tts.getDefaultEngine;
+        if (activeEngine?.toString() != googleEngine) {
+          await _tts.setEngine(googleEngine);
+          await Future<void>.delayed(const Duration(milliseconds: 1200));
+        }
+        await _tts.setLanguage('fa-IR');
+      }
+    }
+    return false;
   }
 
   /// Local Persian voice first; Google TTS is the explicit device fallback.
