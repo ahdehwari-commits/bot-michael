@@ -130,7 +130,7 @@
       if (id.startsWith("footballer.match.color.opponent.")) return setColor("opponent", id.split(".").pop());
       switch (id) {
         case "footballer.connect":
-          return { hardwareRequests: [request("bluetooth.connect", "connect"), request("bluetooth.connect", "telemetry")], message: "درخواست اتصال کنترلر ارسال شد." };
+          return { hardwareRequests: [request("bluetooth.connect", "connect"), request("bluetooth.connect", "telemetry"), request("camera.capture", "prepare")], message: "درخواست اتصال کنترلر و آماده‌سازی دوربین ارسال شد؛ هیچ موتوری روشن نمی‌شود." };
         case "footballer.status":
           return { hardwareRequests: [request("bluetooth.connect", "status"), request("bluetooth.connect", "telemetry")], message: matchStatus() };
         case "footballer.forward": return movement("forward", "حرکت رو به جلو");
@@ -167,6 +167,11 @@
             return "کنترلر متصل و تله‌متری معتبر است؛ توقف اضطراری فعال نیست.";
           }
           return data.connected === true ? "کنترلر متصل است؛ تله‌متری معتبر هنوز دریافت نشده." : "کنترلر متصل نیست.";
+        }
+        if (result.capability === "camera.capture") {
+          return data.prepared === true && data.permissionGranted === true
+            ? "مجوز دوربین تأیید شد و دوربین آماده است؛ هنوز تحلیل زمین و بازیکنان یا حرکت خودکار فعال نشده است."
+            : "آماده‌سازی دوربین کامل نشد؛ بینایی فوتبالیست غیرفعال می‌ماند.";
         }
         if (result.capability === "robot.motion.request") return data.accepted === true ? "درخواست حرکت تحویل کنترلر شد؛ این پاسخ، آزمایش فیزیکی موتور نیست." : "کنترلر فرمان حرکت را نپذیرفت.";
         return "وضعیت کنترلر دریافت شد.";
