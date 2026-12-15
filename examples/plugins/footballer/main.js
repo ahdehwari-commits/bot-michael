@@ -181,7 +181,7 @@
         if (result.capability === "robot.motion.request") return data.accepted === true ? "درخواست حرکت تحویل کنترلر شد؛ این پاسخ، آزمایش فیزیکی موتور نیست." : "کنترلر فرمان حرکت را نپذیرفت.";
         return "وضعیت کنترلر دریافت شد.";
       });
-      return answer(lines.join("\n"), { ok: results.every(item => item && item.ok === true) });
+      return answer(lines.join("\n"), { ok: results.every(item => item && item.ok === true), readiness: { controller: controllerReady, camera: cameraReady, canStartMatch: controllerReady && cameraReady } });
     }
   });
 })();
