@@ -56,6 +56,18 @@ jobs:
             assert.equal(result.hardwareRequests[0].arguments.left, pair[0]);
             assert.equal(result.hardwareRequests[0].arguments.right, pair[1]);
           }
+          const blockedBeforeConnect = run('footballer.match.start');
+          assert.equal(blockedBeforeConnect.ok, false, 'match must be blocked before hardware readiness');
+          assert.equal(blockedBeforeConnect.blocked, 'controller-not-ready');
+          const preflight = plugin.onHardwareResult({ context: { hardwareResults: [
+            { ok: true, capability: 'bluetooth.connect', data: {
+              available: true, heartbeatFresh: true, hardwareMappingVerified: true, emergencyStopLatched: false
+            }},
+            { ok: true, capability: 'camera.capture', data: {
+              prepared: true, permissionGranted: true, cameraAvailable: true
+            }}
+          ]}});
+          assert.equal(preflight.readiness.canStartMatch, true, 'match requires verified controller and camera');
           const start = run('footballer.match.start');
           assert.equal(start.awaiting, 'own-team-color');
           assert.equal(start.hardwareRequests, undefined, 'match start must not move hardware');
