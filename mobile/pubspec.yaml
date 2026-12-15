@@ -19,6 +19,8 @@ dependencies:
   sherpa_onnx: ^2.0.3
   piper_phonemize: ^1.6.1
   archive: ^4.0.7
+  cryptography: ^2.7.0
+  file_picker: ^8.1.7
   crypto: ^3.0.6
   flutter_js_runtime: ^0.9.1
   shared_preferences: ^2.5.3
