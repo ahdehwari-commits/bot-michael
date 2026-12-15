@@ -14,6 +14,8 @@ import 'robot_lab_page.dart';
 import 'michael_ble_control_panel.dart';
 import 'michael_vision_page.dart';
 import 'michael_robot_skills_page.dart';
+import 'plugins/michael_plugin_platform.dart';
+import 'michael_plugin_manager_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -77,6 +79,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   final MichaelMemoryService _memory = MichaelMemoryService();
   final MichaelWakePhraseProfile _wakeProfile = MichaelWakePhraseProfile();
   final MichaelBleTransport _bleTransport = MichaelBleTransport();
+  final MichaelPluginPlatform _pluginPlatform = MichaelPluginPlatform();
+  bool _pluginsReady = false;
+  String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
   final TextEditingController _message = TextEditingController();
   final TextEditingController _memoryKey = TextEditingController();
   bool _memoryConnected = false;
@@ -252,7 +257,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _status = 'فرمان دریافت شد؛ مایکل در حال فکرکردن است...';
     });
     try {
-      final command = MichaelCommandParser.parse(text);
+      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
       String response;
       if (command != null) {
         response = await _handleParsedCommand(command);
@@ -292,6 +297,20 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     _initializeVoice();
     _initializeMemory();
     _loadWakeProfile();
+    _initializePlugins();
+  }
+
+  Future<void> _initializePlugins() async {
+    try {
+      await _pluginPlatform.initialize();
+      if (!mounted) return;
+      setState(() {
+        _pluginsReady = true;
+        _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه بارگذاری شد';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _pluginStatus = 'مدیر افزونه آماده نشد: $error');
+    }
   }
 
   Future<void> _initializeMemory() async {
@@ -373,6 +392,21 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<String> _handleParsedCommand(MichaelCommand command) async {
+    if (command.type == MichaelCommandType.pluginSkill) {
+      final pluginId = command.pluginId;
+      final commandId = command.pluginCommandId;
+      if (!_pluginsReady || pluginId == null || commandId == null) {
+        return 'مدیر افزونه آماده نیست یا شناسه فرمان افزونه ناقص است.';
+      }
+      try {
+        return await _pluginPlatform.executeCommand(
+          pluginId: pluginId,
+          commandId: commandId,
+        );
+      } catch (error) {
+        return 'اجرای افزونه با خطا روبه‌رو شد: $error';
+      }
+    }
     if (command.type == MichaelCommandType.followLine ||
         command.type == MichaelCommandType.footballMode) {
       final mode = command.type == MichaelCommandType.followLine
@@ -490,6 +524,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     _message.dispose();
     _memoryKey.dispose();
     _voice.dispose();
+    unawaited(_pluginPlatform.dispose());
     unawaited(_bleTransport.dispose());
     super.dispose();
   }
@@ -589,7 +624,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         if (!mounted) return;
         setState(() {
           _answer = response;
-          _status = _providerStatus();
+          _status = command == null ? _providerStatus() : 'فرمان مایکل / افزونه';
         });
         await _speakAnswer(response);
       }
@@ -619,7 +654,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _transcript = text;
     });
     try {
-      final response = await _askMichael(text);
+      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
+      final response = command == null ? await _askMichael(text) : await _handleParsedCommand(command);
       if (!mounted) return;
       _conversationHistory.addAll([
         {'role': 'user', 'content': text},
@@ -679,6 +715,18 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               ),
             ),
             IconButton(
+              tooltip: 'مدیریت افزونه‌ها',
+              icon: const Icon(Icons.extension_outlined),
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => MichaelPluginManagerPage(platform: _pluginPlatform),
+                ));
+                if (mounted) setState(() {
+                  _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه نصب‌شده';
+                });
+              },
+            ),
+            IconButton(
               tooltip: 'آزمایشگاه شبیه‌سازی ربات',
               icon: const Icon(Icons.precision_manufacturing_outlined),
               onPressed: () => Navigator.of(context).push(
@@ -699,6 +747,23 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
           children: [
             _heroPanel(),
             const SizedBox(height: 14),
+            _panel(
+              'افزونه‌های مایکل',
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.extension, color: Color(0xFF62D7C4)),
+                title: Text(_pluginStatus),
+                subtitle: Text(_pluginsReady ? '${_pluginPlatform.plugins.where((plugin) => plugin.enabled).length} افزونه فعال · فرمان‌های صوتی افزونه در مکالمه اصلی قابل استفاده‌اند' : 'تا آماده‌شدن مدیر افزونه، فرمان‌های افزونه اجرا نمی‌شوند.'),
+                trailing: IconButton(
+                  tooltip: 'مدیریت افزونه‌ها',
+                  icon: const Icon(Icons.settings),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => MichaelPluginManagerPage(platform: _pluginPlatform),
+                  )),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             _panel(
               'کنترل‌های اصلی',
               Column(
