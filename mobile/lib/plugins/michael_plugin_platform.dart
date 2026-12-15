@@ -12,6 +12,7 @@ import 'michael_plugin_installer.dart';
 import 'michael_plugin_js_runtime.dart';
 import 'michael_plugin_manifest.dart';
 import 'michael_plugin_registry.dart';
+import 'michael_plugin_zip_guard.dart';
 
 class MichaelManagedPlugin {
   const MichaelManagedPlugin({
@@ -81,6 +82,12 @@ class MichaelPluginPlatform {
     if (packageBytes.isEmpty || packageBytes.length > 32 * 1024 * 1024) {
       throw const FormatException('حجم بسته افزونه خارج از محدوده مجاز است.');
     }
+    validateMichaelPluginZip(
+      packageBytes,
+      maxFiles: 256,
+      maxSingleFileBytes: 16 * 1024 * 1024,
+      maxExpandedBytes: 64 * 1024 * 1024,
+    );
     final archive = ZipDecoder().decodeBytes(packageBytes, verify: true);
     if (archive.files.length > 256) {
       throw const FormatException('تعداد فایل‌های بسته افزونه بیش از حد مجاز است.');
