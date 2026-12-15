@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 
 import '../services/michael_ble_transport.dart';
 import 'michael_plugin_capability_broker.dart';
@@ -143,7 +145,7 @@ class MichaelPluginHardwareHost {
         arguments: Map.unmodifiable(arguments),
       );
       final encoded = jsonEncode(result);
-      if (utf8.encode(encoded).length > 24 * 1024) {
+      if (utf8.encode(encoded).length > 1200 * 1024) {
         return _failure('result_too_large', 'خروجی سخت‌افزار از اندازه مجاز بیشتر است.');
       }
       return <String, dynamic>{'ok': true, 'capability': capabilityId, 'data': result};
@@ -199,7 +201,11 @@ class MichaelPluginHardwareHost {
 
   Future<void> releasePluginResources(String pluginId) async {
     for (final adapter in _adapters.values.toSet()) {
-      await adapter.releasePluginResources(pluginId);
+      try {
+        await adapter.releasePluginResources(pluginId);
+      } catch (_) {
+        // Continue releasing other drivers even if one driver fails.
+      }
     }
   }
 
@@ -306,8 +312,6 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       (item) => item.lensDirection == lens,
       orElse: () => cameras.first,
     );
-    final qualityValue = arguments['quality'];
-    final quality = qualityValue is int ? qualityValue.clamp(30, 90) : 70;
     final controller = CameraController(
       camera,
       ResolutionPreset.medium,
@@ -317,7 +321,7 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       await controller.initialize();
       final photo = await controller.takePicture();
       final bytes = await photo.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 1024 * 1024) {
+      if (bytes.isEmpty || bytes.length > 768 * 1024) {
         throw StateError('Captured image exceeds the 1 MiB plugin payload limit.');
       }
       return <String, dynamic>{
@@ -325,7 +329,6 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
         'base64': base64Encode(bytes),
         'bytes': bytes.length,
         'lens': camera.lensDirection.name,
-        'qualityHint': quality,
       };
     } finally {
       await controller.dispose();
@@ -445,4 +448,170 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
   Future<void> releasePluginResources(String pluginId) async {
     if (_owners.remove(pluginId)) await transport.disconnect();
   }
+}
+
+
+/// Android microphone driver. Captures only a short, user-approved clip and
+/// returns bounded WAV bytes to the requesting plugin.
+class MichaelAndroidMicrophonePluginAdapter extends MichaelPluginHardwareAdapter {
+  final Map<String, AudioRecorder> _active = <String, AudioRecorder>{};
+
+  @override
+  String get platform => 'android';
+
+  @override
+  Set<String> get capabilityIds => const {'microphone.capture'};
+
+  @override
+  Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
+    if (capabilityId != 'microphone.capture' || !Platform.isAndroid) {
+      return MichaelCapabilityState.unsupported;
+    }
+    final status = await Permission.microphone.status;
+    if (status.isPermanentlyDenied || status.isRestricted) {
+      return MichaelCapabilityState.restricted;
+    }
+    return status.isGranted
+        ? MichaelCapabilityState.available
+        : MichaelCapabilityState.permissionRequired;
+  }
+
+  @override
+  Future<MichaelCapabilityState> requestCapability(String capabilityId) async {
+    if (capabilityId != 'microphone.capture' || !Platform.isAndroid) {
+      return MichaelCapabilityState.unsupported;
+    }
+    final status = await Permission.microphone.request();
+    if (status.isPermanentlyDenied || status.isRestricted) {
+      return MichaelCapabilityState.restricted;
+    }
+    if (!status.isGranted) return MichaelCapabilityState.denied;
+    return MichaelCapabilityState.available;
+  }
+
+  @override
+  Future<Map<String, dynamic>> invoke({
+    required String pluginId,
+    required String capabilityId,
+    required String operation,
+    required Map<String, dynamic> arguments,
+  }) async {
+    if (capabilityId != 'microphone.capture' || operation != 'capture') {
+      throw UnsupportedError('Unsupported microphone operation.');
+    }
+    final durationValue = arguments['durationMs'];
+    final durationMs = durationValue is int ? durationValue.clamp(250, 1500) : 800;
+    final directory = await getTemporaryDirectory();
+    final path = '${directory.path}/michael-plugin-audio-${DateTime.now().microsecondsSinceEpoch}.wav';
+    final recorder = AudioRecorder();
+    _active[pluginId] = recorder;
+    try {
+      if (!await recorder.hasPermission()) {
+        throw StateError('Microphone permission is not granted.');
+      }
+      await recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.wav,
+          sampleRate: 16000,
+          numChannels: 1,
+        ),
+        path: path,
+      );
+      await Future<void>.delayed(Duration(milliseconds: durationMs));
+      await recorder.stop();
+      final file = File(path);
+      if (!await file.exists()) throw StateError('Audio capture produced no file.');
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length > 512 * 1024) {
+        throw StateError('Audio clip exceeds the 512 KiB plugin payload limit.');
+      }
+      return <String, dynamic>{
+        'mimeType': 'audio/wav',
+        'sampleRate': 16000,
+        'durationMs': durationMs,
+        'base64': base64Encode(bytes),
+        'bytes': bytes.length,
+      };
+    } finally {
+      _active.remove(pluginId);
+      await recorder.dispose();
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    }
+  }
+
+  @override
+  Future<void> releasePluginResources(String pluginId) async {
+    final recorder = _active.remove(pluginId);
+    if (recorder != null) {
+      try {
+        await recorder.stop();
+      } finally {
+        await recorder.dispose();
+      }
+    }
+  }
+}
+
+/// Android motion-sensor adapter. Samples are bounded and timestamped by the
+/// host; a plugin never receives a sensor stream or subscription handle.
+class MichaelAndroidMotionSensorPluginAdapter extends MichaelPluginHardwareAdapter {
+  @override
+  String get platform => 'android';
+
+  @override
+  Set<String> get capabilityIds => const {
+        'sensors.accelerometer',
+        'sensors.gyroscope',
+        'sensors.magnetometer',
+      };
+
+  @override
+  Future<MichaelCapabilityState> inspectCapability(String capabilityId) async =>
+      Platform.isAndroid && capabilityIds.contains(capabilityId)
+          ? MichaelCapabilityState.available
+          : MichaelCapabilityState.unsupported;
+
+  @override
+  Future<MichaelCapabilityState> requestCapability(String capabilityId) =>
+      inspectCapability(capabilityId);
+
+  @override
+  Future<Map<String, dynamic>> invoke({
+    required String pluginId,
+    required String capabilityId,
+    required String operation,
+    required Map<String, dynamic> arguments,
+  }) async {
+    if (operation != 'sample' || !capabilityIds.contains(capabilityId)) {
+      throw UnsupportedError('Unsupported motion sensor operation.');
+    }
+    final countValue = arguments['count'];
+    final count = countValue is int ? countValue.clamp(2, 20) : 10;
+    final Stream<dynamic> stream = switch (capabilityId) {
+      'sensors.accelerometer' => accelerometerEventStream(),
+      'sensors.gyroscope' => gyroscopeEventStream(),
+      'sensors.magnetometer' => magnetometerEventStream(),
+      _ => const Stream<dynamic>.empty(),
+    };
+    final events = await stream.take(count).toList().timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => throw StateError('Sensor is unavailable or did not provide samples.'),
+    );
+    if (events.length < 2) throw StateError('Not enough sensor samples.');
+    final samples = events.map((event) => <String, dynamic>{
+      'x': (event.x as num).toDouble(),
+      'y': (event.y as num).toDouble(),
+      'z': (event.z as num).toDouble(),
+      'timestampMs': DateTime.now().millisecondsSinceEpoch,
+    }).toList(growable: false);
+    return <String, dynamic>{
+      'sensor': capabilityId,
+      'sampleCount': samples.length,
+      'samples': samples,
+    };
+  }
+
+  @override
+  Future<void> releasePluginResources(String pluginId) async {}
 }
