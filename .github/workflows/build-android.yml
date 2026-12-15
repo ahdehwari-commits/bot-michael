@@ -303,7 +303,7 @@ jobs:
           final class MichaelAndroidSdkProbe { Context context; }
           JAVA
           mkdir -p "$RUNNER_TEMP/michael-sdk-probe"
-          javac -proc:none -source 17 -target 17 -bootclasspath "$ANDROID_JAR" -d "$RUNNER_TEMP/michael-sdk-probe" "$RUNNER_TEMP/MichaelAndroidSdkProbe.java"
+          javac -proc:none -source 8 -target 8 -classpath "$ANDROID_JAR" -d "$RUNNER_TEMP/michael-sdk-probe" "$RUNNER_TEMP/MichaelAndroidSdkProbe.java"
           echo "MICHAEL_STANDALONE_JAVAC_API34=PASS"
 
           cat > "$RUNNER_TEMP/michael-print-javac.gradle" <<'GRADLE'
