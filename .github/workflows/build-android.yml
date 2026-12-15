@@ -262,6 +262,44 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Patch cached Android plugin compile SDK to API 36
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          roots = [
+              Path.home() / ".pub-cache" / "hosted" / "pub.dev",
+              Path(".dart_tool") / "flutter_build",
+              Path(".plugin_symlinks"),
+          ]
+          changed = []
+          for root in roots:
+              if not root.exists():
+                  continue
+              for gradle_file in root.rglob("build.gradle*"):
+                  if gradle_file.name not in ("build.gradle", "build.gradle.kts"):
+                      continue
+                  try:
+                      original = gradle_file.read_text()
+                  except (OSError, UnicodeError):
+                      continue
+                  updated = original
+                  updated = re.sub(r"(?m)^(\\s*compileSdkVersion\\s+)\\d+\\b", r"\\g<1>36", updated)
+                  updated = re.sub(r"(?m)^(\\s*compileSdk\\s*=\\s*)\\d+\\b", r"\\g<1>36", updated)
+                  updated = re.sub(r"(?m)^(\\s*compileSdk\\s+)\\d+\\b", r"\\g<1>36", updated)
+                  if updated != original:
+                      gradle_file.write_text(updated)
+                      changed.append(str(gradle_file))
+          print("Patched Android plugin Gradle files to compileSdk 36:")
+          for path in changed:
+              print(f" - {path}")
+          if not changed:
+              raise SystemExit("No cached plugin compileSdk declarations needed patching; inspect plugin Gradle configuration.")
+          PY
+
       - name: Run Flutter unit tests
         working-directory: mobile
         run: flutter test
