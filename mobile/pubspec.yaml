@@ -26,6 +26,7 @@ dependencies:
   shared_preferences: ^2.5.3
   flutter_blue_plus: 2.3.16
   permission_handler: 11.3.1
+  sensors_plus: ^6.1.2
   camera: ^0.11.0+2
   google_mlkit_object_detection: ^0.15.0
   google_mlkit_face_detection: ^0.13.1
