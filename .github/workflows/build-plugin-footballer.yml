@@ -1,0 +1,103 @@
+name: Build Michael Footballer plugin
+
+on:
+  push:
+    branches: [michael-footballer-plugin-20261215]
+    paths:
+      - "examples/plugins/footballer/**"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/build-plugin-footballer.yml"
+  pull_request:
+    branches: [michael-plugin-smoke-test-tts-fix-20261215]
+    paths:
+      - "examples/plugins/footballer/**"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/build-plugin-footballer.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate manifest and JavaScript
+        run: |
+          node tools/package-mplugin.mjs --check examples/plugins/footballer
+          node --check --input-type=module < examples/plugins/footballer/main.js
+      - name: Test footballer commands and hardware requests
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const context = vm.createContext({});
+          vm.runInContext(fs.readFileSync('examples/plugins/footballer/main.js', 'utf8'), context);
+          const plugin = context.MichaelPlugin;
+          assert.equal(typeof plugin.onCommand, 'function');
+          const expected = {
+            'footballer.forward': [15, 15],
+            'footballer.reverse': [-12, -12],
+            'footballer.left': [-12, 12],
+            'footballer.right': [12, -12],
+            'footballer.stop': [0, 0]
+          };
+          for (const [commandId, pair] of Object.entries(expected)) {
+            const result = plugin.onCommand({ commandId });
+            assert.equal(result.hardwareRequests.length, 1);
+            const request = result.hardwareRequests[0];
+            assert.equal(request.capability, 'robot.motion.request');
+            assert.equal(request.operation, 'drive');
+            assert.equal(request.arguments.left, pair[0]);
+            assert.equal(request.arguments.right, pair[1]);
+          }
+          const connect = plugin.onCommand({ commandId: 'footballer.connect' });
+          assert.equal(connect.hardwareRequests[0].operation, 'connect');
+          assert.equal(connect.hardwareRequests[1].operation, 'telemetry');
+          assert.equal(plugin.onCommand({ commandId: 'footballer.status' }).hardwareRequests.length, 2);
+          const safe = plugin.onHardwareResult({ context: { hardwareResults: [
+            { ok: true, capability: 'bluetooth.connect', data: {
+              available: true, heartbeatFresh: true,
+              hardwareMappingVerified: true, emergencyStopLatched: false
+            }}
+          ]}});
+          assert.match(safe.message, /تله‌متری معتبر/);
+          const unsafe = plugin.onHardwareResult({ context: { hardwareResults: [
+            { ok: true, capability: 'bluetooth.connect', data: {
+              available: true, heartbeatFresh: false,
+              hardwareMappingVerified: false, emergencyStopLatched: false
+            }}
+          ]}});
+          assert.match(unsafe.message, /حرکت نکن/);
+          const estop = plugin.onHardwareResult({ context: { hardwareResults: [
+            { ok: true, capability: 'bluetooth.connect', data: {
+              available: true, heartbeatFresh: true,
+              hardwareMappingVerified: true, emergencyStopLatched: true
+            }}
+          ]}});
+          assert.match(estop.message, /توقف اضطراری فعال است/);
+          assert.equal(plugin.onCommand({ commandId: 'unknown' }).ok, false);
+          console.log('PASS: connect/status, five drive commands, stop, telemetry and E-stop result handling');
+          NODE
+      - name: Build signed development package
+        run: |
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/footballer-private.pem" | tee "$RUNNER_TEMP/key-info.txt"
+          tail -n 1 "$RUNNER_TEMP/key-info.txt" > "$RUNNER_TEMP/footballer-public-key.hex"
+          node tools/package-mplugin.mjs examples/plugins/footballer "$RUNNER_TEMP/michael-footballer.mplugin" "$RUNNER_TEMP/footballer-private.pem"
+          unzip -t "$RUNNER_TEMP/michael-footballer.mplugin"
+      - name: Publish test package and matching public key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "michael-footballer-${GITHUB_RUN_ID}" \
+            "$RUNNER_TEMP/michael-footballer.mplugin" \
+            "$RUNNER_TEMP/footballer-public-key.hex" \
+            --prerelease \
+            --title "Michael Footballer Plugin ${GITHUB_RUN_NUMBER}" \
+            --notes "Development robot-player control plugin and matching ephemeral Ed25519 public key. Private signing key is never published. CI does not certify physical motor operation."
