@@ -83,6 +83,15 @@ class MichaelPluginJsRuntime {
   Map<String, dynamic>? tick(Map<String, dynamic> context) =>
       _invoke('onTick', {'context': context});
 
+  /// Delivers host-validated hardware results back to the plugin as JSON.
+  /// This callback has no direct access to platform channels or device APIs.
+  Map<String, dynamic>? invokeHardwareResult(
+    List<Map<String, dynamic>> results,
+  ) =>
+      _invoke('onHardwareResult', {
+        'context': <String, dynamic>{'hardwareResults': results},
+      });
+
   Map<String, dynamic>? _invoke(
     String method,
     Map<String, dynamic> input,
