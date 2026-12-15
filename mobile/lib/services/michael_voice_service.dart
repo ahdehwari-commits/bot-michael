@@ -207,7 +207,25 @@ class MichaelVoiceService {
       final language = await _tts.setLanguage('fa-IR');
       _languageResult =
           'Google TTS؛ isLanguageAvailable=$languageAvailability ؛ setLanguage=$language';
-      if (languageAvailability < 0 || language < 0) {
+      // flutter_tts/platform implementations may return bool on some
+      // Android versions and numeric TextToSpeech language codes on others.
+      // Never apply numeric comparisons to a bool (false < 0 throws).
+      bool languageResultSupported(Object? value) {
+        if (value is bool) return value;
+        if (value is num) return value >= 0;
+        if (value is String) {
+          final normalized = value.trim().toLowerCase();
+          if (normalized == 'true' || normalized == 'success') return true;
+          if (normalized == 'false' || normalized == 'error') return false;
+          final numeric = num.tryParse(normalized);
+          if (numeric != null) return numeric >= 0;
+        }
+        // Null/unknown platform return values are checked by actual playback callbacks.
+        return true;
+      }
+
+      if (!languageResultSupported(languageAvailability) ||
+          !languageResultSupported(language)) {
         throw Exception('زبان فارسی در موتور Google TTS آماده یا پشتیبانی نمی‌شود: $_languageResult');
       }
       await _tts.setSpeechRate(0.46);
