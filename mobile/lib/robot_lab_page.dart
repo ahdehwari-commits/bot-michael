@@ -34,6 +34,7 @@ class _MichaelRobotLabPageState extends State<MichaelRobotLabPage>{
  case MichaelCommandType.turnRight:_drive(0,1.05,'چرخش به راست');return;
  case MichaelCommandType.armUp:setState(()=>_status='فرمان بالابردن بازو ثبت شد؛ محرک واقعی متصل نیست.');return;
  case MichaelCommandType.armDown:setState(()=>_status='فرمان پایین‌آوردن بازو ثبت شد؛ محرک واقعی متصل نیست.');return;
+ case MichaelCommandType.pluginSkill:setState(()=>_status='مهارت افزونه‌ای شناسایی شد: ${c.pluginSkill ?? 'بدون نام'}؛ اجرای افزونه از شبیه‌ساز آزمایشگاه پشتیبانی نمی‌شود.');return;
  }}
  void _rotate(int d){_timer?.cancel();final start=_heading;var n=0;final count=(d/5).ceil();setState(()=>_moving=true);_timer=Timer.periodic(const Duration(milliseconds:50),(t){if(!mounted){t.cancel();return;}n++;setState(()=>_heading=(start+d*(n/count))%360);if(n>=count){t.cancel();_timer=null;setState(()=>_moving=false);_logIt('زاویه هدف '+d.toString()+'° رسید (مجازی)');}});}
  void _search(){_timer?.cancel();var n=0;final start=_heading;setState(()=>_moving=true);_timer=Timer.periodic(const Duration(milliseconds:80),(t){if(!mounted){t.cancel();return;}n++;setState(()=>_heading=(start+n*4)%360);if((_heading-236).abs()<5){t.cancel();_timer=null;setState(()=>_moving=false);_person=true;_status='شخص در زاویه نمونه ۲۳۶° و فاصله نمونه ۱٫۸ متر پیدا شد.';_logIt('شخص پیدا شد (مجازی)');}else if(n>=90){t.cancel();_timer=null;setState(()=>_moving=false);_status='یک دور اسکن شد؛ شخص پیدا نشد.';}});}
