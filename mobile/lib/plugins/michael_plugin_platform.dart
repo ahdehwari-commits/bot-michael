@@ -95,6 +95,7 @@ class MichaelPluginPlatform {
     }
     final publicKey = SimplePublicKey(keyBytes, type: KeyPairType.ed25519);
     final algorithm = Ed25519();
+    final previous = _installed[manifest.id];
     final installed = await _installer.install(
       packageBytes,
       verifySignature: ({required signedPayload, required signature}) async {
@@ -110,12 +111,25 @@ class MichaelPluginPlatform {
     );
 
     final runtime = MichaelPluginJsRuntime();
+    var registrySwitched = false;
     try {
       await runtime.load(
         manifest: installed.manifest,
         packageDirectory: installed.directory,
       );
-      registry.register(installed.manifest, enabled: true);
+      if (previous != null) registry.unregister(manifest.id);
+      try {
+        registry.register(installed.manifest, enabled: true);
+        registrySwitched = true;
+      } catch (_) {
+        if (previous != null) {
+          registry.register(previous.manifest, enabled: previous.enabled);
+        }
+        rethrow;
+      }
+
+      final oldRuntime = _runtimes.remove(manifest.id);
+      await oldRuntime?.dispose();
       _runtimes[manifest.id] = runtime;
       final managed = MichaelManagedPlugin(
         manifest: installed.manifest,
@@ -131,12 +145,23 @@ class MichaelPluginPlatform {
         key: _publisherKeyStorageId(manifest.publisherId, manifest.publisherKeyId),
         value: base64.encode(keyBytes),
       );
+      if (previous != null && previous.manifest.version != manifest.version) {
+        await _installer.uninstall(manifest.id, previous.manifest.version);
+      }
       return managed;
     } catch (_) {
       await runtime.dispose();
-      registry.unregister(manifest.id);
-      _runtimes.remove(manifest.id);
-      _installed.remove(manifest.id);
+      if (registrySwitched) registry.unregister(manifest.id);
+      if (previous != null) {
+        registry.register(previous.manifest, enabled: previous.enabled);
+        _installed[manifest.id] = previous;
+      } else {
+        _installed.remove(manifest.id);
+      }
+      final currentRuntime = _runtimes.remove(manifest.id);
+      if (currentRuntime != null && !identical(currentRuntime, runtime)) {
+        _runtimes[manifest.id] = currentRuntime;
+      }
       await _installer.uninstall(manifest.id, manifest.version);
       rethrow;
     }
