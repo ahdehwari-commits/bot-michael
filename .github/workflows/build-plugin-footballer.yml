@@ -107,6 +107,10 @@ jobs:
           tail -n 1 "$RUNNER_TEMP/key-info.txt" > "$RUNNER_TEMP/footballer-public-key.hex"
           node tools/package-mplugin.mjs examples/plugins/footballer "$RUNNER_TEMP/michael-footballer.mplugin" "$RUNNER_TEMP/footballer-private.pem"
           unzip -t "$RUNNER_TEMP/michael-footballer.mplugin"
+          embedded_key="$(unzip -p "$RUNNER_TEMP/michael-footballer.mplugin" publisher-public-key.json | node -e 'let s=""; process.stdin.on("data", d => s += d).on("end", () => process.stdout.write(JSON.parse(s).publicKeyHex));')"
+          release_key="$(tr '[:upper:]' '[:lower:]' < "$RUNNER_TEMP/footballer-public-key.hex")"
+          test "$embedded_key" = "$release_key"
+          echo "PASS: embedded publisher key matches the separately published fingerprint reference."
       - name: Publish test package and matching public key
         env:
           GH_TOKEN: ${{ github.token }}
