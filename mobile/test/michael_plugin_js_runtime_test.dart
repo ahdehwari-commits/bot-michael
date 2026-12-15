@@ -22,13 +22,13 @@ MichaelPluginManifest _manifest() => MichaelPluginManifest.decode('''
 
 void main() {
   late Directory root;
-  late Directory pluginDirectory;
+  late Directory runtimeDirectory;
   late MichaelPluginJsRuntime runtime;
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('michael-js-runtime-');
-    pluginDirectory = Directory('${root.path}/runtime');
-    await pluginDirectory.create(recursive: true);
+    runtimeDirectory = Directory('${root.path}/runtime');
+    await runtimeDirectory.create(recursive: true);
     runtime = MichaelPluginJsRuntime();
   });
 
@@ -38,7 +38,7 @@ void main() {
   });
 
   Future<void> writeScript(String source) async {
-    await File('${pluginDirectory.path}/main.js').writeAsString(source);
+    await File('${runtimeDirectory.path}/main.js').writeAsString(source);
   }
 
   test('loads plugin and invokes JSON command handler', () async {
@@ -49,7 +49,7 @@ void main() {
         }
       });
     ''');
-    await runtime.load(manifest: _manifest(), packageDirectory: pluginDirectory);
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
     final result = runtime.invokeCommand('coach.start', const {'locale': 'fa-IR'});
     expect(result?['message'], 'تمرین آغاز شد');
     expect(result?['command'], 'coach.start');
@@ -58,7 +58,7 @@ void main() {
   test('rejects script without MichaelPlugin registration', () async {
     await writeScript('globalThis.otherPlugin = {};');
     await expectLater(
-      runtime.load(manifest: _manifest(), packageDirectory: pluginDirectory),
+      runtime.load(manifest: _manifest(), packageDirectory: root),
       throwsA(anything),
     );
     expect(runtime.isLoaded, isFalse);
@@ -67,29 +67,38 @@ void main() {
   test('rejects scripts exceeding the byte limit', () async {
     await writeScript('a' * (MichaelPluginJsRuntime.maxScriptBytes + 1));
     await expectLater(
-      runtime.load(manifest: _manifest(), packageDirectory: pluginDirectory),
+      runtime.load(manifest: _manifest(), packageDirectory: root),
       throwsFormatException,
     );
   });
 
   test('rejects oversized JSON input before evaluation', () async {
     await writeScript('globalThis.MichaelPlugin = {onCommand: () => ({message: "ok"})};');
-    await runtime.load(manifest: _manifest(), packageDirectory: pluginDirectory);
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
     expect(
-      () => runtime.invokeCommand('coach.start', {'payload': 'x' * (MichaelPluginJsRuntime.maxInputBytes + 1)}),
+      () => runtime.invokeCommand(
+        'coach.start',
+        {'payload': 'x' * (MichaelPluginJsRuntime.maxInputBytes + 1)},
+      ),
       throwsFormatException,
     );
   });
 
   test('rejects non-object plugin return values', () async {
     await writeScript('globalThis.MichaelPlugin = {onCommand: () => "not-an-object"};');
-    await runtime.load(manifest: _manifest(), packageDirectory: pluginDirectory);
-    expect(() => runtime.invokeCommand('coach.start', const {}), throwsFormatException);
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    expect(
+      () => runtime.invokeCommand('coach.start', const {}),
+      throwsFormatException,
+    );
   });
 
   test('rejects oversized JSON output', () async {
     await writeScript('globalThis.MichaelPlugin = {onCommand: () => ({message: "x".repeat(40000)})};');
-    await runtime.load(manifest: _manifest(), packageDirectory: pluginDirectory);
-    expect(() => runtime.invokeCommand('coach.start', const {}), throwsFormatException);
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    expect(
+      () => runtime.invokeCommand('coach.start', const {}),
+      throwsFormatException,
+    );
   });
 }
