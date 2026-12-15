@@ -136,10 +136,6 @@ function main() {
   const manifest = validateManifest(JSON.parse(manifestBytes.toString("utf8")), root);
   const files = walk(root);
   if (!files.some(file => file.name === manifest.entrypoint)) fail("entrypoint missing from package file set");
-  const checksums = Object.fromEntries(files.sort((a,b) => a.name.localeCompare(b.name)).map(file =>
-    [file.name, crypto.createHash("sha256").update(file.data).digest("hex")]
-  ));
-  const checksumsBytes = Buffer.from(JSON.stringify(checksums, null, 2) + "\n", "utf8");
   const privateKey = crypto.createPrivateKey(fs.readFileSync(privateKeyFile));
   if (privateKey.asymmetricKeyType !== "ed25519") fail("publisher private key must be Ed25519");
   const publicDer = crypto.createPublicKey(privateKey).export({ type: "spki", format: "der" });
@@ -147,13 +143,13 @@ function main() {
   const embeddedKey = Buffer.from(JSON.stringify({
     algorithm: "Ed25519",
     publicKeyHex
-  }, null, 2) + "\\n", "utf8");
+  }, null, 2) + "\n", "utf8");
   files.push({ name: "publisher-public-key.json", data: embeddedKey });
   const checksums = Object.fromEntries(files.sort((a,b) => a.name.localeCompare(b.name)).map(file =>
     [file.name, crypto.createHash("sha256").update(file.data).digest("hex")]
   ));
-  const checksumsBytes = Buffer.from(JSON.stringify(checksums, null, 2) + "\\n", "utf8");
-  const payload = Buffer.concat([manifestBytes, Buffer.from("\\n"), checksumsBytes]);
+  const checksumsBytes = Buffer.from(JSON.stringify(checksums, null, 2) + "\n", "utf8");
+  const payload = Buffer.concat([manifestBytes, Buffer.from("\n"), checksumsBytes]);
   const signature = crypto.sign(null, payload, privateKey);
   if (signature.length !== 64) fail("unexpected Ed25519 signature length");
   const archive = zipStore([
