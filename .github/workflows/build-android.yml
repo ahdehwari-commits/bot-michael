@@ -344,6 +344,62 @@ jobs:
           echo "Verified Android compile SDK API ${SDK_API}: $ANDROID_JAR"
           ls -lh "$ANDROID_JAR"
 
+      - name: Align Android plugin compile SDK with app API 36
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
+          root_gradle = next((p for p in candidates if p.exists()), None)
+          if root_gradle is None:
+              raise SystemExit("Generated Android root Gradle file was not found")
+          content = root_gradle.read_text()
+          marker = "// MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36"
+          if marker not in content:
+              if root_gradle.suffix == ".kts":
+                  block = """
+          // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
+          // Some Flutter plugins still declare compileSdk 34 while depending on
+          // AndroidX artifacts that now require API 36. Align Android library
+          // subprojects without changing targetSdk or minSdk.
+          gradle.projectsEvaluated {
+              rootProject.subprojects {
+                  val androidExtension = extensions.findByName("android")
+                  if (androidExtension != null) {
+                      val setter = androidExtension.javaClass.methods.firstOrNull {
+                          (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
+                          it.parameterCount == 1 &&
+                          (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                           it.parameterTypes[0] == Int::class.javaObjectType)
+                      }
+                      setter?.invoke(androidExtension, 36)
+                  }
+              }
+          }
+          """
+              else:
+                  block = """
+          // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
+          // Align plugin Android library compile SDKs with the app's API 36.
+          gradle.projectsEvaluated {
+              rootProject.subprojects { pluginProject ->
+                  def androidExtension = pluginProject.extensions.findByName("android")
+                  if (androidExtension != null) {
+                      def setter = androidExtension.class.methods.find {
+                          (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
+                          it.parameterCount == 1 &&
+                          (it.parameterTypes[0] == Integer.TYPE || it.parameterTypes[0] == Integer.class)
+                      }
+                      if (setter != null) setter.invoke(androidExtension, 36)
+                  }
+              }
+          }
+          """
+              root_gradle.write_text(content.rstrip() + "\\n" + block)
+          print(f"Aligned Android plugin compile SDK to API 36 in {root_gradle}")
+          PY
+
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
         run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
