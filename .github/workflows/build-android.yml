@@ -266,82 +266,21 @@ jobs:
         working-directory: mobile
         run: flutter test
 
-      - name: Verify and install the Android compile SDK platform
-        working-directory: mobile/android
+      - name: Verify Android compile SDK API 36
         shell: bash
         run: |
           set -euo pipefail
-          cat > "$RUNNER_TEMP/michael-print-compile-sdk.gradle" <<'GRADLE'
-          gradle.projectsEvaluated {
-              rootProject.allprojects.each { candidate ->
-                  def androidExtension = candidate.extensions.findByName("android")
-                  if (candidate.name == "app" && androidExtension != null) {
-                      def sdk = androidExtension.compileSdkVersion
-                      println("MICHAEL_COMPILE_SDK=${sdk}")
-                  }
-              }
-          }
-          GRADLE
-
-          ./gradlew -I "$RUNNER_TEMP/michael-print-compile-sdk.gradle" help --no-daemon --console=plain | tee "$RUNNER_TEMP/michael-gradle-sdk.txt"
-          SDK_VALUE="$(sed -n 's/^.*MICHAEL_COMPILE_SDK=//p' "$RUNNER_TEMP/michael-gradle-sdk.txt" | tail -n 1)"
-          SDK_API="$(printf '%s' "$SDK_VALUE" | grep -oE '[0-9]+' | tail -n 1)"
-          if [[ -z "$SDK_API" ]]; then
-            echo "Could not determine Android compileSdk from Gradle: $SDK_VALUE" >&2
-            exit 1
-          fi
-
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           if [[ -z "$SDK_ROOT" ]]; then
-            echo "ANDROID_SDK_ROOT and ANDROID_HOME are both unset" >&2
+            echo "::error::Android SDK root is not configured"
             exit 1
           fi
-
-          # GitHub-hosted Android runners usually already contain the exact
-          # compile platform. Avoid invoking sdkmanager (and its network/license
-          # flow) when the required android.jar is present and non-empty.
-          ANDROID_JAR="$SDK_ROOT/platforms/android-${SDK_API}/android.jar"
-          if [[ -s "$ANDROID_JAR" ]]; then
-            echo "Verified preinstalled Android compile SDK API ${SDK_API}: $ANDROID_JAR"
-            ls -lh "$ANDROID_JAR"
-            exit 0
-          fi
-
-          # GitHub-hosted runners may install Android command-line tools
-          # outside PATH. Resolve sdkmanager from the active SDK root and
-          # use its absolute directory for the rest of this step.
-          SDKMANAGER="$(command -v sdkmanager || true)"
-          if [[ -z "$SDKMANAGER" ]]; then
-            for candidate in \
-              "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
-              "$SDK_ROOT/tools/bin/sdkmanager"; do
-              if [[ -x "$candidate" ]]; then
-                SDKMANAGER="$candidate"
-                break
-              fi
-            done
-          fi
-          if [[ -z "$SDKMANAGER" ]]; then
-            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -perm -u+x -print -quit 2>/dev/null || true)"
-          fi
-          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
-            echo "::error::sdkmanager was not found under Android SDK root: $SDK_ROOT"
-            find "$SDK_ROOT" -maxdepth 5 -type f -name sdkmanager -print 2>/dev/null || true
-            exit 1
-          fi
-          export PATH="$(dirname "$SDKMANAGER"):$PATH"
-          echo "Using sdkmanager: $SDKMANAGER"
-
-          set +o pipefail
-          yes | "$SDKMANAGER" --licenses >/dev/null
-          set -o pipefail
-          "$SDKMANAGER" --install "platforms;android-${SDK_API}" "platform-tools"
-          ANDROID_JAR="$SDK_ROOT/platforms/android-${SDK_API}/android.jar"
+          ANDROID_JAR="$SDK_ROOT/platforms/android-36/android.jar"
           if [[ ! -s "$ANDROID_JAR" ]]; then
-            echo "Android platform is missing or incomplete: $ANDROID_JAR" >&2
+            echo "::error::Android compile SDK API 36 is missing: $ANDROID_JAR"
             exit 1
           fi
-          echo "Verified Android compile SDK API ${SDK_API}: $ANDROID_JAR"
+          echo "Verified Android compile SDK API 36: $ANDROID_JAR"
           ls -lh "$ANDROID_JAR"
 
       - name: Align Android plugin compile SDK with app API 36
