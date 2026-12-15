@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 
 import 'michael_plugin_manifest.dart';
+import 'michael_plugin_zip_guard.dart';
 
 typedef MichaelPluginSignatureVerifier = Future<bool> Function({
   required Uint8List signedPayload,
@@ -48,6 +49,12 @@ class MichaelPluginInstaller {
       throw const FormatException('Plugin package size is outside allowed limits.');
     }
 
+    validateMichaelPluginZip(
+      packageBytes,
+      maxFiles: maxFiles,
+      maxSingleFileBytes: _maxSingleFileBytes,
+      maxExpandedBytes: maxExpandedBytes,
+    );
     final archive = ZipDecoder().decodeBytes(packageBytes, verify: true);
     if (archive.files.length > maxFiles) {
       throw const FormatException('Plugin package contains too many files.');
