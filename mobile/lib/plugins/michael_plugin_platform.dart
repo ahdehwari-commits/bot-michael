@@ -301,37 +301,74 @@ class MichaelPluginPlatform {
     if (plugin == null || !plugin.enabled || runtime == null) {
       return 'این افزونه نصب یا فعال نیست.';
     }
-    final result = runtime.invokeCommand(commandId, const {
-      'source': 'michael.voice',
-      'locale': 'fa-IR',
-    });
-    final message = result?['message'];
-    if (message is String && message.trim().isNotEmpty) {
-      final safeMessage = message.trim();
-      return safeMessage.length > 4000 ? safeMessage.substring(0, 4000) : safeMessage;
+    try {
+      final result = runtime.invokeCommand(commandId, const {
+        'source': 'michael.voice',
+        'locale': 'fa-IR',
+      });
+      final message = result?['message'];
+      if (message is String && message.trim().isNotEmpty) {
+        final safeMessage = message.trim();
+        return safeMessage.length > 4000
+            ? safeMessage.substring(0, 4000)
+            : safeMessage;
+      }
+      return 'افزونه ${plugin.manifest.name} فرمان را دریافت کرد، اما پاسخ متنی معتبری نداد.';
+    } catch (error) {
+      // A plugin exception must never escape into or interrupt the main chat.
+      return 'اجرای افزونه ${plugin.manifest.name} ناموفق بود؛ مکالمه مایکل ادامه دارد. جزئیات: ${error.runtimeType}';
     }
-    return 'افزونه ${plugin.manifest.name} فرمان را دریافت کرد، اما پاسخ متنی معتبری نداد.';
   }
 
   Future<void> setEnabled(String pluginId, bool enabled) async {
     _ensureInitialized();
     final plugin = _installed[pluginId];
     if (plugin == null) throw StateError('افزونه نصب نشده است.');
-    if (enabled) {
-      final runtime = MichaelPluginJsRuntime();
-      await runtime.load(manifest: plugin.manifest, packageDirectory: plugin.directory);
-      registry.setEnabled(pluginId, true);
-      _runtimes[pluginId] = runtime;
-    } else {
-      registry.setEnabled(pluginId, false);
-      await _runtimes.remove(pluginId)?.dispose();
+    final storageKey = _enabledStorageId(pluginId);
+    final previousStored = await _secureStorage.read(key: storageKey);
+    final previousRuntime = _runtimes[pluginId];
+    MichaelPluginJsRuntime? candidate;
+    try {
+      if (enabled && previousRuntime == null) {
+        candidate = MichaelPluginJsRuntime();
+        await candidate.load(
+          manifest: plugin.manifest,
+          packageDirectory: plugin.directory,
+        );
+      }
+
+      // Persist first. If storage fails, the in-memory registry/runtime remain
+      // unchanged and the caller can safely retry.
+      await _secureStorage.write(
+        key: storageKey,
+        value: enabled ? 'true' : 'false',
+      );
+      registry.setEnabled(pluginId, enabled);
+
+      if (enabled) {
+        if (candidate != null) _runtimes[pluginId] = candidate;
+      } else {
+        _runtimes.remove(pluginId);
+        await previousRuntime?.dispose();
+      }
+
+      _installed[pluginId] = MichaelManagedPlugin(
+        manifest: plugin.manifest,
+        directory: plugin.directory,
+        enabled: enabled,
+      );
+    } catch (_) {
+      await candidate?.dispose();
+      // Restore persisted state if the registry/runtime transition failed.
+      if (previousStored == null) {
+        await _secureStorage.delete(key: storageKey);
+      } else {
+        await _secureStorage.write(key: storageKey, value: previousStored);
+      }
+      registry.setEnabled(pluginId, plugin.enabled);
+      if (previousRuntime != null) _runtimes[pluginId] = previousRuntime;
+      rethrow;
     }
-    _installed[pluginId] = MichaelManagedPlugin(
-      manifest: plugin.manifest,
-      directory: plugin.directory,
-      enabled: enabled,
-    );
-    await _secureStorage.write(key: _enabledStorageId(pluginId), value: enabled ? 'true' : 'false');
   }
 
   Future<void> uninstall(String pluginId) async {
