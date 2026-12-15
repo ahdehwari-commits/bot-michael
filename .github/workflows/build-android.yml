@@ -292,33 +292,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.gradle/init.d"
-          cat > "$HOME/.gradle/init.d/michael-android-compile-diagnostic.gradle" <<'GRADLE'
-          gradle.projectsEvaluated {
-              def target = rootProject.findProject(":flutter_secure_storage")
-              if (target != null) {
-                  def androidExtension = target.extensions.findByName("android")
-                  println("MICHAEL_STORAGE_COMPILE_SDK=" + (androidExtension == null ? "NO_ANDROID_EXTENSION" : androidExtension.compileSdkVersion))
-                  target.tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                      if (name == "compileDebugJavaWithJavac") {
-                          doFirst {
-                              println("MICHAEL_JAVAC_TASK=" + path)
-                              println("MICHAEL_JAVA_VERSION=" + System.getProperty("java.version"))
-                              println("MICHAEL_BOOTCLASSPATH=" + (options.bootstrapClasspath == null ? "NULL" : options.bootstrapClasspath.asPath))
-                              println("MICHAEL_COMPILE_CLASSPATH=" + classpath.asPath)
-                          }
-                      }
-                  }
-              } else {
-                  println("MICHAEL_STORAGE_PROJECT_NOT_FOUND")
-              }
-          }
-          GRADLE
-          set +e
-          ./gradlew :flutter_secure_storage:compileDebugJavaWithJavac --no-daemon --console=plain
-          GRADLE_STATUS=$?
-          set -e
-          echo "MICHAEL_DIAGNOSTIC_GRADLE_EXIT=$GRADLE_STATUS"
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           for API in 34 36; do
             ANDROID_JAR="$SDK_ROOT/platforms/android-$API/android.jar"
@@ -330,21 +303,7 @@ jobs:
               echo "MICHAEL_ANDROID_JAR_API_$API=MISSING_OR_EMPTY"
             fi
           done
-          TEST_DIR="$RUNNER_TEMP/michael-android-jar-probe"
-          mkdir -p "$TEST_DIR"
-          cat > "$TEST_DIR/AndroidJarProbe.java" <<'JAVA'
-          import android.content.Context;
-          import android.os.Build;
-          import android.util.Log;
-          final class AndroidJarProbe { Context context; int api = Build.VERSION.SDK_INT; void test() { Log.d("probe", "ok"); } }
-          JAVA
-          if [[ -s "$SDK_ROOT/platforms/android-34/android.jar" ]]; then
-            if javac -source 8 -target 8 -bootclasspath "$SDK_ROOT/platforms/android-34/android.jar" -d "$TEST_DIR" "$TEST_DIR/AndroidJarProbe.java"; then
-              echo "MICHAEL_API34_STANDALONE_JAVAC=PASS"
-            else
-              echo "MICHAEL_API34_STANDALONE_JAVAC=FAIL"
-            fi
-          fi
+          ./gradlew :flutter_secure_storage:compileDebugJavaWithJavac --no-daemon --console=plain
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
         run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
