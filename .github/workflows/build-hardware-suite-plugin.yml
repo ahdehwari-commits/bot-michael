@@ -51,6 +51,7 @@ jobs:
             --title "Michael Hardware Suite 1.0.0 (development signing)" \
             --notes "Signed .mplugin package and matching ephemeral Ed25519 public key. Register the matching public key before installation. Private key is never published. This is a development-signed build, not a permanent publisher identity."
       - name: Upload package artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: michael-hardware-suite-1.0.0
