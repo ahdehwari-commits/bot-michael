@@ -92,6 +92,7 @@ void main() {
     host = MichaelPluginHardwareHost(
       adapters: [camera, bluetooth],
       persistConsent: false,
+      hostPlatform: 'android',
       requestConsent: ({
         required pluginId,
         required capabilityId,
