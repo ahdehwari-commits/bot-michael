@@ -41,7 +41,7 @@ void main() {
       'footballer.forward',
     );
     expect(
-      registry.resolveCommand('ربات فوتبالیست توقف')?.skill,
+      registry.resolveCommand('ربات فوتبالیست بایست')?.skill,
       'footballer.stop',
     );
     expect(
