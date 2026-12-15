@@ -42,13 +42,19 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
 
   Future<void> _pickPackage() async {
     try {
+      // Android's native picker may reject custom extensions such as .mplugin.
+      // Pick any file, then enforce the package extension ourselves before
+      // reading or inspecting its contents. Package signature/manifest checks
+      // remain mandatory in inspectPackage() and installPackage().
       final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: const ['mplugin'],
+        type: FileType.any,
         withData: true,
       );
       if (result == null || result.files.isEmpty) return;
       final file = result.files.single;
+      if (!file.name.toLowerCase().endsWith('.mplugin')) {
+        throw Exception('فقط فایل افزونه با پسوند .mplugin پذیرفته می‌شود.');
+      }
       final bytes = file.bytes;
       if (bytes == null || bytes.isEmpty) {
         throw Exception('خواندن فایل انتخاب‌شده ناموفق بود.');
