@@ -19,6 +19,8 @@ abstract class MichaelPluginHardwareAdapter {
   String get platform;
   Set<String> get capabilityIds;
 
+  bool supportsOperation(String capabilityId, String operation) => true;
+
   Set<String> dependenciesForOperation(String capabilityId, String operation) =>
       const <String>{};
 
@@ -122,6 +124,9 @@ class MichaelPluginHardwareHost {
         manifest.hardware.optionalCapabilities.contains(capabilityId);
     if (!declared) {
       return _failure('not_declared', 'افزونه این قابلیت سخت‌افزاری را در manifest اعلام نکرده است.');
+    }
+    if (!adapter.supportsOperation(capabilityId, operation)) {
+      return _failure('unsupported_operation', 'عملیات درخواستی در آداپتور میزبان مجاز نیست.');
     }
 
     final dependencies = adapter.dependenciesForOperation(capabilityId, operation);
@@ -273,6 +278,10 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
   Set<String> get capabilityIds => const {'camera.capture'};
 
   @override
+  bool supportsOperation(String capabilityId, String operation) =>
+      capabilityId == 'camera.capture' && operation == 'capture';
+
+  @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
     if (capabilityId != 'camera.capture' || !Platform.isAndroid) {
       return MichaelCapabilityState.unsupported;
@@ -331,16 +340,21 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
     try {
       await controller.initialize();
       final photo = await controller.takePicture();
-      final bytes = await photo.readAsBytes();
-      if (bytes.isEmpty || bytes.length > 768 * 1024) {
-        throw StateError('Captured image exceeds the 1 MiB plugin payload limit.');
+      try {
+        final bytes = await photo.readAsBytes();
+        if (bytes.isEmpty || bytes.length > 768 * 1024) {
+          throw StateError('Captured image exceeds the 768 KiB plugin payload limit.');
+        }
+        return <String, dynamic>{
+          'mimeType': 'image/jpeg',
+          'base64': base64Encode(bytes),
+          'bytes': bytes.length,
+          'lens': camera.lensDirection.name,
+        };
+      } finally {
+        final photoFile = File(photo.path);
+        if (await photoFile.exists()) await photoFile.delete();
       }
-      return <String, dynamic>{
-        'mimeType': 'image/jpeg',
-        'base64': base64Encode(bytes),
-        'bytes': bytes.length,
-        'lens': camera.lensDirection.name,
-      };
     } finally {
       await controller.dispose();
     }
@@ -367,6 +381,14 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
         'bluetooth.scan',
         'bluetooth.connect',
         'robot.motion.request',
+      };
+
+  @override
+  bool supportsOperation(String capabilityId, String operation) => switch (capabilityId) {
+        'bluetooth.connect' => const {'connect', 'disconnect', 'status', 'telemetry'}.contains(operation),
+        'bluetooth.scan' => operation == 'status',
+        'robot.motion.request' => const {'drive', 'arm'}.contains(operation),
+        _ => false,
       };
 
   @override
@@ -495,6 +517,10 @@ class MichaelAndroidMicrophonePluginAdapter extends MichaelPluginHardwareAdapter
   Set<String> get capabilityIds => const {'microphone.capture'};
 
   @override
+  bool supportsOperation(String capabilityId, String operation) =>
+      capabilityId == 'microphone.capture' && operation == 'capture';
+
+  @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
     if (capabilityId != 'microphone.capture' || !Platform.isAndroid) {
       return MichaelCapabilityState.unsupported;
@@ -597,6 +623,10 @@ class MichaelAndroidMotionSensorPluginAdapter extends MichaelPluginHardwareAdapt
         'sensors.gyroscope',
         'sensors.magnetometer',
       };
+
+  @override
+  bool supportsOperation(String capabilityId, String operation) =>
+      capabilityIds.contains(capabilityId) && operation == 'sample';
 
   @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async =>
