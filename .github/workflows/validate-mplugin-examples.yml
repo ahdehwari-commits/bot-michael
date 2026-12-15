@@ -42,6 +42,7 @@ jobs:
           unzip -t "$RUNNER_TEMP/hardware-bridge.mplugin"
 
       - name: Upload signed hardware bridge development package
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: michael-hardware-bridge-plugin-dev
