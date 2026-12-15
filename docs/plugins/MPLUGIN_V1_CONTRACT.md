@@ -265,7 +265,7 @@ The manifest uses stable, platform-neutral capability IDs. Initial IDs include:
 - camera.capture, microphone.capture, speaker.playback
 - sensors.accelerometer, sensors.gyroscope, sensors.magnetometer
 - location.approximate, location.precise
-- bluetooth.scan, bluetooth.connect
+- bluetooth.scan, bluetooth.connect, robot.motion.request
 - device.flashlight, device.vibration, device.battery.read
 - security.biometric.prompt
 
