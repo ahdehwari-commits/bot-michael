@@ -93,7 +93,12 @@
     const summary = "مسابقه پایان یافت؛ نتیجه " + match.ownScore + " به " + match.opponentScore +
       "؛ مدت " + formatClock(elapsedSeconds()) + ". رنگ‌های انتخابی و اطلاعات مسابقه پاک شد.";
     match = null;
-    return answer(summary, { match: false, cleared: true });
+    return {
+      hardwareRequests: [request("robot.motion.request", "drive", DRIVE.stop)],
+      message: summary + " فرمان توقف نیز برای ایمنی به کنترلر ارسال می‌شود.",
+      match: false,
+      cleared: true
+    };
   }
   function score(side) {
     if (!match || match.phase === "setup") return answer("ابتدا مسابقه را شروع و رنگ تیم‌ها را تعیین کن.");
