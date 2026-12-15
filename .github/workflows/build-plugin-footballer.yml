@@ -59,7 +59,7 @@ jobs:
           const start = run('footballer.match.start');
           assert.equal(start.awaiting, 'own-team-color');
           assert.equal(start.hardwareRequests, undefined, 'match start must not move hardware');
-          assert.match(run('footballer.match.color.own.blue').message, /رنگ تیم حریف/);
+          assert.match(run('footballer.match.color.own.blue').message, /رنگ پیراهن تیم حریف/);
           assert.equal(run('footballer.match.color.opponent.blue').ok, false, 'same jersey colors must be rejected');
           assert.equal(run('footballer.match.color.opponent.red').awaiting, null);
           assert.match(run('footballer.match.status').message, /آبی/);
