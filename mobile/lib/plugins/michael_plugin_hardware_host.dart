@@ -114,16 +114,15 @@ class MichaelPluginHardwareHost {
     required String operation,
     required Map<String, dynamic> arguments,
   }) async {
-    final adapter = _adapters[capabilityId];
-    if (adapter == null || adapter.platform != _hostPlatform) {
-      return _failure('unsupported', 'این سخت‌افزار در میزبان فعلی آداپتور ندارد.');
-    }
-
     final declared = manifest.hardware.requiredCapabilities
             .contains(capabilityId) ||
         manifest.hardware.optionalCapabilities.contains(capabilityId);
     if (!declared) {
       return _failure('not_declared', 'افزونه این قابلیت سخت‌افزاری را در manifest اعلام نکرده است.');
+    }
+    final adapter = _adapters[capabilityId];
+    if (adapter == null || adapter.platform != _hostPlatform) {
+      return _failure('unsupported', 'این سخت‌افزار در میزبان فعلی آداپتور ندارد.');
     }
     if (!adapter.supportsOperation(capabilityId, operation)) {
       return _failure('unsupported_operation', 'عملیات درخواستی در آداپتور میزبان مجاز نیست.');
