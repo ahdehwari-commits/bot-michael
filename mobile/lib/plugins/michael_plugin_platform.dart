@@ -122,6 +122,34 @@ class MichaelPluginPlatform {
     final publicKey = SimplePublicKey(keyBytes, type: KeyPairType.ed25519);
     final algorithm = Ed25519();
     final previous = _installed[manifest.id];
+    final publisherStorageKey = _publisherKeyStorageId(
+      manifest.publisherId,
+      manifest.publisherKeyId,
+    );
+    final pinnedPublisherKey = await _secureStorage.read(key: publisherStorageKey);
+    if (pinnedPublisherKey != null) {
+      final pinnedBytes = _decodePublisherKey(pinnedPublisherKey);
+      if (pinnedBytes.length != keyBytes.length ||
+          List<int>.generate(keyBytes.length, (i) => keyBytes[i] ^ pinnedBytes[i])
+              .fold<int>(0, (a, b) => a | b) != 0) {
+        throw const FormatException(
+          'کلید ناشر با کلید قبلاً ثبت‌شده یکسان نیست؛ به‌روزرسانی رد شد.',
+        );
+      }
+    }
+    if (previous != null) {
+      if (previous.manifest.publisherId != manifest.publisherId ||
+          previous.manifest.publisherKeyId != manifest.publisherKeyId) {
+        throw const FormatException(
+          'تغییر هویت ناشر در به‌روزرسانی مجاز نیست.',
+        );
+      }
+      if (_compareVersionNames(manifest.version, previous.manifest.version) <= 0) {
+        throw const FormatException(
+          'نسخه جدید باید از نسخه نصب‌شده بالاتر باشد؛ downgrade و جایگزینی هم‌نسخه ممنوع است.',
+        );
+      }
+    }
     final installed = await _installer.install(
       packageBytes,
       verifySignature: ({required signedPayload, required signature}) async {
@@ -162,10 +190,12 @@ class MichaelPluginPlatform {
         key: _enabledStorageId(manifest.id),
         value: 'true',
       );
-      await _secureStorage.write(
-        key: _publisherKeyStorageId(manifest.publisherId, manifest.publisherKeyId),
-        value: base64.encode(keyBytes),
-      );
+      if (pinnedPublisherKey == null) {
+        await _secureStorage.write(
+          key: publisherStorageKey,
+          value: base64.encode(keyBytes),
+        );
+      }
       if (previousRuntime != null) await previousRuntime.dispose();
       if (previous != null && previous.manifest.version != manifest.version) {
         await _installer.uninstall(manifest.id, previous.manifest.version);
@@ -301,10 +331,25 @@ class MichaelPluginPlatform {
     _ensureInitialized();
     final plugin = _installed[pluginId];
     if (plugin == null) return;
+    // Stop hardware resources before unloading code and removing files.
+    // Consent and publisher trust are revoked only when no remaining installed
+    // plugin references the same publisher key.
     await _runtimes.remove(pluginId)?.dispose();
     registry.unregister(pluginId);
     await _installer.uninstall(pluginId, plugin.manifest.version);
     _installed.remove(pluginId);
+    await _secureStorage.delete(key: _enabledStorageId(pluginId));
+    final stillUsesPublisherKey = _installed.values.any((other) =>
+      other.manifest.publisherId == plugin.manifest.publisherId &&
+      other.manifest.publisherKeyId == plugin.manifest.publisherKeyId);
+    if (!stillUsesPublisherKey) {
+      await _secureStorage.delete(
+        key: _publisherKeyStorageId(
+          plugin.manifest.publisherId,
+          plugin.manifest.publisherKeyId,
+        ),
+      );
+    }
   }
 
   Uint8List _decodePublisherKey(String encoded) {
