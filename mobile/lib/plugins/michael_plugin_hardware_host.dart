@@ -636,9 +636,17 @@ class MichaelAndroidMicrophonePluginAdapter extends MichaelPluginHardwareAdapter
   }
 }
 
+class _MichaelSensorCaptureSession {
+  final Completer<List<dynamic>> completer = Completer<List<dynamic>>();
+  final List<dynamic> events = <dynamic>[];
+  StreamSubscription<dynamic>? subscription;
+}
+
 /// Android motion-sensor adapter. Samples are bounded and timestamped by the
 /// host; a plugin never receives a sensor stream or subscription handle.
 class MichaelAndroidMotionSensorPluginAdapter extends MichaelPluginHardwareAdapter {
+  final Map<String, _MichaelSensorCaptureSession> _active =
+      <String, _MichaelSensorCaptureSession>{};
   @override
   String get platform => 'android';
 
@@ -675,30 +683,71 @@ class MichaelAndroidMotionSensorPluginAdapter extends MichaelPluginHardwareAdapt
     }
     final countValue = arguments['count'];
     final count = countValue is int ? countValue.clamp(2, 20).toInt() : 10;
+    if (_active.containsKey(pluginId)) {
+      throw StateError('This plugin already owns an active sensor capture.');
+    }
     final Stream<dynamic> stream = switch (capabilityId) {
       'sensors.accelerometer' => accelerometerEventStream(),
       'sensors.gyroscope' => gyroscopeEventStream(),
       'sensors.magnetometer' => magnetometerEventStream(),
       _ => const Stream<dynamic>.empty(),
     };
-    final events = await stream.take(count).toList().timeout(
-      const Duration(seconds: 2),
-      onTimeout: () => throw StateError('Sensor is unavailable or did not provide samples.'),
+    final session = _MichaelSensorCaptureSession();
+    _active[pluginId] = session;
+    session.subscription = stream.listen(
+      (event) {
+        session.events.add(event);
+        if (session.events.length >= count && !session.completer.isCompleted) {
+          session.completer.complete(session.events);
+          unawaited(session.subscription?.cancel());
+        }
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!session.completer.isCompleted) {
+          session.completer.completeError(error, stack);
+        }
+      },
+      onDone: () {
+        if (!session.completer.isCompleted) {
+          session.completer.completeError(
+            StateError('Sensor is unavailable or did not provide enough samples.'),
+          );
+        }
+      },
     );
-    if (events.length < 2) throw StateError('Not enough sensor samples.');
-    final samples = events.map((event) => <String, dynamic>{
-      'x': (event.x as num).toDouble(),
-      'y': (event.y as num).toDouble(),
-      'z': (event.z as num).toDouble(),
-      'timestampMs': DateTime.now().millisecondsSinceEpoch,
-    }).toList(growable: false);
-    return <String, dynamic>{
-      'sensor': capabilityId,
-      'sampleCount': samples.length,
-      'samples': samples,
-    };
+    try {
+      final events = await session.completer.future.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => throw StateError('Sensor is unavailable or did not provide samples.'),
+      );
+      if (events.length < 2) throw StateError('Not enough sensor samples.');
+      final samples = events.map((event) => <String, dynamic>{
+        'x': (event.x as num).toDouble(),
+        'y': (event.y as num).toDouble(),
+        'z': (event.z as num).toDouble(),
+        'timestampMs': DateTime.now().millisecondsSinceEpoch,
+      }).toList(growable: false);
+      return <String, dynamic>{
+        'sensor': capabilityId,
+        'sampleCount': samples.length,
+        'samples': samples,
+      };
+    } finally {
+      if (identical(_active.remove(pluginId), session)) {
+        await session.subscription?.cancel();
+      }
+    }
   }
 
   @override
-  Future<void> releasePluginResources(String pluginId) async {}
+  Future<void> releasePluginResources(String pluginId) async {
+    final session = _active.remove(pluginId);
+    if (session == null) return;
+    await session.subscription?.cancel();
+    if (!session.completer.isCompleted) {
+      session.completer.completeError(
+        StateError('Plugin sensor capture was cancelled because the plugin was disabled.'),
+      );
+    }
+  }
 }
