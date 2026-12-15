@@ -341,7 +341,9 @@ jobs:
 
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
-        run: flutter build apk --debug --stacktrace --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+        env:
+          GRADLE_OPTS: -Dorg.gradle.logging.stacktrace=full
+        run: flutter build apk --debug --verbose --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
 
       - name: Upload ARM64 APK artifact
         uses: actions/upload-artifact@v4
