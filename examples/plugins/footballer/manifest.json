@@ -2,35 +2,338 @@
   "schemaVersion": 1,
   "id": "org.michael.plugins.footballer",
   "name": "ربات فوتبالیست مایکل",
-  "version": "0.1.0",
-  "publisher": {"id": "org.michael.examples", "keyId": "footballer-ci-2026"},
-  "host": {"minVersion": "0.3.0"},
-  "api": {"min": "1.0.0"},
+  "version": "0.2.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "footballer-ci-2026"
+  },
+  "host": {
+    "minVersion": "0.3.0"
+  },
+  "api": {
+    "min": "1.0.0"
+  },
   "entrypoint": "main.js",
-  "permissions": ["voice.registerCommand", "bluetooth.scan", "bluetooth.connect", "robot.intent.request"],
+  "permissions": [
+    "voice.registerCommand",
+    "bluetooth.scan",
+    "bluetooth.connect",
+    "robot.intent.request"
+  ],
   "platforms": {
-    "android": {"support": "full"},
-    "web": {"support": "unsupported"},
-    "ios": {"support": "unsupported"}
+    "android": {
+      "support": "full"
+    },
+    "web": {
+      "support": "unsupported"
+    },
+    "ios": {
+      "support": "unsupported"
+    }
   },
   "hardware": {
     "required": [],
-    "optional": ["bluetooth.scan", "bluetooth.connect", "robot.motion.request"],
+    "optional": [
+      "bluetooth.scan",
+      "bluetooth.connect",
+      "robot.motion.request"
+    ],
     "useCases": {
-      "bluetooth.scan": "یافتن کنترلر اختصاصی ربات فوتبالیست مایکل با درخواست کاربر.",
-      "bluetooth.connect": "اتصال به کنترلر ربات و دریافت وضعیت اتصال و تله‌متری.",
-      "robot.motion.request": "کنترل دستی حرکت ربات در زمین فوتبال؛ فقط با اتصال زنده، تله‌متری معتبر، نگاشت سخت‌افزاری تأییدشده و نبود توقف اضطراری."
+      "bluetooth.scan": "یافتن کنترلر اختصاصی ربات فوتبالیست با درخواست کاربر.",
+      "bluetooth.connect": "اتصال به کنترلر و دریافت وضعیت اتصال و تله‌متری.",
+      "robot.motion.request": "کنترل دستی حرکت؛ فقط با اتصال زنده، تله‌متری معتبر، نگاشت سخت‌افزاری تأییدشده و نبود توقف اضطراری."
     }
   },
   "contributions": {
     "commands": [
-      {"id": "footballer.connect", "skill": "footballer.connect", "phrases": ["اتصال ربات فوتبالیست", "کنترلر فوتبالیست را وصل کن"]},
-      {"id": "footballer.status", "skill": "footballer.status", "phrases": ["وضعیت ربات فوتبالیست", "وضعیت بازیکن را بررسی کن"]},
-      {"id": "footballer.forward", "skill": "footballer.forward", "phrases": ["فوتبالیست جلو برو", "ربات فوتبالیست حرکت به جلو"]},
-      {"id": "footballer.reverse", "skill": "footballer.reverse", "phrases": ["فوتبالیست عقب برو", "ربات فوتبالیست عقب‌گرد"]},
-      {"id": "footballer.left", "skill": "footballer.left", "phrases": ["فوتبالیست به چپ بچرخ", "ربات فوتبالیست به چپ"]},
-      {"id": "footballer.right", "skill": "footballer.right", "phrases": ["فوتبالیست به راست بچرخ", "ربات فوتبالیست به راست"]},
-      {"id": "footballer.stop", "skill": "footballer.stop", "phrases": ["فوتبالیست توقف", "ربات فوتبالیست بایست"]}
+      {
+        "id": "footballer.connect",
+        "skill": "footballer.connect",
+        "phrases": [
+          "اتصال ربات فوتبالیست",
+          "کنترلر فوتبالیست را وصل کن"
+        ]
+      },
+      {
+        "id": "footballer.status",
+        "skill": "footballer.status",
+        "phrases": [
+          "وضعیت ربات فوتبالیست",
+          "وضعیت بازیکن را بررسی کن"
+        ]
+      },
+      {
+        "id": "footballer.forward",
+        "skill": "footballer.forward",
+        "phrases": [
+          "فوتبالیست جلو برو",
+          "ربات فوتبالیست حرکت به جلو"
+        ]
+      },
+      {
+        "id": "footballer.reverse",
+        "skill": "footballer.reverse",
+        "phrases": [
+          "فوتبالیست عقب برو",
+          "ربات فوتبالیست عقب‌گرد"
+        ]
+      },
+      {
+        "id": "footballer.left",
+        "skill": "footballer.left",
+        "phrases": [
+          "فوتبالیست به چپ بچرخ",
+          "ربات فوتبالیست به چپ"
+        ]
+      },
+      {
+        "id": "footballer.right",
+        "skill": "footballer.right",
+        "phrases": [
+          "فوتبالیست به راست بچرخ",
+          "ربات فوتبالیست به راست"
+        ]
+      },
+      {
+        "id": "footballer.stop",
+        "skill": "footballer.stop",
+        "phrases": [
+          "فوتبالیست توقف",
+          "ربات فوتبالیست بایست"
+        ]
+      },
+      {
+        "id": "footballer.match.start",
+        "skill": "footballer.match.start",
+        "phrases": [
+          "شروع مسابقه جدید",
+          "مسابقه فوتبالی جدید را شروع کن"
+        ]
+      },
+      {
+        "id": "footballer.match.end",
+        "skill": "footballer.match.end",
+        "phrases": [
+          "پایان مسابقه",
+          "مسابقه فوتبالی را تمام کن"
+        ]
+      },
+      {
+        "id": "footballer.match.status",
+        "skill": "footballer.match.status",
+        "phrases": [
+          "وضعیت مسابقه",
+          "نتیجه و زمان مسابقه را بگو"
+        ]
+      },
+      {
+        "id": "footballer.match.clock.start",
+        "skill": "footballer.match.clock.start",
+        "phrases": [
+          "مربی شروع مسابقه",
+          "زمان مسابقه را شروع کن"
+        ]
+      },
+      {
+        "id": "footballer.match.clock.pause",
+        "skill": "footballer.match.clock.pause",
+        "phrases": [
+          "مربی توقف زمان",
+          "زمان مسابقه را متوقف کن"
+        ]
+      },
+      {
+        "id": "footballer.match.score.own",
+        "skill": "footballer.match.score.own",
+        "phrases": [
+          "گل تیم ما",
+          "یک گل برای تیم ما ثبت کن"
+        ]
+      },
+      {
+        "id": "footballer.match.score.opponent",
+        "skill": "footballer.match.score.opponent",
+        "phrases": [
+          "گل تیم حریف",
+          "یک گل برای حریف ثبت کن"
+        ]
+      },
+      {
+        "id": "footballer.coach.attack",
+        "skill": "footballer.coach.attack",
+        "phrases": [
+          "مربی حمله",
+          "دستور حمله بده"
+        ]
+      },
+      {
+        "id": "footballer.coach.defend",
+        "skill": "footballer.coach.defend",
+        "phrases": [
+          "مربی دفاع",
+          "دستور دفاع بده"
+        ]
+      },
+      {
+        "id": "footballer.coach.hold",
+        "skill": "footballer.coach.hold",
+        "phrases": [
+          "مربی حفظ موقعیت",
+          "در موقعیت بمان"
+        ]
+      },
+      {
+        "id": "footballer.coach.pause",
+        "skill": "footballer.coach.pause",
+        "phrases": [
+          "مربی مکث",
+          "فعلا مکث کن"
+        ]
+      },
+      {
+        "id": "footballer.coach.resume",
+        "skill": "footballer.coach.resume",
+        "phrases": [
+          "مربی ادامه بده",
+          "بازی را ادامه بده"
+        ]
+      },
+      {
+        "id": "footballer.coach.stop",
+        "skill": "footballer.coach.stop",
+        "phrases": [
+          "مربی توقف فوری",
+          "فوتبالیست فوراً توقف کن"
+        ]
+      },
+      {
+        "id": "footballer.match.color.own.blue",
+        "skill": "footballer.match.color.own.blue",
+        "phrases": [
+          "رنگ تیم ما آبی است",
+          "لباس تیم خودی آبی است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.opponent.blue",
+        "skill": "footballer.match.color.opponent.blue",
+        "phrases": [
+          "رنگ تیم حریف آبی است",
+          "لباس حریف آبی است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.own.red",
+        "skill": "footballer.match.color.own.red",
+        "phrases": [
+          "رنگ تیم ما قرمز است",
+          "لباس تیم خودی قرمز است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.opponent.red",
+        "skill": "footballer.match.color.opponent.red",
+        "phrases": [
+          "رنگ تیم حریف قرمز است",
+          "لباس حریف قرمز است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.own.yellow",
+        "skill": "footballer.match.color.own.yellow",
+        "phrases": [
+          "رنگ تیم ما زرد است",
+          "لباس تیم خودی زرد است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.opponent.yellow",
+        "skill": "footballer.match.color.opponent.yellow",
+        "phrases": [
+          "رنگ تیم حریف زرد است",
+          "لباس حریف زرد است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.own.green",
+        "skill": "footballer.match.color.own.green",
+        "phrases": [
+          "رنگ تیم ما سبز است",
+          "لباس تیم خودی سبز است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.opponent.green",
+        "skill": "footballer.match.color.opponent.green",
+        "phrases": [
+          "رنگ تیم حریف سبز است",
+          "لباس حریف سبز است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.own.white",
+        "skill": "footballer.match.color.own.white",
+        "phrases": [
+          "رنگ تیم ما سفید است",
+          "لباس تیم خودی سفید است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.opponent.white",
+        "skill": "footballer.match.color.opponent.white",
+        "phrases": [
+          "رنگ تیم حریف سفید است",
+          "لباس حریف سفید است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.own.black",
+        "skill": "footballer.match.color.own.black",
+        "phrases": [
+          "رنگ تیم ما مشکی است",
+          "لباس تیم خودی مشکی است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.opponent.black",
+        "skill": "footballer.match.color.opponent.black",
+        "phrases": [
+          "رنگ تیم حریف مشکی است",
+          "لباس حریف مشکی است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.own.orange",
+        "skill": "footballer.match.color.own.orange",
+        "phrases": [
+          "رنگ تیم ما نارنجی است",
+          "لباس تیم خودی نارنجی است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.opponent.orange",
+        "skill": "footballer.match.color.opponent.orange",
+        "phrases": [
+          "رنگ تیم حریف نارنجی است",
+          "لباس حریف نارنجی است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.own.purple",
+        "skill": "footballer.match.color.own.purple",
+        "phrases": [
+          "رنگ تیم ما بنفش است",
+          "لباس تیم خودی بنفش است"
+        ]
+      },
+      {
+        "id": "footballer.match.color.opponent.purple",
+        "skill": "footballer.match.color.opponent.purple",
+        "phrases": [
+          "رنگ تیم حریف بنفش است",
+          "لباس حریف بنفش است"
+        ]
+      }
     ],
     "home": [],
     "settings": []
