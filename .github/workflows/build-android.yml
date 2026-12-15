@@ -306,7 +306,6 @@ jobs:
                               println("MICHAEL_JAVA_VERSION=" + System.getProperty("java.version"))
                               println("MICHAEL_BOOTCLASSPATH=" + (options.bootstrapClasspath == null ? "NULL" : options.bootstrapClasspath.asPath))
                               println("MICHAEL_COMPILE_CLASSPATH=" + classpath.asPath)
-                              println("MICHAEL_RELEASE=" + options.release.orNull)
                           }
                       }
                   }
@@ -315,7 +314,6 @@ jobs:
               }
           }
           GRADLE
-          echo "Installed temporary Gradle diagnostic init script."
           set +e
           ./gradlew :flutter_secure_storage:compileDebugJavaWithJavac --no-daemon --console=plain
           GRADLE_STATUS=$?
@@ -327,7 +325,26 @@ jobs:
             echo "MICHAEL_ANDROID_JAR_API_$API=$ANDROID_JAR"
             if [[ -s "$ANDROID_JAR" ]]; then
               ls -lh "$ANDROID_JAR"
-              jar tf "$ANDROID_JAR" | grep -m 3 -E '^android/(content/Context|os/Build|util/Log)\.class
+              jar tf "$ANDROID_JAR" | grep 'android/content/Context.class' | head -n 1 || true
+            else
+              echo "MICHAEL_ANDROID_JAR_API_$API=MISSING_OR_EMPTY"
+            fi
+          done
+          TEST_DIR="$RUNNER_TEMP/michael-android-jar-probe"
+          mkdir -p "$TEST_DIR"
+          cat > "$TEST_DIR/AndroidJarProbe.java" <<'JAVA'
+          import android.content.Context;
+          import android.os.Build;
+          import android.util.Log;
+          final class AndroidJarProbe { Context context; int api = Build.VERSION.SDK_INT; void test() { Log.d("probe", "ok"); } }
+          JAVA
+          if [[ -s "$SDK_ROOT/platforms/android-34/android.jar" ]]; then
+            if javac -source 8 -target 8 -bootclasspath "$SDK_ROOT/platforms/android-34/android.jar" -d "$TEST_DIR" "$TEST_DIR/AndroidJarProbe.java"; then
+              echo "MICHAEL_API34_STANDALONE_JAVAC=PASS"
+            else
+              echo "MICHAEL_API34_STANDALONE_JAVAC=FAIL"
+            fi
+          fi
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
         run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
