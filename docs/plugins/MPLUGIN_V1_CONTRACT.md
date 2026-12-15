@@ -307,3 +307,32 @@ A shared conformance suite must run against all adapters with mocked hardware. P
 ### Current repository boundary
 
 At the time this contract was added, PR #17 contains the Flutter mobile plugin foundation and a separate lightweight web-lab PWA. The Web Lab now contains a browser-side package verification/installation manager and a capability inventory. It verifies publisher signatures against keys explicitly trusted by the user and stores packages in browser IndexedDB, but it deliberately does not execute plugin code because an isolated execution host and the complete Host API are not yet implemented. The browser inventory detects API availability only; it does not grant permissions or prove hardware functionality. Safari on iOS does not expose Web Bluetooth, so robot BLE access requires a native iOS host. The repository now contains a Dart MethodChannel adapter and a Swift capability-bridge preparation source under mobile/ios_host. They are not wired into a Runner because the repository still does not contain a generated iOS Runner project; the Swift source is not compiled or validated by Xcode. These components must be implemented and tested before claiming full cross-platform plugin execution.
+
+
+## 14. Implemented Android hardware bridge (host API 1.x)
+
+The Android host now provides a JSON request/result bridge for software plugins. A command handler may return a bounded `hardwareRequests` array. The host validates the request against the signed manifest, registered adapter, operation allowlist, declared use case, stored per-plugin consent, current Android permission, and payload limits. Results are delivered to the optional `onHardwareResult({ context: { hardwareResults } })` callback. No native object, platform channel, GATT characteristic, or filesystem handle is passed to JavaScript.
+
+### Android adapters currently registered
+
+| Capability | Host operations | Boundary |
+|---|---|---|
+| camera.capture | capture | Still JPEG only; maximum 768 KiB; temporary capture file is deleted |
+| microphone.capture | capture | WAV, 16 kHz mono, 250–1500 ms; maximum 512 KiB; no background recording |
+| sensors.accelerometer | sample | 2–20 host-timestamped samples |
+| sensors.gyroscope | sample | 2–20 host-timestamped samples |
+| bluetooth.scan | status | Read-only transport status; scan permission is checked |
+| bluetooth.connect | connect, disconnect, status, telemetry | Uses the existing Michael BLE transport; no raw GATT access |
+| robot.motion.request | drive, arm | Drive values limited to ±30; arm values limited to ±25; host rate limit 250 ms |
+
+Robot motion additionally requires the manifest to declare bluetooth.scan and bluetooth.connect. The transport requires a live connection, fresh heartbeat, verified hardware mapping, and released emergency stop. Switching between wheel-drive and arm modes requires a separate STOP first; the host tracks the last requested mode as well as firmware telemetry. Plugins cannot invoke STOP or release the emergency stop. STOP remains in the host's independent voice/control path.
+
+Consent is stored per plugin and capability in secure storage. Disabling or uninstalling a plugin releases resources and revokes its grants. Android runtime permissions remain independently controlled by the operating system. Missing hardware, denied permissions, undeclared dependencies, unsupported operations, and oversized payloads return structured errors.
+
+### Extending the hardware catalog
+
+A new hardware integration is added by implementing `MichaelPluginHardwareAdapter`, declaring its stable capability IDs, allowed operations, dependencies, inspect/request permission behavior, bounded JSON result, and resource-release method; then registering it in the Android host. Do not add direct native access to the JS runtime. New Android manifest permissions or native frameworks still require a host/APK update. A plugin using only already-shipped adapters and capability IDs can be distributed independently as a signed `.mplugin`.
+
+### Verification boundary
+
+The repository includes a software-only hardware bridge example and CI packaging validation. Flutter unit tests cover request authorization, dependency checks, consent caching, and payload limits. CI compilation and tests do not prove camera, microphone, sensor, BLE, or motor behavior on a physical device. Before production use, verify permission prompts and resource release on the Galaxy A55; robot motion must remain disabled until the real controller firmware confirms the expected hardware mapping and telemetry.
