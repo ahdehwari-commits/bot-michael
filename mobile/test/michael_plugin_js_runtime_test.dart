@@ -20,6 +20,11 @@ MichaelPluginManifest _manifest() => MichaelPluginManifest.decode('''
 }
 ''');
 
+const mobileRuntimeOnly =
+    (!Platform.isAndroid && !Platform.isIOS)
+        ? 'QuickJS native bridge is only bundled for Android/iOS targets'
+        : null;
+
 void main() {
   late Directory root;
   late Directory runtimeDirectory;
@@ -41,28 +46,39 @@ void main() {
     await File('${runtimeDirectory.path}/main.js').writeAsString(source);
   }
 
-  test('loads plugin and invokes JSON command handler', () async {\n    skip: (!Platform.isAndroid && !Platform.isIOS) ? 'QuickJS native bridge is only bundled for Android/iOS targets' : null,
-    await writeScript('''
-      globalThis.MichaelPlugin = Object.freeze({
-        onCommand(input) {
-          return {message: 'تمرین آغاز شد', command: input.commandId};
-        }
-      });
-    ''');
-    await runtime.load(manifest: _manifest(), packageDirectory: root);
-    final result = runtime.invokeCommand('coach.start', const {'locale': 'fa-IR'});
-    expect(result?['message'], 'تمرین آغاز شد');
-    expect(result?['command'], 'coach.start');
-  });
+  test(
+    'loads plugin and invokes JSON command handler',
+    () async {
+      await writeScript('''
+        globalThis.MichaelPlugin = Object.freeze({
+          onCommand(input) {
+            return {message: 'تمرین آغاز شد', command: input.commandId};
+          }
+        });
+      ''');
+      await runtime.load(manifest: _manifest(), packageDirectory: root);
+      final result = runtime.invokeCommand(
+        'coach.start',
+        const {'locale': 'fa-IR'},
+      );
+      expect(result?['message'], 'تمرین آغاز شد');
+      expect(result?['command'], 'coach.start');
+    },
+    skip: mobileRuntimeOnly,
+  );
 
-  test('rejects script without MichaelPlugin registration', () async {\n    skip: (!Platform.isAndroid && !Platform.isIOS) ? 'QuickJS native bridge is only bundled for Android/iOS targets' : null,
-    await writeScript('globalThis.otherPlugin = {};');
-    await expectLater(
-      runtime.load(manifest: _manifest(), packageDirectory: root),
-      throwsA(anything),
-    );
-    expect(runtime.isLoaded, isFalse);
-  });
+  test(
+    'rejects script without MichaelPlugin registration',
+    () async {
+      await writeScript('globalThis.otherPlugin = {};');
+      await expectLater(
+        runtime.load(manifest: _manifest(), packageDirectory: root),
+        throwsA(anything),
+      );
+      expect(runtime.isLoaded, isFalse);
+    },
+    skip: mobileRuntimeOnly,
+  );
 
   test('rejects scripts exceeding the byte limit', () async {
     await writeScript('a' * (MichaelPluginJsRuntime.maxScriptBytes + 1));
@@ -72,33 +88,51 @@ void main() {
     );
   });
 
-  test('rejects oversized JSON input before evaluation', () async {\n    skip: (!Platform.isAndroid && !Platform.isIOS) ? 'QuickJS native bridge is only bundled for Android/iOS targets' : null,
-    await writeScript('globalThis.MichaelPlugin = {onCommand: () => ({message: "ok"})};');
-    await runtime.load(manifest: _manifest(), packageDirectory: root);
-    expect(
-      () => runtime.invokeCommand(
-        'coach.start',
-        {'payload': 'x' * (MichaelPluginJsRuntime.maxInputBytes + 1)},
-      ),
-      throwsFormatException,
-    );
-  });
+  test(
+    'rejects oversized JSON input before evaluation',
+    () async {
+      await writeScript(
+        'globalThis.MichaelPlugin = {onCommand: () => ({message: "ok"})};',
+      );
+      await runtime.load(manifest: _manifest(), packageDirectory: root);
+      expect(
+        () => runtime.invokeCommand(
+          'coach.start',
+          {'payload': 'x' * (MichaelPluginJsRuntime.maxInputBytes + 1)},
+        ),
+        throwsFormatException,
+      );
+    },
+    skip: mobileRuntimeOnly,
+  );
 
-  test('rejects non-object plugin return values', () async {\n    skip: (!Platform.isAndroid && !Platform.isIOS) ? 'QuickJS native bridge is only bundled for Android/iOS targets' : null,
-    await writeScript('globalThis.MichaelPlugin = {onCommand: () => "not-an-object"};');
-    await runtime.load(manifest: _manifest(), packageDirectory: root);
-    expect(
-      () => runtime.invokeCommand('coach.start', const {}),
-      throwsFormatException,
-    );
-  });
+  test(
+    'rejects non-object plugin return values',
+    () async {
+      await writeScript(
+        'globalThis.MichaelPlugin = {onCommand: () => "not-an-object"};',
+      );
+      await runtime.load(manifest: _manifest(), packageDirectory: root);
+      expect(
+        () => runtime.invokeCommand('coach.start', const {}),
+        throwsFormatException,
+      );
+    },
+    skip: mobileRuntimeOnly,
+  );
 
-  test('rejects oversized JSON output', () async {\n    skip: (!Platform.isAndroid && !Platform.isIOS) ? 'QuickJS native bridge is only bundled for Android/iOS targets' : null,
-    await writeScript('globalThis.MichaelPlugin = {onCommand: () => ({message: "x".repeat(40000)})};');
-    await runtime.load(manifest: _manifest(), packageDirectory: root);
-    expect(
-      () => runtime.invokeCommand('coach.start', const {}),
-      throwsFormatException,
-    );
-  });
+  test(
+    'rejects oversized JSON output',
+    () async {
+      await writeScript(
+        'globalThis.MichaelPlugin = {onCommand: () => ({message: "x".repeat(40000)})};',
+      );
+      await runtime.load(manifest: _manifest(), packageDirectory: root);
+      expect(
+        () => runtime.invokeCommand('coach.start', const {}),
+        throwsFormatException,
+      );
+    },
+    skip: mobileRuntimeOnly,
+  );
 }
