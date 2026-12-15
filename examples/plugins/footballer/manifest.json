@@ -18,7 +18,8 @@
     "voice.registerCommand",
     "bluetooth.scan",
     "bluetooth.connect",
-    "robot.intent.request"
+    "robot.intent.request",
+    "camera.capture"
   ],
   "platforms": {
     "android": {
@@ -36,12 +37,14 @@
     "optional": [
       "bluetooth.scan",
       "bluetooth.connect",
-      "robot.motion.request"
+      "robot.motion.request",
+      "camera.capture"
     ],
     "useCases": {
       "bluetooth.scan": "یافتن کنترلر اختصاصی ربات فوتبالیست با درخواست کاربر.",
       "bluetooth.connect": "اتصال به کنترلر و دریافت وضعیت اتصال و تله‌متری.",
-      "robot.motion.request": "کنترل دستی حرکت؛ فقط با اتصال زنده، تله‌متری معتبر، نگاشت سخت‌افزاری تأییدشده و نبود توقف اضطراری."
+      "robot.motion.request": "کنترل دستی حرکت؛ فقط با اتصال زنده، تله‌متری معتبر، نگاشت سخت‌افزاری تأییدشده و نبود توقف اضطراری.",
+      "camera.capture": "آماده‌سازی دوربین برای بینایی فوتبالیست؛ فقط پس از فرمان اتصال کاربر و تأیید مجوز دوربین."
     }
   },
   "contributions": {
@@ -51,7 +54,9 @@
         "skill": "footballer.connect",
         "phrases": [
           "اتصال ربات فوتبالیست",
-          "کنترلر فوتبالیست را وصل کن"
+          "کنترلر فوتبالیست را وصل کن",
+          "کانکت روبو فوتبال",
+          "ربات فوتبالیست را کانکت کن"
         ]
       },
       {
