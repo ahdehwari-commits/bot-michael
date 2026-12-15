@@ -1,83 +1,38 @@
 {
   "schemaVersion": 1,
   "id": "org.michael.plugins.footballer",
-  "name": "مربی فوتبالیست",
+  "name": "ربات فوتبالیست مایکل",
   "version": "0.1.0",
-  "publisher": {
-    "id": "org.michael.examples",
-    "keyId": "local-dev-2026"
-  },
-  "host": {
-    "minVersion": "0.1.0"
-  },
-  "api": {
-    "min": "1.0.0"
-  },
+  "publisher": {"id": "org.michael.examples", "keyId": "footballer-ci-2026"},
+  "host": {"minVersion": "0.3.0"},
+  "api": {"min": "1.0.0"},
   "entrypoint": "main.js",
-  "permissions": [
-    "voice.registerCommand",
-    "home.registerWidget",
-    "settings.registerField",
-    "camera.frames.read",
-    "sensors.motion.read"
-  ],
+  "permissions": ["voice.registerCommand", "bluetooth.scan", "bluetooth.connect", "robot.intent.request"],
   "platforms": {
-    "android": { "support": "partial" },
-    "web": { "support": "partial" },
-    "ios": { "support": "partial" }
+    "android": {"support": "full"},
+    "web": {"support": "unsupported"},
+    "ios": {"support": "unsupported"}
   },
   "hardware": {
     "required": [],
-    "optional": [
-      "camera.capture",
-      "sensors.gyroscope"
-    ],
+    "optional": ["bluetooth.scan", "bluetooth.connect", "robot.motion.request"],
     "useCases": {
-      "camera.capture": "ثبت فریم تمرین با درخواست صریح کاربر برای بررسی وضعیت بدن و کنترل توپ؛ بدون ضبط یا ارسال خودکار.",
-      "sensors.gyroscope": "تحلیل اختیاری شدت و الگوی حرکت گوشی هنگام تمرین؛ در صورت نبود حسگر، تحلیل غیرفعال می‌ماند."
+      "bluetooth.scan": "یافتن کنترلر اختصاصی ربات فوتبالیست مایکل با درخواست کاربر.",
+      "bluetooth.connect": "اتصال به کنترلر ربات و دریافت وضعیت اتصال و تله‌متری.",
+      "robot.motion.request": "کنترل دستی حرکت ربات در زمین فوتبال؛ فقط با اتصال زنده، تله‌متری معتبر، نگاشت سخت‌افزاری تأییدشده و نبود توقف اضطراری."
     }
   },
   "contributions": {
     "commands": [
-      {
-        "id": "coach.start",
-        "skill": "footballer.training.start",
-        "phrases": [
-          "تمرین فوتبال را شروع کن",
-          "برنامه تمرین فوتبالیست بده",
-          "امروز چه تمرین فوتبالی انجام بدهم"
-        ]
-      },
-      {
-        "id": "coach.review",
-        "skill": "footballer.training.review",
-        "phrases": [
-          "عملکرد تمرینم را بررسی کن",
-          "تمرین فوتبالم را تحلیل کن",
-          "پیشرفت فوتبالی من را نشان بده"
-        ]
-      }
+      {"id": "footballer.connect", "skill": "footballer.connect", "phrases": ["اتصال ربات فوتبالیست", "کنترلر فوتبالیست را وصل کن"]},
+      {"id": "footballer.status", "skill": "footballer.status", "phrases": ["وضعیت ربات فوتبالیست", "وضعیت بازیکن را بررسی کن"]},
+      {"id": "footballer.forward", "skill": "footballer.forward", "phrases": ["فوتبالیست جلو برو", "ربات فوتبالیست حرکت به جلو"]},
+      {"id": "footballer.reverse", "skill": "footballer.reverse", "phrases": ["فوتبالیست عقب برو", "ربات فوتبالیست عقب‌گرد"]},
+      {"id": "footballer.left", "skill": "footballer.left", "phrases": ["فوتبالیست به چپ بچرخ", "ربات فوتبالیست به چپ"]},
+      {"id": "footballer.right", "skill": "footballer.right", "phrases": ["فوتبالیست به راست بچرخ", "ربات فوتبالیست به راست"]},
+      {"id": "footballer.stop", "skill": "footballer.stop", "phrases": ["فوتبالیست توقف", "ربات فوتبالیست بایست"]}
     ],
-    "home": [
-      {
-        "id": "training.summary",
-        "kind": "summary",
-        "title": "تمرین فوتبال",
-        "source": "footballer.training.summary"
-      }
-    ],
-    "settings": [
-      {
-        "id": "training.level",
-        "kind": "select",
-        "label": "سطح تمرین",
-        "options": ["مبتدی", "متوسط", "پیشرفته"]
-      },
-      {
-        "id": "training.cameraConsent",
-        "kind": "toggle",
-        "label": "اجازه استفاده از دوربین هنگام تحلیل تمرین"
-      }
-    ]
+    "home": [],
+    "settings": []
   }
 }
