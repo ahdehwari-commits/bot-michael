@@ -111,6 +111,7 @@ class MichaelPluginPlatform {
     );
 
     final runtime = MichaelPluginJsRuntime();
+    final previousRuntime = _runtimes[manifest.id];
     var registrySwitched = false;
     try {
       await runtime.load(
@@ -118,17 +119,8 @@ class MichaelPluginPlatform {
         packageDirectory: installed.directory,
       );
       if (previous != null) registry.unregister(manifest.id);
-      try {
-        registry.register(installed.manifest, enabled: true);
-        registrySwitched = true;
-      } catch (_) {
-        if (previous != null) {
-          registry.register(previous.manifest, enabled: previous.enabled);
-        }
-        rethrow;
-      }
-
-      final oldRuntime = _runtimes[manifest.id];
+      registry.register(installed.manifest, enabled: true);
+      registrySwitched = true;
       _runtimes[manifest.id] = runtime;
       final managed = MichaelManagedPlugin(
         manifest: installed.manifest,
@@ -144,7 +136,7 @@ class MichaelPluginPlatform {
         key: _publisherKeyStorageId(manifest.publisherId, manifest.publisherKeyId),
         value: base64.encode(keyBytes),
       );
-      if (oldRuntime != null) await oldRuntime.dispose();
+      if (previousRuntime != null) await previousRuntime.dispose();
       if (previous != null && previous.manifest.version != manifest.version) {
         await _installer.uninstall(manifest.id, previous.manifest.version);
       }
@@ -155,16 +147,13 @@ class MichaelPluginPlatform {
       if (previous != null) {
         registry.register(previous.manifest, enabled: previous.enabled);
         _installed[manifest.id] = previous;
+        if (previousRuntime == null) {
+          _runtimes.remove(manifest.id);
+        } else {
+          _runtimes[manifest.id] = previousRuntime;
+        }
       } else {
         _installed.remove(manifest.id);
-      }
-      if (previous != null) {
-        final previousRuntime = _runtimes[manifest.id];
-        if (previousRuntime == null || identical(previousRuntime, runtime)) {
-          // The old runtime is restored below when it was retained.
-        }
-      }
-      if (previous == null) {
         _runtimes.remove(manifest.id);
       }
       await _installer.uninstall(manifest.id, manifest.version);
