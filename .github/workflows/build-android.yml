@@ -21,6 +21,8 @@ permissions:
 
 jobs:
   build-android:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -395,7 +397,7 @@ jobs:
           # The release asset below is the durable fallback download path.
 
       - name: Publish ARM64 APK as private GitHub Release asset
-        if: success()
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/michael-integrated-plugin-platform-20261214'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
