@@ -128,8 +128,7 @@ class MichaelPluginPlatform {
         rethrow;
       }
 
-      final oldRuntime = _runtimes.remove(manifest.id);
-      await oldRuntime?.dispose();
+      final oldRuntime = _runtimes[manifest.id];
       _runtimes[manifest.id] = runtime;
       final managed = MichaelManagedPlugin(
         manifest: installed.manifest,
@@ -145,6 +144,7 @@ class MichaelPluginPlatform {
         key: _publisherKeyStorageId(manifest.publisherId, manifest.publisherKeyId),
         value: base64.encode(keyBytes),
       );
+      if (oldRuntime != null) await oldRuntime.dispose();
       if (previous != null && previous.manifest.version != manifest.version) {
         await _installer.uninstall(manifest.id, previous.manifest.version);
       }
@@ -158,9 +158,14 @@ class MichaelPluginPlatform {
       } else {
         _installed.remove(manifest.id);
       }
-      final currentRuntime = _runtimes.remove(manifest.id);
-      if (currentRuntime != null && !identical(currentRuntime, runtime)) {
-        _runtimes[manifest.id] = currentRuntime;
+      if (previous != null) {
+        final previousRuntime = _runtimes[manifest.id];
+        if (previousRuntime == null || identical(previousRuntime, runtime)) {
+          // The old runtime is restored below when it was retained.
+        }
+      }
+      if (previous == null) {
+        _runtimes.remove(manifest.id);
       }
       await _installer.uninstall(manifest.id, manifest.version);
       rethrow;
