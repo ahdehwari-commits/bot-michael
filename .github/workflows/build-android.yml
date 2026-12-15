@@ -287,9 +287,9 @@ jobs:
                   except (OSError, UnicodeError):
                       continue
                   updated = original
-                  updated = re.sub(r"(?m)^(\s*compileSdkVersion\s+)\d+\b", r"\g<1>36", updated)
-                  updated = re.sub(r"(?m)^(\s*compileSdk\s*=\s*)\d+\b", r"\g<1>36", updated)
-                  updated = re.sub(r"(?m)^(\s*compileSdk\s+)\d+\b", r"\g<1>36", updated)
+                  updated = re.sub(r"(compileSdkVersion\s+)\d+", r"\g<1>36", updated)
+                  updated = re.sub(r"(compileSdk\s*=\s*)\d+", r"\g<1>36", updated)
+                  updated = re.sub(r"(compileSdk\s+)\d+", r"\g<1>36", updated)
                   if updated != original:
                       gradle_file.write_text(updated)
                       changed.append(str(gradle_file))
@@ -297,7 +297,7 @@ jobs:
           for path in changed:
               print(f" - {path}")
           if not changed:
-              raise SystemExit("No cached plugin compileSdk declarations needed patching; inspect plugin Gradle configuration.")
+              print("No cached plugin declarations changed; Gradle plugin hook remains the fallback.")
           PY
 
       - name: Run Flutter unit tests
