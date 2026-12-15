@@ -68,7 +68,23 @@ class MichaelPluginPlatform {
   }
 
   MichaelPluginManifest inspectPackage(Uint8List packageBytes) {
+    if (packageBytes.isEmpty || packageBytes.length > 32 * 1024 * 1024) {
+      throw const FormatException('حجم بسته افزونه خارج از محدوده مجاز است.');
+    }
     final archive = ZipDecoder().decodeBytes(packageBytes, verify: true);
+    if (archive.files.length > 256) {
+      throw const FormatException('تعداد فایل‌های بسته افزونه بیش از حد مجاز است.');
+    }
+    var expandedBytes = 0;
+    for (final file in archive.files) {
+      if (file.size > 16 * 1024 * 1024) {
+        throw const FormatException('یکی از فایل‌های افزونه بیش از حد بزرگ است.');
+      }
+      expandedBytes += file.size;
+      if (expandedBytes > 64 * 1024 * 1024) {
+        throw const FormatException('حجم استخراج‌شده بسته افزونه بیش از حد مجاز است.');
+      }
+    }
     ArchiveFile? entry;
     for (final file in archive.files) {
       if (file.name == 'manifest.json' && file.isFile) { entry = file; break; }
