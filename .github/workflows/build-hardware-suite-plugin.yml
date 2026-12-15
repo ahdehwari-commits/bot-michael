@@ -7,6 +7,12 @@ on:
       - "examples/plugins/hardware-suite/**"
       - "tools/package-mplugin.mjs"
       - ".github/workflows/build-hardware-suite-plugin.yml"
+  pull_request:
+    branches: [main, michael-football-tactics-goal-20261213]
+    paths:
+      - "examples/plugins/hardware-suite/**"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/build-hardware-suite-plugin.yml"
   workflow_dispatch:
 
 permissions:
