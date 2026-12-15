@@ -206,7 +206,13 @@ class MichaelPluginPlatform {
           value: base64.encode(keyBytes),
         );
       }
-      if (previousRuntime != null) await previousRuntime.dispose();
+      if (previous != null) {
+        // A new signed version starts with a clean hardware session and fresh
+        // capability consent, because its declared use cases may have changed.
+        await hardwareHost?.releasePluginResources(manifest.id);
+        await hardwareHost?.revokePluginGrants(manifest.id);
+        await previousRuntime?.dispose();
+      }
       if (previous != null && previous.manifest.version != manifest.version) {
         await _installer.uninstall(manifest.id, previous.manifest.version);
       }
