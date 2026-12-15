@@ -22,7 +22,7 @@ MichaelPluginManifest _manifest() => MichaelPluginManifest.decode('''
 
 final mobileRuntimeOnly =
     (!Platform.isAndroid && !Platform.isIOS)
-        ? 'QuickJS native bridge is only bundled for Android/iOS targets'
+        ? 'Linux CI runner has not built or loaded the QuickJS desktop shared library'
         : null;
 
 void main() {
