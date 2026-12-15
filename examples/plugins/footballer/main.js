@@ -107,6 +107,9 @@
     match.tactic = tactic;
     match.coachOverride = Date.now();
     if (tactic === "توقف" || tactic === "مکث") {
+      if (!match.paused && match.runningSince != null) {
+        match.elapsedBeforePauseMs += Math.max(0, Date.now() - match.runningSince);
+      }
       match.paused = true;
       match.runningSince = null;
       return movement("stop", label);
