@@ -102,8 +102,8 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
                 TextField(
                   controller: _publicKey,
                   decoration: const InputDecoration(
-                    labelText: 'کلید عمومی Ed25519 ناشر (Base64)',
-                    hintText: 'کلید ۳۲ بایتی Base64',
+                    labelText: 'کلید عمومی Ed25519 ناشر (Base64 یا Hex)',
+                    hintText: 'Base64 یا ۶۴ رقم Hex',
                   ),
                   minLines: 1,
                   maxLines: 2,
