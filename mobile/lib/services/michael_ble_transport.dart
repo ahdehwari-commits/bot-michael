@@ -99,6 +99,7 @@ class MichaelBleTransport {
   Stream<MichaelBleTelemetry> get telemetryStream =>
       _telemetryController.stream;
   MichaelBleStatus get status => _status;
+  MichaelBleTelemetry? get latestTelemetry => _latestTelemetry;
   bool get isConnected => _status == MichaelBleStatus.connected;
 
   void _setStatus(MichaelBleStatus value) {
