@@ -3,12 +3,12 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214]
+    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, fix-android-jdk17-compile-20261214]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
   pull_request:
-    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213]
+    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -27,11 +27,26 @@ jobs:
       - name: Checkout private repository
         uses: actions/checkout@v4
 
+      - name: Set up Java 17 for Android Gradle builds
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+
+      - name: Force Flutter and Gradle to use JDK 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter config --jdk-dir "$JAVA_HOME"
+          echo "JAVA_HOME=$JAVA_HOME"
+          java -version
+          flutter doctor -v
 
       - name: Generate Android platform files
         working-directory: mobile
@@ -157,6 +172,54 @@ jobs:
           print(f"Configured Java and Kotlin JVM targets 17 in {root_gradle}")
           PY
 
+      - name: Expose Android bootclasspath to Java 17 compiler
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
+          root_gradle = next((p for p in candidates if p.exists()), None)
+          if root_gradle is None:
+              raise SystemExit("Generated Android root Gradle file was not found")
+          content = root_gradle.read_text()
+          marker = "// MICHAEL_ANDROID_BOOTCLASSPATH_ON_JAVAC_CLASSPATH"
+          if marker not in content:
+              if root_gradle.suffix == ".kts":
+                  block = '''
+          // MICHAEL_ANDROID_BOOTCLASSPATH_ON_JAVAC_CLASSPATH
+          // JDK 17 ignores the legacy bootclasspath for Android API classes.
+          // Keep the Android SDK jars on each Android plugin JavaCompile classpath.
+          gradle.projectsEvaluated {
+              rootProject.subprojects {
+                  tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+                      val androidBoot = options.bootstrapClasspath
+                      if (androidBoot != null) {
+                          classpath = project.files(classpath, androidBoot)
+                      }
+                  }
+              }
+          }
+          '''
+              else:
+                  block = '''
+          // MICHAEL_ANDROID_BOOTCLASSPATH_ON_JAVAC_CLASSPATH
+          // JDK 17 ignores the legacy bootclasspath for Android API classes.
+          gradle.projectsEvaluated {
+              rootProject.subprojects { androidPluginProject ->
+                  androidPluginProject.tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      def androidBoot = options.bootstrapClasspath
+                      if (androidBoot != null) {
+                          classpath = androidPluginProject.files(classpath, androidBoot)
+                      }
+                  }
+              }
+          }
+          '''
+              root_gradle.write_text(content.rstrip() + "\n" + block)
+          print(f"Exposed Android bootclasspath to Java 17 javac in {root_gradle}")
+          PY
+
       - name: Configure Android permissions and TTS visibility
         working-directory: mobile
         shell: bash
@@ -271,6 +334,46 @@ jobs:
           echo "Verified Android compile SDK API ${SDK_API}: $ANDROID_JAR"
           ls -lh "$ANDROID_JAR"
 
+      - name: Diagnose Android plugin Java bootclasspath
+        continue-on-error: true
+        working-directory: mobile/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          ANDROID_JAR="$SDK_ROOT/platforms/android-34/android.jar"
+          echo "MICHAEL_ANDROID_JAR_API_34=$ANDROID_JAR"
+          ls -lh "$ANDROID_JAR"
+          jar tf "$ANDROID_JAR" | grep -m 1 'android/content/Context.class'
+
+          cat > "$RUNNER_TEMP/MichaelAndroidSdkProbe.java" <<'JAVA'
+          import android.content.Context;
+          final class MichaelAndroidSdkProbe { Context context; }
+          JAVA
+          mkdir -p "$RUNNER_TEMP/michael-sdk-probe"
+          javac -proc:none -source 8 -target 8 -classpath "$ANDROID_JAR" -d "$RUNNER_TEMP/michael-sdk-probe" "$RUNNER_TEMP/MichaelAndroidSdkProbe.java"
+          echo "MICHAEL_STANDALONE_JAVAC_API34=PASS"
+
+          cat > "$RUNNER_TEMP/michael-print-javac.gradle" <<'GRADLE'
+          allprojects {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                  if (name == "compileDebugJavaWithJavac" && project.name == "flutter_secure_storage") {
+                      doFirst {
+                          println("MICHAEL_JAVAC_PROJECT=" + project.path)
+                          println("MICHAEL_JAVAC_BOOTCLASSPATH=" + (options.bootstrapClasspath?.files ?: "NULL"))
+                          println("MICHAEL_JAVAC_CLASSPATH=" + classpath.files)
+                          println("MICHAEL_JAVAC_RELEASE=" + options.release.orNull)
+                          println("MICHAEL_JAVAC_SOURCE=" + sourceCompatibility)
+                          println("MICHAEL_JAVAC_TARGET=" + targetCompatibility)
+                          println("MICHAEL_JAVAC_ARGS=" + options.compilerArgs)
+                          println("MICHAEL_JAVAC_FORK=" + options.fork)
+                          println("MICHAEL_JAVAC_EXECUTABLE=" + options.forkOptions.executable)
+                      }
+                  }
+              }
+          }
+          GRADLE
+          ./gradlew -I "$RUNNER_TEMP/michael-print-javac.gradle" :flutter_secure_storage:compileDebugJavaWithJavac --no-daemon --console=plain --info
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
         run: flutter build apk --debug --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
@@ -286,3 +389,20 @@ jobs:
           # GitHub artifact storage can be exhausted independently of repository storage.
           # The release asset below is the durable fallback download path.
 
+
+      - name: Publish ARM64 APK as GitHub Release asset
+        if: github.event_name != 'pull_request'
+        working-directory: mobile
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk"
+          test -s "$APK"
+          TAG="michael-android-arm64-${GITHUB_SHA::12}"
+          gh release create "$TAG" "$APK#Michael Android ARM64 debug APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Michael Android ARM64 debug APK (${GITHUB_SHA::12})" \
+            --notes "Automated ARM64 debug APK built from commit $GITHUB_SHA. Install on compatible Android ARM64 devices." \
+            --target "$GITHUB_SHA"
