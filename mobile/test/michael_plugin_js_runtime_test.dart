@@ -20,7 +20,7 @@ MichaelPluginManifest _manifest() => MichaelPluginManifest.decode('''
 }
 ''');
 
-const mobileRuntimeOnly =
+final mobileRuntimeOnly =
     (!Platform.isAndroid && !Platform.isIOS)
         ? 'QuickJS native bridge is only bundled for Android/iOS targets'
         : null;
