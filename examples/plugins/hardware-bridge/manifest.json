@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.hardwarebridge",
+  "name": "پل سخت‌افزار مایکل",
+  "version": "0.1.0",
+  "publisher": {"id": "org.michael.examples", "keyId": "hardware-bridge-dev-2026"},
+  "host": {"minVersion": "0.3.0"},
+  "api": {"min": "1.0.0"},
+  "entrypoint": "main.js",
+  "permissions": [
+    "voice.registerCommand",
+    "device.camera.capture",
+    "device.microphone.capture",
+    "sensors.motion.read",
+    "bluetooth.scan",
+    "bluetooth.connect",
+    "robot.motion.request"
+  ],
+  "platforms": {
+    "android": {"support": "full"},
+    "web": {"support": "unsupported"},
+    "ios": {"support": "unsupported"}
+  },
+  "hardware": {
+    "required": [],
+    "optional": [
+      "camera.capture",
+      "microphone.capture",
+      "sensors.gyroscope",
+      "sensors.accelerometer",
+      "bluetooth.scan",
+      "bluetooth.connect",
+      "robot.motion.request"
+    ],
+    "useCases": {
+      "camera.capture": "ثبت عکس فقط پس از فرمان صریح کاربر برای تحلیل محلی.",
+      "microphone.capture": "ثبت قطعه صوتی کوتاه فقط برای فرمان صریح کاربر؛ بدون ضبط پس‌زمینه.",
+      "sensors.gyroscope": "نمونه‌برداری محدود از حرکت زاویه‌ای گوشی هنگام درخواست کاربر.",
+      "sensors.accelerometer": "نمونه‌برداری محدود از شتاب گوشی هنگام درخواست کاربر.",
+      "bluetooth.scan": "یافتن کنترلر اختصاصی ربات مایکل برای اتصال مورد درخواست کاربر.",
+      "bluetooth.connect": "اتصال به کنترلر مایکل و خواندن وضعیت و تله‌متری تأییدشده.",
+      "robot.motion.request": "ارسال درخواست محدود حرکت چرخ‌ها یا بازو؛ فقط با اتصال زنده، تله‌متری معتبر، نگاشت سخت‌افزاری تأییدشده و نبود توقف اضطراری."
+    }
+  },
+  "contributions": {
+    "commands": [
+      {"id": "hardware.inspect", "skill": "hardware.inspect", "phrases": ["وضعیت سخت افزار را بررسی کن", "دوربین و حسگرها را آزمایش کن"]},
+      {"id": "hardware.capture", "skill": "hardware.capture", "phrases": ["عکس بگیر و حرکت گوشی را بخوان", "یک نمونه از دوربین و ژیروسکوپ بگیر"]},
+      {"id": "hardware.audio", "skill": "hardware.audio", "phrases": ["یک نمونه صدای کوتاه ضبط کن"]},
+      {"id": "robot.drive.forward", "skill": "robot.drive.forward", "phrases": ["ربات کمی به جلو حرکت کن", "ربات آرام جلو برو"]},
+      {"id": "robot.arm.up", "skill": "robot.arm.up", "phrases": ["بازوی ربات را کمی بالا ببر"]}
+    ],
+    "home": [],
+    "settings": []
+  }
+}
