@@ -297,6 +297,16 @@ jobs:
             exit 1
           fi
 
+          # GitHub-hosted Android runners usually already contain the exact
+          # compile platform. Avoid invoking sdkmanager (and its network/license
+          # flow) when the required android.jar is present and non-empty.
+          ANDROID_JAR="$SDK_ROOT/platforms/android-${SDK_API}/android.jar"
+          if [[ -s "$ANDROID_JAR" ]]; then
+            echo "Verified preinstalled Android compile SDK API ${SDK_API}: $ANDROID_JAR"
+            ls -lh "$ANDROID_JAR"
+            exit 0
+          fi
+
           # GitHub-hosted runners may install Android command-line tools
           # outside PATH. Resolve sdkmanager from the active SDK root and
           # use its absolute directory for the rest of this step.
