@@ -159,11 +159,11 @@ void main() {
 
   test('requires dependent Bluetooth permissions before robot intents', () async {
     final incompleteJson = _manifestJson
-        .replace(
+        .replaceAll(
           '"optional": ["bluetooth.scan", "bluetooth.connect", "robot.motion.request"],',
           '"optional": ["robot.motion.request"],',
         )
-        .replace(
+        .replaceAll(
           '"bluetooth.scan": "پیدا کردن کنترلر ربات",\n      "bluetooth.connect": "خواندن تله‌متری ربات",\n      ',
           '',
         );
