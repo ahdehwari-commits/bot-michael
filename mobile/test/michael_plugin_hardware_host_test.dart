@@ -158,10 +158,16 @@ void main() {
   });
 
   test('requires dependent Bluetooth permissions before robot intents', () async {
-    final incomplete = MichaelPluginManifest.decode(_manifestJson.replaceAll(
-      '"bluetooth.scan", "bluetooth.connect", ',
-      '',
-    ));
+    final incompleteJson = _manifestJson
+        .replace(
+          '"optional": ["bluetooth.scan", "bluetooth.connect", "robot.motion.request"],',
+          '"optional": ["robot.motion.request"],',
+        )
+        .replace(
+          '"bluetooth.scan": "پیدا کردن کنترلر ربات",\n      "bluetooth.connect": "خواندن تله‌متری ربات",\n      ',
+          '',
+        );
+    final incomplete = MichaelPluginManifest.decode(incompleteJson);
     final results = await host.executeRequests(
       manifest: incomplete,
       requests: const [
