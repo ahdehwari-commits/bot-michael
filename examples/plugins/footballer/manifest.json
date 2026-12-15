@@ -19,7 +19,7 @@
     "bluetooth.scan",
     "bluetooth.connect",
     "robot.intent.request",
-    "camera.capture"
+    "camera.frames.read"
   ],
   "platforms": {
     "android": {
