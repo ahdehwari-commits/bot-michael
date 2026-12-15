@@ -5,7 +5,7 @@ import 'package:michael_mobile/plugins/michael_plugin_manifest.dart';
 import 'package:michael_mobile/plugins/michael_plugin_registry.dart';
 
 void main() {
-  test('Footballer player plugin manifest parses and registers commands', () async {
+  test('Footballer player plugin manifest registers match and coach commands', () async {
     final manifestFile = File('../examples/plugins/footballer/manifest.json');
     expect(manifestFile.existsSync(), isTrue);
 
@@ -15,7 +15,8 @@ void main() {
 
     expect(manifest.id, 'org.michael.plugins.footballer');
     expect(manifest.name, 'ربات فوتبالیست مایکل');
-    expect(manifest.commands, hasLength(7));
+    expect(manifest.version, '0.2.0');
+    expect(manifest.commands.length, 36);
     expect(manifest.hardware.requiredCapabilities, isEmpty);
     expect(
       manifest.hardware.optionalCapabilities,
@@ -42,6 +43,22 @@ void main() {
     expect(
       registry.resolveCommand('ربات فوتبالیست توقف')?.skill,
       'footballer.stop',
+    );
+    expect(
+      registry.resolveCommand('لباس تیم خودی آبی است')?.skill,
+      'footballer.match.color.own.blue',
+    );
+    expect(
+      registry.resolveCommand('لباس حریف قرمز است')?.skill,
+      'footballer.match.color.opponent.red',
+    );
+    expect(
+      registry.resolveCommand('دستور حمله بده')?.skill,
+      'footballer.coach.attack',
+    );
+    expect(
+      registry.resolveCommand('مسابقه فوتبالی جدید را شروع کن')?.skill,
+      'footballer.match.start',
     );
   });
 }
