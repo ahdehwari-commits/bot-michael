@@ -500,7 +500,7 @@ class MichaelAndroidMicrophonePluginAdapter extends MichaelPluginHardwareAdapter
       throw UnsupportedError('Unsupported microphone operation.');
     }
     final durationValue = arguments['durationMs'];
-    final durationMs = durationValue is int ? durationValue.clamp(250, 1500) : 800;
+    final durationMs = durationValue is int ? durationValue.clamp(250, 1500).toInt() : 800;
     final directory = await getTemporaryDirectory();
     final path = '${directory.path}/michael-plugin-audio-${DateTime.now().microsecondsSinceEpoch}.wav';
     final recorder = AudioRecorder();
@@ -587,7 +587,7 @@ class MichaelAndroidMotionSensorPluginAdapter extends MichaelPluginHardwareAdapt
       throw UnsupportedError('Unsupported motion sensor operation.');
     }
     final countValue = arguments['count'];
-    final count = countValue is int ? countValue.clamp(2, 20) : 10;
+    final count = countValue is int ? countValue.clamp(2, 20).toInt() : 10;
     final Stream<dynamic> stream = switch (capabilityId) {
       'sensors.accelerometer' => accelerometerEventStream(),
       'sensors.gyroscope' => gyroscopeEventStream(),
