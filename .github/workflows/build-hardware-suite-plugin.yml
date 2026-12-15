@@ -1,0 +1,54 @@
+name: Build Michael Hardware Suite plugin
+
+on:
+  push:
+    branches: [michael-hardware-suite-plugin-20261215]
+    paths:
+      - "examples/plugins/hardware-suite/**"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/build-hardware-suite-plugin.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate manifest and JavaScript
+        run: |
+          set -euo pipefail
+          node tools/package-mplugin.mjs --check examples/plugins/hardware-suite
+          node --check --input-type=module < examples/plugins/hardware-suite/main.js
+      - name: Build signed package with a one-run Ed25519 key
+        run: |
+          set -euo pipefail
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/hardware-suite-private.pem" | tee "$RUNNER_TEMP/key-info.txt"
+          tail -n 1 "$RUNNER_TEMP/key-info.txt" > "$RUNNER_TEMP/hardware-suite-public-key.hex"
+          node tools/package-mplugin.mjs examples/plugins/hardware-suite "$RUNNER_TEMP/michael-hardware-suite-1.0.0.mplugin" "$RUNNER_TEMP/hardware-suite-private.pem"
+          unzip -t "$RUNNER_TEMP/michael-hardware-suite-1.0.0.mplugin"
+      - name: Publish signed development release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "michael-hardware-suite-1.0.0-${GITHUB_RUN_ID}" \
+            "$RUNNER_TEMP/michael-hardware-suite-1.0.0.mplugin" \
+            "$RUNNER_TEMP/hardware-suite-public-key.hex" \
+            --prerelease \
+            --title "Michael Hardware Suite 1.0.0 (development signing)" \
+            --notes "Signed .mplugin package and matching ephemeral Ed25519 public key. Register the matching public key before installation. Private key is never published. This is a development-signed build, not a permanent publisher identity."
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-hardware-suite-1.0.0
+          path: |
+            ${{ runner.temp }}/michael-hardware-suite-1.0.0.mplugin
+            ${{ runner.temp }}/hardware-suite-public-key.hex
+          retention-days: 30
