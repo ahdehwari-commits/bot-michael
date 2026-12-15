@@ -1,0 +1,238 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'michael_plugin_installer.dart';
+import 'michael_plugin_js_runtime.dart';
+import 'michael_plugin_manifest.dart';
+import 'michael_plugin_registry.dart';
+
+class MichaelManagedPlugin {
+  const MichaelManagedPlugin({
+    required this.manifest,
+    required this.directory,
+    required this.enabled,
+  });
+
+  final MichaelPluginManifest manifest;
+  final Directory directory;
+  final bool enabled;
+}
+
+/// App-private plugin lifecycle. Publisher keys are pinned in secure storage;
+/// plugin code receives JSON only and cannot call native APIs directly.
+class MichaelPluginPlatform {
+  MichaelPluginPlatform();
+
+  final MichaelPluginRegistry registry = MichaelPluginRegistry();
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+  final Map<String, MichaelManagedPlugin> _installed = {};
+  final Map<String, MichaelPluginJsRuntime> _runtimes = {};
+  late Directory _root;
+  late MichaelPluginInstaller _installer;
+  bool _initialized = false;
+
+  bool get isInitialized => _initialized;
+  List<MichaelManagedPlugin> get plugins =>
+      _installed.values.toList(growable: false);
+
+  Future<void> initialize() async {
+    if (_initialized) return;
+    _root = await getApplicationSupportDirectory();
+    _installer = MichaelPluginInstaller(rootDirectory: _root);
+    final pluginRoot = Directory('${_root.path}/plugins');
+    if (await pluginRoot.exists()) {
+      await for (final idDirectory in pluginRoot.list(followLinks: false)) {
+        if (idDirectory is! Directory ||
+            idDirectory.path.split(Platform.pathSeparator).last.startsWith('.')) {
+          continue;
+        }
+        await for (final versionDirectory in idDirectory.list(followLinks: false)) {
+          if (versionDirectory is! Directory) continue;
+          try {
+            await _loadInstalledDirectory(versionDirectory);
+          } catch (_) {
+            // An invalid or incompatible package remains on disk for recovery,
+            // but is never registered or executed.
+          }
+        }
+      }
+    }
+    _initialized = true;
+  }
+
+  MichaelPluginManifest inspectPackage(Uint8List packageBytes) {
+    final archive = ZipDecoder().decodeBytes(packageBytes, verify: true);
+    final entry = archive.files.where((file) => file.name == 'manifest.json').firstOrNull;
+    if (entry == null || !entry.isFile) {
+      throw const FormatException('بسته افزونه manifest.json ندارد.');
+    }
+    final decoded = jsonDecode(utf8.decode(entry.content));
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('ساختار manifest افزونه معتبر نیست.');
+    }
+    return MichaelPluginManifest.fromJson(decoded);
+  }
+
+  Future<MichaelManagedPlugin> installPackage(
+    Uint8List packageBytes, {
+    required String publisherPublicKeyBase64,
+  }) async {
+    _ensureInitialized();
+    final manifest = inspectPackage(packageBytes);
+    final keyBytes = base64.decode(publisherPublicKeyBase64.trim());
+    if (keyBytes.length != 32) {
+      throw const FormatException('کلید عمومی Ed25519 باید دقیقاً ۳۲ بایت باشد.');
+    }
+    final publicKey = SimplePublicKey(keyBytes, type: KeyPairType.ed25519);
+    final algorithm = Ed25519();
+    final installed = await _installer.install(
+      packageBytes,
+      verifySignature: ({required signedPayload, required signature}) async {
+        try {
+          return await algorithm.verify(
+            signedPayload,
+            signature: Signature(signature, publicKey: publicKey),
+          );
+        } catch (_) {
+          return false;
+        }
+      },
+    );
+
+    final runtime = MichaelPluginJsRuntime();
+    try {
+      await runtime.load(
+        manifest: installed.manifest,
+        packageDirectory: installed.directory,
+      );
+      registry.register(installed.manifest, enabled: true);
+      _runtimes[manifest.id] = runtime;
+      final managed = MichaelManagedPlugin(
+        manifest: installed.manifest,
+        directory: installed.directory,
+        enabled: true,
+      );
+      _installed[manifest.id] = managed;
+      await _secureStorage.write(
+        key: _publisherKeyStorageId(manifest.publisherId, manifest.publisherKeyId),
+        value: base64.encode(keyBytes),
+      );
+      return managed;
+    } catch (_) {
+      await runtime.dispose();
+      await _installer.uninstall(manifest.id, manifest.version);
+      rethrow;
+    }
+  }
+
+  Future<void> _loadInstalledDirectory(Directory directory) async {
+    final manifestFile = File('${directory.path}/manifest.json');
+    final checksumsFile = File('${directory.path}/checksums.json');
+    final signatureFile = File('${directory.path}/signature.ed25519');
+    if (!await manifestFile.exists() ||
+        !await checksumsFile.exists() ||
+        !await signatureFile.exists()) {
+      throw const FormatException('Installed plugin signature files are missing.');
+    }
+    final manifestBytes = await manifestFile.readAsBytes();
+    final checksumsBytes = await checksumsFile.readAsBytes();
+    final signatureBytes = await signatureFile.readAsBytes();
+    final manifest = MichaelPluginManifest.decode(utf8.decode(manifestBytes));
+    final encodedKey = await _secureStorage.read(
+      key: _publisherKeyStorageId(manifest.publisherId, manifest.publisherKeyId),
+    );
+    if (encodedKey == null) {
+      throw const FormatException('Publisher key is not trusted on this device.');
+    }
+    final key = SimplePublicKey(
+      base64.decode(encodedKey),
+      type: KeyPairType.ed25519,
+    );
+    final valid = await Ed25519().verify(
+      [...manifestBytes, 10, ...checksumsBytes],
+      signature: Signature(signatureBytes, publicKey: key),
+    );
+    if (!valid) throw const FormatException('Installed plugin signature is invalid.');
+
+    final runtime = MichaelPluginJsRuntime();
+    await runtime.load(manifest: manifest, packageDirectory: directory);
+    registry.register(manifest, enabled: true);
+    _runtimes[manifest.id] = runtime;
+    _installed[manifest.id] = MichaelManagedPlugin(
+      manifest: manifest,
+      directory: directory,
+      enabled: true,
+    );
+  }
+
+  Future<String> executeCommand({
+    required String pluginId,
+    required String commandId,
+  }) async {
+    _ensureInitialized();
+    final plugin = _installed[pluginId];
+    final runtime = _runtimes[pluginId];
+    if (plugin == null || !plugin.enabled || runtime == null) {
+      return 'این افزونه نصب یا فعال نیست.';
+    }
+    final result = runtime.invokeCommand(commandId, const {
+      'source': 'michael.voice',
+      'locale': 'fa-IR',
+    });
+    final message = result?['message'];
+    if (message is String && message.trim().isNotEmpty) {
+      return message.trim().substring(0, message.trim().length.clamp(0, 4000));
+    }
+    return 'افزونه ${plugin.manifest.name} فرمان را دریافت کرد، اما پاسخ متنی معتبری نداد.';
+  }
+
+  Future<void> setEnabled(String pluginId, bool enabled) async {
+    _ensureInitialized();
+    final plugin = _installed[pluginId];
+    if (plugin == null) throw StateError('افزونه نصب نشده است.');
+    if (enabled) {
+      final runtime = MichaelPluginJsRuntime();
+      await runtime.load(manifest: plugin.manifest, packageDirectory: plugin.directory);
+      registry.setEnabled(pluginId, true);
+      _runtimes[pluginId] = runtime;
+    } else {
+      registry.setEnabled(pluginId, false);
+      await _runtimes.remove(pluginId)?.dispose();
+    }
+    _installed[pluginId] = MichaelManagedPlugin(
+      manifest: plugin.manifest,
+      directory: plugin.directory,
+      enabled: enabled,
+    );
+  }
+
+  Future<void> uninstall(String pluginId) async {
+    _ensureInitialized();
+    final plugin = _installed[pluginId];
+    if (plugin == null) return;
+    await _runtimes.remove(pluginId)?.dispose();
+    registry.unregister(pluginId);
+    await _installer.uninstall(pluginId, plugin.manifest.version);
+    _installed.remove(pluginId);
+  }
+
+  String _publisherKeyStorageId(String publisherId, String keyId) =>
+      'michael.plugin.publisher.$publisherId.$keyId';
+
+  void _ensureInitialized() {
+    if (!_initialized) throw StateError('مدیر افزونه هنوز آماده نشده است.');
+  }
+
+  Future<void> dispose() async {
+    for (final runtime in _runtimes.values) {
+      await runtime.dispose();
+    }
+    _runtimes.clear();
+  }
+}
