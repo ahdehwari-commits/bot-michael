@@ -16,6 +16,8 @@
     white: "سفید", black: "مشکی", orange: "نارنجی", purple: "بنفش"
   });
   let match = null;
+  let controllerReady = false;
+  let cameraReady = false;
 
   function request(capability, operation, args = {}) {
     return { capability, operation, arguments: args };
@@ -53,6 +55,8 @@
   }
   function startMatch() {
     if (match) return answer("یک مسابقه از قبل فعال است. برای شروع مسابقه تازه ابتدا مسابقه فعلی را پایان بده.", { ok: false });
+    if (!controllerReady) return answer("مسابقه شروع نشد: اتصال کنترلر، تله‌متری تازه، نگاشت موتور و وضعیت توقف اضطراری هنوز همگی تأیید نشده‌اند. ابتدا «کانکت روبو فوتبال» را اجرا و وضعیت را بررسی کن.", { ok: false, blocked: "controller-not-ready" });
+    if (!cameraReady) return answer("مسابقه شروع نشد: دوربین آماده نیست یا مجوز آن تأیید نشده است. بینایی و حرکت تا آماده‌شدن دوربین غیرفعال می‌مانند.", { ok: false, blocked: "camera-not-ready" });
     match = {
       phase: "setup", ownColor: null, opponentColor: null,
       ownScore: 0, opponentScore: 0, elapsedBeforePauseMs: 0,
@@ -130,6 +134,8 @@
       if (id.startsWith("footballer.match.color.opponent.")) return setColor("opponent", id.split(".").pop());
       switch (id) {
         case "footballer.connect":
+          controllerReady = false;
+          cameraReady = false;
           return { hardwareRequests: [request("bluetooth.connect", "connect"), request("bluetooth.connect", "telemetry"), request("camera.capture", "prepare")], message: "درخواست اتصال کنترلر و آماده‌سازی دوربین ارسال شد؛ هیچ موتوری روشن نمی‌شود." };
         case "footballer.status":
           return { hardwareRequests: [request("bluetooth.connect", "status"), request("bluetooth.connect", "telemetry")], message: matchStatus() };
@@ -161,17 +167,16 @@
         if (!result || result.ok !== true) return "عملیات انجام نشد: " + (result && (result.message || result.error) || "خطای نامشخص");
         const data = result.data || {};
         if (result.capability === "bluetooth.connect") {
-          if (data.available === true) {
-            if (data.emergencyStopLatched === true) return "توقف اضطراری فعال است؛ حرکت ممنوع است.";
-            if (data.hardwareMappingVerified !== true || data.heartbeatFresh !== true) return "تله‌متری یا نگاشت سخت‌افزار تأیید نیست؛ حرکت نکن.";
-            return "کنترلر متصل و تله‌متری معتبر است؛ توقف اضطراری فعال نیست.";
-          }
-          return data.connected === true ? "کنترلر متصل است؛ تله‌متری معتبر هنوز دریافت نشده." : "کنترلر متصل نیست.";
+          controllerReady = data.available === true && data.emergencyStopLatched !== true && data.hardwareMappingVerified === true && data.heartbeatFresh === true;
+          if (data.emergencyStopLatched === true) return "توقف اضطراری فعال است؛ حرکت ممنوع است.";
+          if (controllerReady) return "کنترلر متصل و تله‌متری معتبر است؛ توقف اضطراری فعال نیست.";
+          return data.connected === true || data.available === true ? "کنترلر متصل است، اما تله‌متری تازه یا نگاشت موتور تأیید نشده؛ مسابقه و حرکت خودکار مسدود است." : "کنترلر متصل نیست؛ مسابقه و حرکت خودکار مسدود است.";
         }
         if (result.capability === "camera.capture") {
-          return data.prepared === true && data.permissionGranted === true
-            ? "مجوز دوربین تأیید شد و دوربین آماده است؛ هنوز تحلیل زمین و بازیکنان یا حرکت خودکار فعال نشده است."
-            : "آماده‌سازی دوربین کامل نشد؛ بینایی فوتبالیست غیرفعال می‌ماند.";
+          cameraReady = data.prepared === true && data.permissionGranted === true && data.cameraAvailable === true;
+          return cameraReady
+            ? "مجوز دوربین تأیید شد و دوربین آماده است؛ تحلیل زمین و بازیکنان و حرکت خودکار هنوز فعال نشده است."
+            : "آماده‌سازی دوربین کامل نشد؛ شروع مسابقه و بینایی فوتبالیست مسدود می‌ماند.";
         }
         if (result.capability === "robot.motion.request") return data.accepted === true ? "درخواست حرکت تحویل کنترلر شد؛ این پاسخ، آزمایش فیزیکی موتور نیست." : "کنترلر فرمان حرکت را نپذیرفت.";
         return "وضعیت کنترلر دریافت شد.";
