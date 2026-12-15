@@ -113,12 +113,16 @@ class MichaelPluginPlatform {
     final runtime = MichaelPluginJsRuntime();
     final previousRuntime = _runtimes[manifest.id];
     var registrySwitched = false;
+    var previousUnregistered = false;
     try {
       await runtime.load(
         manifest: installed.manifest,
         packageDirectory: installed.directory,
       );
-      if (previous != null) registry.unregister(manifest.id);
+      if (previous != null) {
+        registry.unregister(manifest.id);
+        previousUnregistered = true;
+      }
       registry.register(installed.manifest, enabled: true);
       registrySwitched = true;
       _runtimes[manifest.id] = runtime;
@@ -145,7 +149,9 @@ class MichaelPluginPlatform {
       await runtime.dispose();
       if (registrySwitched) registry.unregister(manifest.id);
       if (previous != null) {
-        registry.register(previous.manifest, enabled: previous.enabled);
+        if (previousUnregistered || registrySwitched) {
+          registry.register(previous.manifest, enabled: previous.enabled);
+        }
         _installed[manifest.id] = previous;
         if (previousRuntime == null) {
           _runtimes.remove(manifest.id);
