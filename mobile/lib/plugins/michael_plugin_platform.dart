@@ -53,13 +53,23 @@ class MichaelPluginPlatform {
             idDirectory.path.split(Platform.pathSeparator).last.startsWith('.')) {
           continue;
         }
+        final versions = <Directory>[];
         await for (final versionDirectory in idDirectory.list(followLinks: false)) {
-          if (versionDirectory is! Directory) continue;
+          if (versionDirectory is Directory) versions.add(versionDirectory);
+        }
+        // Load exactly one version per plugin ID. Directory iteration order is
+        // filesystem-dependent; prefer the newest semantic version and fall
+        // back only when that version fails integrity or compatibility checks.
+        versions.sort((a, b) => _compareVersionNames(
+          b.path.split(Platform.pathSeparator).last,
+          a.path.split(Platform.pathSeparator).last,
+        ));
+        for (final versionDirectory in versions) {
           try {
             await _loadInstalledDirectory(versionDirectory);
+            break;
           } catch (_) {
-            // An invalid or incompatible package remains on disk for recovery,
-            // but is never registered or executed.
+            // Keep invalid versions for recovery, but never register or execute.
           }
         }
       }
@@ -105,7 +115,7 @@ class MichaelPluginPlatform {
   }) async {
     _ensureInitialized();
     final manifest = inspectPackage(packageBytes);
-    final keyBytes = base64.decode(publisherPublicKeyBase64.trim());
+    final keyBytes = _decodePublisherKey(publisherPublicKeyBase64);
     if (keyBytes.length != 32) {
       throw const FormatException('کلید عمومی Ed25519 باید دقیقاً ۳۲ بایت باشد.');
     }
@@ -295,6 +305,70 @@ class MichaelPluginPlatform {
     registry.unregister(pluginId);
     await _installer.uninstall(pluginId, plugin.manifest.version);
     _installed.remove(pluginId);
+  }
+
+  Uint8List _decodePublisherKey(String encoded) {
+    final value = encoded.trim().replaceAll(RegExp(r'\\s+'), '');
+    if (RegExp(r'^[a-fA-F0-9]{64}
+
+  String _publisherKeyStorageId(String publisherId, String keyId) =>
+      'michael.plugin.publisher.$publisherId.$keyId';
+
+  void _ensureInitialized() {
+    if (!_initialized) throw StateError('مدیر افزونه هنوز آماده نشده است.');
+  }
+
+  Future<void> dispose() async {
+    for (final runtime in _runtimes.values) {
+      await runtime.dispose();
+    }
+    _runtimes.clear();
+  }
+}
+).hasMatch(value)) {
+      return Uint8List.fromList(List.generate(
+        32,
+        (index) => int.parse(value.substring(index * 2, index * 2 + 2), radix: 16),
+      ));
+    }
+    try {
+      return Uint8List.fromList(base64.decode(value));
+    } on FormatException {
+      throw const FormatException('کلید عمومی باید Base64 معتبر یا ۶۴ رقم هگزادسیمال باشد.');
+    }
+  }
+
+  int _compareVersionNames(String left, String right) {
+    final pattern = RegExp(r'^(\\d+)\\.(\\d+)\\.(\\d+)(?:-([0-9A-Za-z.-]+))?(?:\\+([0-9A-Za-z.-]+))?
+
+  String _publisherKeyStorageId(String publisherId, String keyId) =>
+      'michael.plugin.publisher.$publisherId.$keyId';
+
+  void _ensureInitialized() {
+    if (!_initialized) throw StateError('مدیر افزونه هنوز آماده نشده است.');
+  }
+
+  Future<void> dispose() async {
+    for (final runtime in _runtimes.values) {
+      await runtime.dispose();
+    }
+    _runtimes.clear();
+  }
+}
+);
+    final a = pattern.firstMatch(left);
+    final b = pattern.firstMatch(right);
+    if (a == null || b == null) return left.compareTo(right);
+    for (var i = 1; i <= 3; i++) {
+      final comparison = int.parse(a.group(i)!).compareTo(int.parse(b.group(i)!));
+      if (comparison != 0) return comparison;
+    }
+    final aPre = a.group(4);
+    final bPre = b.group(4);
+    if (aPre == null && bPre == null) return 0;
+    if (aPre == null) return 1;
+    if (bPre == null) return -1;
+    return aPre.compareTo(bPre);
   }
 
   String _enabledStorageId(String pluginId) => 'michael.plugin.enabled.$pluginId';
