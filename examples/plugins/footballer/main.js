@@ -139,9 +139,59 @@ globalThis.MichaelPlugin = Object.freeze({
     }
     if (input.commandId === "coach.review") {
       return {
-        message: "برای تحلیل عملکرد، ابتدا باید داده تمرین را با درخواست و تأیید خودت ثبت کنی. در این نسخه هیچ داده دوربین یا حسگری بدون اجازه جمع‌آوری نمی‌شود."
+        hardwareRequests: [
+          {
+            capability: "camera.capture",
+            operation: "analyzeObjects",
+            arguments: { lens: "back" }
+          },
+          {
+            capability: "sensors.gyroscope",
+            operation: "sample",
+            arguments: { count: 12 }
+          }
+        ]
       };
     }
     return { message: "این فرمان در نسخه فعلی افزونه پشتیبانی نمی‌شود." };
+  },
+
+  onHardwareResult(input) {
+    const results = input?.context?.hardwareResults;
+    if (!Array.isArray(results)) {
+      return { message: "نتیجه‌ای از سخت‌افزار دریافت نشد." };
+    }
+    const camera = results.find(item => item?.capability === "camera.capture");
+    const motion = results.find(item => item?.capability === "sensors.gyroscope");
+    const lines = [];
+
+    if (camera?.ok) {
+      const objects = Array.isArray(camera.data?.objects) ? camera.data.objects : [];
+      const labels = objects.flatMap(object =>
+        Array.isArray(object.labels)
+          ? object.labels.map(label => String(label.text || "").toLowerCase())
+          : []
+      );
+      const ballVisible = labels.some(label => label.includes("ball"));
+      const personVisible = labels.some(label => label.includes("person"));
+      lines.push("تحلیل تصویر محلی: " + objects.length + " شیء پیدا شد؛ " +
+        (ballVisible ? "نشانه‌ای از توپ دیده شد." : "توپ با اطمینان کافی شناسایی نشد.") +
+        (personVisible ? " فردی نیز در تصویر دیده شد." : ""));
+    } else {
+      lines.push("تحلیل دوربین انجام نشد: " +
+        (camera?.message || "دسترسی یا دوربین در دسترس نیست."));
+    }
+
+    if (motion?.ok) {
+      const summary = summarizeMotion(motion.data?.samples || []);
+      lines.push(summary.available
+        ? "شاخص حرکت گوشی: میانگین سرعت زاویه‌ای " + summary.averageAngularSpeed +
+          " و تغییرات " + summary.movementVariation + "؛ این شاخص ارزیابی پزشکی یا بیومکانیکی نیست."
+        : summary.reason);
+    } else {
+      lines.push("نمونه‌برداری ژیروسکوپ انجام نشد: " +
+        (motion?.message || "حسگر در دسترس نیست."));
+    }
+    return { message: lines.join("\\n") };
   }
 });
