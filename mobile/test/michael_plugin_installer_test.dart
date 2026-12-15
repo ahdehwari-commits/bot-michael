@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:michael_mobile/plugins/michael_plugin_installer.dart';
+import 'package:michael_mobile/plugins/michael_plugin_zip_guard.dart';
 
 void main() {
   late Directory root;
@@ -48,6 +49,19 @@ void main() {
       ..addFile(ArchiveFile.bytes('signature.ed25519', signature));
     return Uint8List.fromList(ZipEncoder().encode(archive));
   }
+
+  test('rejects excessive ZIP expansion from central metadata before inflate', () {
+    final package = buildPackage();
+    expect(
+      () => validateMichaelPluginZip(
+        package,
+        maxFiles: 256,
+        maxSingleFileBytes: 16,
+        maxExpandedBytes: 64,
+      ),
+      throwsFormatException,
+    );
+  });
 
   test('installs only after checksums and publisher signature pass', () async {
     final installer = MichaelPluginInstaller(rootDirectory: root);
