@@ -43,6 +43,15 @@ class _FakeHardwareAdapter extends MichaelPluginHardwareAdapter {
   int invokeCount = 0;
 
   @override
+  bool supportsOperation(String capabilityId, String operation) {
+    if (capabilityId == 'camera.capture') return operation == 'capture';
+    if (capabilityId == 'robot.motion.request') {
+      return operation == 'drive' || operation == 'arm';
+    }
+    return true;
+  }
+
+  @override
   Set<String> dependenciesForOperation(String capabilityId, String operation) =>
       capabilityId == 'robot.motion.request'
           ? const {'bluetooth.connect', 'bluetooth.scan'}
@@ -121,6 +130,18 @@ void main() {
     expect(camera.invokedOperation, 'capture');
     expect(camera.invokedPlugin, manifest.id);
     expect(consentPrompts, 1);
+  });
+
+  test('rejects unsupported hardware operations before prompting for consent', () async {
+    final results = await host.executeRequests(
+      manifest: manifest,
+      requests: const [
+        {'capability': 'camera.capture', 'operation': 'deleteAllPhotos'}
+      ],
+    );
+    expect(results.single['error'], 'unsupported_operation');
+    expect(consentPrompts, 0);
+    expect(camera.invokeCount, 0);
   });
 
   test('remembers approval for the plugin session without prompting repeatedly', () async {
