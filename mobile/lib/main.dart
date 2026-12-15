@@ -15,6 +15,7 @@ import 'michael_ble_control_panel.dart';
 import 'michael_vision_page.dart';
 import 'michael_robot_skills_page.dart';
 import 'plugins/michael_plugin_platform.dart';
+import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
 
 void main() => runApp(const MichaelApp());
@@ -79,7 +80,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   final MichaelMemoryService _memory = MichaelMemoryService();
   final MichaelWakePhraseProfile _wakeProfile = MichaelWakePhraseProfile();
   final MichaelBleTransport _bleTransport = MichaelBleTransport();
-  final MichaelPluginPlatform _pluginPlatform = MichaelPluginPlatform();
+  late final MichaelPluginPlatform _pluginPlatform = MichaelPluginPlatform(
+    hardwareHost: MichaelPluginHardwareHost(
+      adapters: <MichaelPluginHardwareAdapter>[
+        MichaelAndroidCameraPluginAdapter(),
+        MichaelAndroidBlePluginAdapter(_bleTransport),
+      ],
+      requestConsent: _requestPluginHardwareConsent,
+    ),
+  );
   bool _pluginsReady = false;
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
   final TextEditingController _message = TextEditingController();
@@ -298,6 +307,37 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     _initializeMemory();
     _loadWakeProfile();
     _initializePlugins();
+  }
+
+  Future<bool> _requestPluginHardwareConsent({
+    required String pluginId,
+    required String capabilityId,
+    required String useCase,
+  }) async {
+    if (!mounted) return false;
+    final approved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('درخواست دسترسی سخت‌افزاری افزونه'),
+        content: Text(
+          'افزونه $pluginId درخواست دسترسی به $capabilityId را دارد.\\n\\n'
+          'کاربرد اعلام‌شده: $useCase\\n\\n'
+          'دسترسی فقط از طریق میزبان مایکل انجام می‌شود و هر زمان می‌توانی افزونه را غیرفعال کنی.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('رد کردن'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('اجازه می‌دهم'),
+          ),
+        ],
+      ),
+    );
+    return approved == true;
   }
 
   Future<void> _initializePlugins() async {
