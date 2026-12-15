@@ -16,7 +16,7 @@ class MichaelPluginJsRuntime {
   String? _pluginId;
 
   static const int maxScriptBytes = 1024 * 1024;
-  static const int maxInputBytes = 128 * 1024;
+  static const int maxInputBytes = 1536 * 1024;
   static const int maxOutputBytes = 32 * 1024;
 
   bool get isLoaded => _runtime != null;
