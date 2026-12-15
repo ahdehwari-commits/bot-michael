@@ -115,6 +115,7 @@ class MichaelPluginHardwareDeclaration {
       'location.precise',
       'bluetooth.scan',
       'bluetooth.connect',
+      'robot.motion.request',
       'device.flashlight',
       'device.vibration',
       'device.battery.read',
