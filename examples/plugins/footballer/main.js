@@ -33,7 +33,7 @@ const LEVELS = Object.freeze({
   })
 });
 
-export function getTrainingPlan(level = "مبتدی") {
+function getTrainingPlan(level = "مبتدی") {
   const selected = LEVELS[level] || LEVELS["مبتدی"];
   const totalMinutes = selected.warmupMinutes +
     selected.drills.reduce((sum, drill) => sum + drill.minutes, 0);
@@ -52,7 +52,7 @@ export function getTrainingPlan(level = "مبتدی") {
  * This is a movement-intensity indicator, not a medical or professional
  * biomechanics assessment.
  */
-export function summarizeMotion(samples) {
+function summarizeMotion(samples) {
   if (!Array.isArray(samples) || samples.length < 2) {
     return { available: false, reason: "برای تحلیل حرکت، داده کافی وجود ندارد." };
   }
@@ -89,7 +89,7 @@ export function summarizeMotion(samples) {
  * host-owned vision service after the user explicitly requests capture.
  * Raw image bytes are never accepted by this plugin function.
  */
-export function summarizeBallControl(cameraObservation) {
+function summarizeBallControl(cameraObservation) {
   if (!cameraObservation || typeof cameraObservation !== "object") {
     return { available: false, reason: "تحلیل تصویری تأییدشده‌ای دریافت نشده است." };
   }
@@ -110,7 +110,7 @@ export function summarizeBallControl(cameraObservation) {
   };
 }
 
-export function getHomeSummary(settings = {}) {
+function getHomeSummary(settings = {}) {
   const plan = getTrainingPlan(settings.level);
   return {
     title: "تمرین فوتبال",
@@ -118,3 +118,30 @@ export function getHomeSummary(settings = {}) {
     action: "footballer.training.start"
   };
 }
+
+
+// The Android host invokes only this narrow, JSON-in/JSON-out command API.
+globalThis.MichaelPlugin = Object.freeze({
+  onCommand(input) {
+    if (!input || typeof input.commandId !== "string") {
+      return { message: "فرمان افزونه معتبر نیست." };
+    }
+    if (input.commandId === "coach.start") {
+      const plan = getTrainingPlan("مبتدی");
+      const drills = plan.drills.map((item, index) =>
+        (index + 1) + ". " + item.name + " — " + item.minutes + " دقیقه"
+      ).join("\\n");
+      return {
+        message: plan.title + " (" + plan.level + ")\\n" +
+          "گرم‌کردن: " + plan.warmupMinutes + " دقیقه\\n" +
+          drills + "\\nمدت کل: " + plan.totalMinutes + " دقیقه"
+      };
+    }
+    if (input.commandId === "coach.review") {
+      return {
+        message: "برای تحلیل عملکرد، ابتدا باید داده تمرین را با درخواست و تأیید خودت ثبت کنی. در این نسخه هیچ داده دوربین یا حسگری بدون اجازه جمع‌آوری نمی‌شود."
+      };
+    }
+    return { message: "این فرمان در نسخه فعلی افزونه پشتیبانی نمی‌شود." };
+  }
+});
