@@ -41,7 +41,7 @@ void main() {
     await File('${runtimeDirectory.path}/main.js').writeAsString(source);
   }
 
-  test('loads plugin and invokes JSON command handler', () async {
+  test('loads plugin and invokes JSON command handler', () async {\n    skip: (!Platform.isAndroid && !Platform.isIOS) ? 'QuickJS native bridge is only bundled for Android/iOS targets' : null,
     await writeScript('''
       globalThis.MichaelPlugin = Object.freeze({
         onCommand(input) {
@@ -55,7 +55,7 @@ void main() {
     expect(result?['command'], 'coach.start');
   });
 
-  test('rejects script without MichaelPlugin registration', () async {
+  test('rejects script without MichaelPlugin registration', () async {\n    skip: (!Platform.isAndroid && !Platform.isIOS) ? 'QuickJS native bridge is only bundled for Android/iOS targets' : null,
     await writeScript('globalThis.otherPlugin = {};');
     await expectLater(
       runtime.load(manifest: _manifest(), packageDirectory: root),
@@ -72,7 +72,7 @@ void main() {
     );
   });
 
-  test('rejects oversized JSON input before evaluation', () async {
+  test('rejects oversized JSON input before evaluation', () async {\n    skip: (!Platform.isAndroid && !Platform.isIOS) ? 'QuickJS native bridge is only bundled for Android/iOS targets' : null,
     await writeScript('globalThis.MichaelPlugin = {onCommand: () => ({message: "ok"})};');
     await runtime.load(manifest: _manifest(), packageDirectory: root);
     expect(
@@ -84,7 +84,7 @@ void main() {
     );
   });
 
-  test('rejects non-object plugin return values', () async {
+  test('rejects non-object plugin return values', () async {\n    skip: (!Platform.isAndroid && !Platform.isIOS) ? 'QuickJS native bridge is only bundled for Android/iOS targets' : null,
     await writeScript('globalThis.MichaelPlugin = {onCommand: () => "not-an-object"};');
     await runtime.load(manifest: _manifest(), packageDirectory: root);
     expect(
@@ -93,7 +93,7 @@ void main() {
     );
   });
 
-  test('rejects oversized JSON output', () async {
+  test('rejects oversized JSON output', () async {\n    skip: (!Platform.isAndroid && !Platform.isIOS) ? 'QuickJS native bridge is only bundled for Android/iOS targets' : null,
     await writeScript('globalThis.MichaelPlugin = {onCommand: () => ({message: "x".repeat(40000)})};');
     await runtime.load(manifest: _manifest(), packageDirectory: root);
     expect(
