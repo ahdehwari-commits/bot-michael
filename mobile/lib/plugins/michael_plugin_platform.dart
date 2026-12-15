@@ -211,11 +211,13 @@ class MichaelPluginPlatform {
         // capability consent, because its declared use cases may have changed.
         await hardwareHost?.releasePluginResources(manifest.id);
         await hardwareHost?.revokePluginGrants(manifest.id);
-        await previousRuntime?.dispose();
       }
       if (previous != null && previous.manifest.version != manifest.version) {
         await _installer.uninstall(manifest.id, previous.manifest.version);
       }
+      // Dispose the previous interpreter only after all rollback-sensitive
+      // filesystem and secure-storage operations have succeeded.
+      await previousRuntime?.dispose();
       return managed;
     } catch (_) {
       await runtime.dispose();
