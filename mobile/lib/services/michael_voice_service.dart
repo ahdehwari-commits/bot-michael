@@ -202,34 +202,48 @@ class MichaelVoiceService {
       }
     }
 
-    final languageAvailability = await _tts.isLanguageAvailable('fa-IR');
-    final language = await _tts.setLanguage('fa-IR');
-    _languageResult =
-        'Google TTS؛ isLanguageAvailable=$languageAvailability ؛ setLanguage=$language';
-    await _tts.setSpeechRate(0.46);
-    await _tts.setPitch(1.0);
-    await _tts.setVolume(1.0);
+    Future<void> configureGoogleVoice() async {
+      final languageAvailability = await _tts.isLanguageAvailable('fa-IR');
+      final language = await _tts.setLanguage('fa-IR');
+      _languageResult =
+          'Google TTS؛ isLanguageAvailable=$languageAvailability ؛ setLanguage=$language';
+      if (languageAvailability < 0 || language < 0) {
+        throw Exception('زبان فارسی در موتور Google TTS آماده یا پشتیبانی نمی‌شود: $_languageResult');
+      }
+      await _tts.setSpeechRate(0.46);
+      await _tts.setPitch(1.0);
+      await _tts.setVolume(1.0);
+    }
 
-    // Android may briefly report ERROR_SERVICE (-3) while the selected engine
-    // reconnects. Retry only that transient service error; never mask other
-    // synthesis/language failures or report playback before callbacks confirm it.
+    await configureGoogleVoice();
+
+    // A synthesis error (-3) may be transient. Retry this response, and force
+    // Android to rebind Google even when it still reports Google as default.
+    // No failure is cached: the next response always gets a fresh attempt.
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
         await speak(text);
         return true;
       } catch (error) {
-        final isServiceError = error.toString().contains('-3');
-        if (!isServiceError || attempt == 2) rethrow;
+        final isSynthesisError = error.toString().contains('-3');
+        if (!isSynthesisError || attempt == 2) rethrow;
+        _lastEngineEvent =
+            'Google TTS در تلاش ${attempt + 1} خطای -3 داد؛ بازیابی و تلاش مجدد';
         await _tts.stop();
         await Future<void>.delayed(
           Duration(milliseconds: 700 * (attempt + 1)),
         );
-        final activeEngine = await _tts.getDefaultEngine;
-        if (activeEngine?.toString() != googleEngine) {
-          await _tts.setEngine(googleEngine);
-          await Future<void>.delayed(const Duration(milliseconds: 1200));
+        // Force a service rebind even if getDefaultEngine still reports Google.
+        final rebindResult = await _tts.setEngine(googleEngine);
+        if (rebindResult == -1) {
+          throw Exception('بازیابی اتصال موتور Google TTS ناموفق بود.');
         }
-        await _tts.setLanguage('fa-IR');
+        await Future<void>.delayed(const Duration(milliseconds: 1200));
+        final reboundEngine = await _tts.getDefaultEngine;
+        if (reboundEngine?.toString() != googleEngine) {
+          throw Exception('پس از بازیابی، موتور Google TTS فعال نشد.');
+        }
+        await configureGoogleVoice();
       }
     }
     return false;
