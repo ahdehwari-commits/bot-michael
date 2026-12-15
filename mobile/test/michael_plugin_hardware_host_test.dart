@@ -153,7 +153,7 @@ void main() {
         {'capability': 'location.precise', 'operation': 'read'}
       ],
     );
-    expect(results.single['error'], 'unsupported');
+    expect(results.single['error'], 'not_declared');
     expect(consentPrompts, 0);
   });
 
