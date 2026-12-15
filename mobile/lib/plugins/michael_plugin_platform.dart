@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'michael_plugin_hardware_host.dart';
 import 'michael_plugin_installer.dart';
 import 'michael_plugin_js_runtime.dart';
 import 'michael_plugin_manifest.dart';
@@ -29,7 +30,9 @@ class MichaelManagedPlugin {
 /// App-private plugin lifecycle. Publisher keys are pinned in secure storage;
 /// plugin code receives JSON only and cannot call native APIs directly.
 class MichaelPluginPlatform {
-  MichaelPluginPlatform();
+  MichaelPluginPlatform({this.hardwareHost});
+
+  final MichaelPluginHardwareHost? hardwareHost;
 
   final MichaelPluginRegistry registry = MichaelPluginRegistry();
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
@@ -320,12 +323,34 @@ class MichaelPluginPlatform {
         'source': 'michael.voice',
         'locale': 'fa-IR',
       });
-      final message = result?['message'];
+      var finalResult = result;
+      final rawRequests = result?['hardwareRequests'];
+      if (rawRequests != null) {
+        if (rawRequests is! List) {
+          return 'افزونه ${plugin.manifest.name} درخواست سخت‌افزاری نامعتبر فرستاد؛ مکالمه مایکل ادامه دارد.';
+        }
+        final host = hardwareHost;
+        if (host == null) {
+          return 'پل سخت‌افزاری میزبان پیکربندی نشده است؛ فرمان افزونه اجرا نشد.';
+        }
+        final hardwareResults = await host.executeRequests(
+          manifest: plugin.manifest,
+          requests: rawRequests,
+        );
+        finalResult = runtime.invokeHardwareResult(hardwareResults) ?? result;
+      }
+      final message = finalResult?['message'] ?? result?['message'];
       if (message is String && message.trim().isNotEmpty) {
         final safeMessage = message.trim();
         return safeMessage.length > 4000
             ? safeMessage.substring(0, 4000)
             : safeMessage;
+      }
+      if (rawRequests is List) {
+        final successful = rawRequests.isNotEmpty;
+        return successful
+            ? 'درخواست سخت‌افزاری افزونه پردازش شد.'
+            : 'افزونه ${plugin.manifest.name} فرمان را دریافت کرد.';
       }
       return 'افزونه ${plugin.manifest.name} فرمان را دریافت کرد، اما پاسخ متنی معتبری نداد.';
     } catch (error) {
@@ -362,6 +387,12 @@ class MichaelPluginPlatform {
       if (enabled) {
         if (candidate != null) _runtimes[pluginId] = candidate;
       } else {
+        // Release every resource acquired by this plugin before unloading JS.
+        try {
+          await hardwareHost?.releasePluginResources(pluginId);
+        } catch (_) {
+          // Resource release is best-effort; the platform watchdog remains active.
+        }
         _runtimes.remove(pluginId);
         await previousRuntime?.dispose();
       }
@@ -392,6 +423,11 @@ class MichaelPluginPlatform {
     // Stop hardware resources before unloading code and removing files.
     // Consent and publisher trust are revoked only when no remaining installed
     // plugin references the same publisher key.
+    try {
+      await hardwareHost?.releasePluginResources(pluginId);
+    } catch (_) {
+      // Continue cleanup; individual host drivers must also observe app lifecycle.
+    }
     await _runtimes.remove(pluginId)?.dispose();
     registry.unregister(pluginId);
     await _installer.uninstall(pluginId, plugin.manifest.version);
