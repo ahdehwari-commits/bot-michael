@@ -317,7 +317,7 @@ The Android host now provides a JSON request/result bridge for software plugins.
 
 | Capability | Host operations | Boundary |
 |---|---|---|
-| camera.capture | capture | Still JPEG only; maximum 768 KiB; temporary capture file is deleted |
+| camera.capture | capture, analyzeObjects, analyzeFaces | Still JPEG max 768 KiB or host-side ML Kit results; temporary capture file is deleted |
 | microphone.capture | capture | WAV, 16 kHz mono, 250–1500 ms; maximum 512 KiB; no background recording |
 | sensors.accelerometer | sample | 2–20 host-timestamped samples |
 | sensors.gyroscope | sample | 2–20 host-timestamped samples |
