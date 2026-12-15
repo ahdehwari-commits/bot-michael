@@ -278,12 +278,26 @@ class MichaelPluginPlatform {
     }
 
     final enabled = await _secureStorage.read(key: _enabledStorageId(manifest.id)) != 'false';
-    registry.register(manifest, enabled: enabled);
+    MichaelPluginJsRuntime? runtime;
     if (enabled) {
-      final runtime = MichaelPluginJsRuntime();
-      await runtime.load(manifest: manifest, packageDirectory: directory);
-      _runtimes[manifest.id] = runtime;
+      runtime = MichaelPluginJsRuntime();
+      try {
+        // Validate and load code before publishing the plugin to the registry.
+        // A broken newest version must not leave a ghost registration that
+        // prevents the previous valid version from being considered.
+        await runtime.load(manifest: manifest, packageDirectory: directory);
+      } catch (_) {
+        await runtime.dispose();
+        rethrow;
+      }
     }
+    try {
+      registry.register(manifest, enabled: enabled);
+    } catch (_) {
+      await runtime?.dispose();
+      rethrow;
+    }
+    if (runtime != null) _runtimes[manifest.id] = runtime;
     _installed[manifest.id] = MichaelManagedPlugin(
       manifest: manifest,
       directory: directory,
