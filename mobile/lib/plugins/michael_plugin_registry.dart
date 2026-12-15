@@ -49,26 +49,26 @@ class MichaelPluginRegistry {
 
   void register(MichaelPluginManifest manifest, {bool enabled = false}) {
     if (_plugins.containsKey(manifest.id)) {
-      throw StateError('Plugin is already registered: undefined');
+      throw StateError('Plugin is already registered: ${manifest.id}');
     }
     if (!michaelPluginVersionInRange(
       current: hostVersion,
       minimum: manifest.minHostVersion,
       maximum: manifest.maxHostVersion,
     )) {
-      throw StateError('Plugin requires Michael undefined'
-          '.');
+      throw StateError('Plugin ${manifest.id} requires Michael ${manifest.minHostVersion}'
+          '${manifest.maxHostVersion == null ? ' or later' : ' through ${manifest.maxHostVersion}'}; host is $hostVersion.');
     }
     if (manifest.minHostBuild != null && hostBuild < manifest.minHostBuild!) {
-      throw StateError('Plugin requires Michael build undefined.');
+      throw StateError('Plugin ${manifest.id} requires build ${manifest.minHostBuild}; host build is $hostBuild.');
     }
     if (!michaelPluginVersionInRange(
       current: hostApiVersion,
       minimum: manifest.minHostApi,
       maximum: manifest.maxHostApi,
     )) {
-      throw StateError('Plugin requires Host API undefined'
-          '.');
+      throw StateError('Plugin ${manifest.id} requires Host API ${manifest.minHostApi}'
+          '${manifest.maxHostApi == null ? ' or later' : ' through ${manifest.maxHostApi}'}; host API is $hostApiVersion.');
     }
     final platformSupport = manifest.platforms[platform];
     if (platformSupport == null ||
