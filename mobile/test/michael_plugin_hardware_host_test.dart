@@ -111,13 +111,13 @@ void main() {
       requests: const [
         {
           'capability': 'camera.capture',
-          'operation': 'analyze',
+          'operation': 'capture',
           'arguments': {'mode': 'objects'}
         }
       ],
     );
     expect(results.single['ok'], isTrue);
-    expect(camera.invokedOperation, 'analyze');
+    expect(camera.invokedOperation, 'capture');
     expect(camera.invokedPlugin, manifest.id);
     expect(consentPrompts, 1);
   });
@@ -125,7 +125,7 @@ void main() {
   test('remembers approval for the plugin session without prompting repeatedly', () async {
     final request = const {
       'capability': 'camera.capture',
-      'operation': 'analyze',
+      'operation': 'capture',
       'arguments': <String, dynamic>{},
     };
     await host.executeRequests(manifest: manifest, requests: [request]);
@@ -139,7 +139,7 @@ void main() {
     final results = await host.executeRequests(
       manifest: manifest,
       requests: const [
-        {'capability': 'camera.capture', 'operation': 'analyze'}
+        {'capability': 'camera.capture', 'operation': 'capture'}
       ],
     );
     expect(results.single['error'], 'user_denied');
@@ -185,7 +185,7 @@ void main() {
   test('caps hardware requests and rejects oversized argument payloads', () async {
     final tooMany = List<dynamic>.filled(5, const {
       'capability': 'camera.capture',
-      'operation': 'analyze',
+      'operation': 'capture',
     });
     await expectLater(
       host.executeRequests(manifest: manifest, requests: tooMany),
@@ -196,7 +196,7 @@ void main() {
       requests: [
         {
           'capability': 'camera.capture',
-          'operation': 'analyze',
+          'operation': 'capture',
           'arguments': {'data': 'x' * 17000}
         }
       ],
