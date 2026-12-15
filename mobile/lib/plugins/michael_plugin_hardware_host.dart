@@ -288,7 +288,7 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
   @override
   bool supportsOperation(String capabilityId, String operation) =>
       capabilityId == 'camera.capture' &&
-      const {'capture', 'analyzeObjects', 'analyzeFaces'}.contains(operation);
+      const {'prepare', 'capture', 'analyzeObjects', 'analyzeFaces'}.contains(operation);
 
   @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
@@ -329,11 +329,20 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
     required String operation,
     required Map<String, dynamic> arguments,
   }) async {
-    if (capabilityId != 'camera.capture' || operation != 'capture') {
+    if (capabilityId != 'camera.capture' ||
+        !const {'prepare', 'capture', 'analyzeObjects', 'analyzeFaces'}.contains(operation)) {
       throw UnsupportedError('Unsupported camera operation.');
     }
     final cameras = await availableCameras();
     if (cameras.isEmpty) throw StateError('No camera is available.');
+    if (operation == 'prepare') {
+      return <String, dynamic>{
+        'prepared': true,
+        'cameraAvailable': true,
+        'cameraCount': cameras.length,
+        'permissionGranted': true,
+      };
+    }
     final lens = arguments['lens'] == 'front'
         ? CameraLensDirection.front
         : CameraLensDirection.back;
