@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.hardwaresuite",
+  "name": "مرکز سخت‌افزار مایکل",
+  "version": "1.0.0",
+  "publisher": {
+    "id": "org.michael.plugins",
+    "keyId": "hardware-suite-ci-2026"
+  },
+  "host": { "minVersion": "0.3.0" },
+  "api": { "min": "1.0.0" },
+  "entrypoint": "main.js",
+  "permissions": [
+    "voice.registerCommand",
+    "camera.frames.read",
+    "microphone.audio.capture",
+    "sensors.motion.read",
+    "bluetooth.scan",
+    "bluetooth.connect"
+  ],
+  "platforms": {
+    "android": { "support": "full" },
+    "web": { "support": "unsupported" },
+    "ios": { "support": "unsupported" }
+  },
+  "hardware": {
+    "required": [],
+    "optional": [
+      "camera.capture",
+      "microphone.capture",
+      "sensors.accelerometer",
+      "sensors.gyroscope",
+      "sensors.magnetometer",
+      "bluetooth.scan",
+      "bluetooth.connect"
+    ],
+    "useCases": {
+      "camera.capture": "ثبت عکس یا تحلیل اشیای تصویر فقط پس از فرمان صریح کاربر؛ پردازش روی دستگاه.",
+      "microphone.capture": "ضبط نمونه کوتاه فقط با فرمان صریح کاربر؛ بدون ضبط پس‌زمینه.",
+      "sensors.accelerometer": "نمونه‌برداری کوتاه از شتاب گوشی هنگام اجرای عیب‌یابی.",
+      "sensors.gyroscope": "نمونه‌برداری کوتاه از چرخش گوشی هنگام اجرای عیب‌یابی.",
+      "sensors.magnetometer": "نمونه‌برداری کوتاه از میدان مغناطیسی برای بررسی حسگر جهت‌یابی.",
+      "bluetooth.scan": "بررسی وضعیت قابلیت BLE گوشی برای عیب‌یابی ارتباط.",
+      "bluetooth.connect": "خواندن وضعیت و تله‌متری کنترلر اختصاصی مایکل؛ بدون ارسال فرمان حرکتی."
+    }
+  },
+  "contributions": {
+    "commands": [
+      {
+        "id": "hardware.diagnostics",
+        "skill": "hardware.diagnostics",
+        "phrases": ["وضعیت سخت‌افزار مایکل را بررسی کن", "حسگرهای گوشی را آزمایش کن", "عیب‌یابی سخت‌افزار را اجرا کن"]
+      },
+      {
+        "id": "hardware.camera.capture",
+        "skill": "hardware.camera.capture",
+        "phrases": ["با افزونه مایکل عکس بگیر", "از دوربین افزونه عکس بگیر"]
+      },
+      {
+        "id": "hardware.camera.objects",
+        "skill": "hardware.camera.objects",
+        "phrases": ["اشیای مقابل دوربین را با افزونه تشخیص بده", "تصویر را با افزونه سخت‌افزار تحلیل کن"]
+      },
+      {
+        "id": "hardware.microphone.sample",
+        "skill": "hardware.microphone.sample",
+        "phrases": ["با افزونه یک نمونه صدای کوتاه ضبط کن"]
+      },
+      {
+        "id": "hardware.robot.status",
+        "skill": "hardware.robot.status",
+        "phrases": ["وضعیت اتصال کنترلر ربات را بررسی کن", "وضعیت ایمنی ربات را بخوان"]
+      }
+    ],
+    "home": [],
+    "settings": []
+  }
+}
