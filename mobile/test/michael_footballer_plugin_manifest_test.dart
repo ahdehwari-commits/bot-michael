@@ -28,7 +28,7 @@ void main() {
     expect(find.text('تمرین فوتبال'), findsOneWidget);
     expect(find.text('قابل شخصی‌سازی'), findsOneWidget);
     expect(find.text('۳ سطح'), findsOneWidget);
-    await tester.tap(find.text('نمایش برنامه تمرین'));
+    await tester.tap(find.text('به‌روزرسانی برنامه تمرین'));
     await tester.pump();
     expect(selectedAction, 'training.summary');
   });
@@ -47,10 +47,10 @@ void main() {
     expect(manifest.contextContributions.single.id, 'footballer.expert-context');
     expect(manifest.homeContributions.single.id, 'training.summary');
     expect(manifest.homeContributions.single.icon, 'sports_soccer');
-    expect(manifest.homeContributions.single.components, hasLength(4));
+    expect(manifest.homeContributions.single.components, hasLength(5));
     expect(
       manifest.homeContributions.single.components.last.actionId,
-      'training.summary',
+      'training.summary.refresh',
     );
     expect(manifest.settingsContributions, hasLength(2));
     final levelSetting = manifest.settingsContributions
