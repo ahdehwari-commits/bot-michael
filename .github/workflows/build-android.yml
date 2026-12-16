@@ -335,17 +335,19 @@ jobs:
           rootProject.subprojects {
               plugins.withId("com.android.library") {
                   val androidExtension = extensions.findByName("android")
-                      ?: throw GradleException("Android library extension missing for $name")
-                  val numeric = arrayOf(Int::class.javaPrimitiveType, Int::class.javaObjectType)
+                      ?: throw GradleException("Android library extension missing")
                   val setter = androidExtension.javaClass.methods.firstOrNull {
                       (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
-                      it.parameterCount == 1 && numeric.contains(it.parameterTypes[0])
+                      it.parameterCount == 1 &&
+                      (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                       it.parameterTypes[0] == Int::class.javaObjectType)
                   } ?: androidExtension.javaClass.methods.firstOrNull {
                       it.name == "compileSdkVersion" && it.parameterCount == 1 &&
-                      numeric.contains(it.parameterTypes[0])
-                  } ?: throw GradleException("No compileSdk setter found for Android library $name")
+                      (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                       it.parameterTypes[0] == Int::class.javaObjectType)
+                  } ?: throw GradleException("No compileSdk setter found for Android library")
                   setter.invoke(androidExtension, 36)
-                  println("MICHAEL_COMPILE_SDK_36: $name configured")
+                  println("MICHAEL_COMPILE_SDK_36: configured Android library")
               }
           }
           """
