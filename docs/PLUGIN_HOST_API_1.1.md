@@ -10,7 +10,7 @@
 - `onConversationMessage({ message, state, context })`: دریافت پیام بعدی در گردش‌کار فعال. افزونه state را برمی‌گرداند؛ میزبان آن را به‌صورت JSON محدودشده در Secure Storage نگه می‌دارد.
 - `onContext({ message, context })`: ارائه دانش یا راهنمای موضوعی به درخواست اصلی هوش مصنوعی. خروجی باید `{ context: "..." }` یا `null` باشد.
 - `onHomeAction({ contributionId, source, context })`: اجرای ابزار ثبت‌شده در `contributions.home` از کارت صفحه اصلی Michael؛ خروجی `{ message: "..." }` به مکالمه اصلی برمی‌گردد یا در صورت عدم پشتیبانی `null` است.
-- `onSettingsChanged({ settingId, value, context })`: اعتبارسنجی و اعمال تغییر تنظیماتی که کاربر در رابط اصلی پذیرفته است. افزونه می‌تواند `{ accepted: true, value, message }` یا برای رد تغییر `{ accepted: false, message }` برگرداند. ذخیره‌سازی فقط توسط میزبان و پس از اعتبارسنجی نوع و گزینه‌های manifest انجام می‌شود.
+- `onSettingChanged({ settingId, value, context })`: اعتبارسنجی و اعمال تغییر تنظیماتی که کاربر در رابط اصلی پذیرفته است. افزونه می‌تواند `{ accepted: true, value, message }` یا برای رد تغییر `{ accepted: false, message }` برگرداند. ذخیره‌سازی فقط توسط میزبان و پس از اعتبارسنجی نوع و گزینه‌های manifest انجام می‌شود.
 - `onHardwareResult({ context: { hardwareResults } })`: دریافت نتیجه درخواست سخت‌افزاری که میزبان مجاز دانسته و اجرا کرده است.
 
 ## نمونه پاسخ گردش‌کار
