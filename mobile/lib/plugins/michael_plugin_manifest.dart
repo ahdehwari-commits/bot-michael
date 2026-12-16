@@ -111,8 +111,14 @@ class MichaelPluginHomeComponent {
         }
         break;
       case 'progress':
-        if (label == null || value == null || maxValue == null) {
-          throw const FormatException('Progress components require label, value and maxValue.');
+        final progressValue = value == null ? null : double.tryParse(value);
+        if (label == null ||
+            progressValue == null ||
+            !progressValue.isFinite ||
+            progressValue < 0 ||
+            maxValue == null ||
+            progressValue > maxValue) {
+          throw const FormatException('Progress components require a valid value between zero and maxValue.');
         }
         break;
       case 'list':
@@ -149,7 +155,7 @@ class MichaelPluginHomeContribution {
     required this.description,
     required this.icon,
     required this.actionLabel,
-    required this.components,
+    this.components = const <MichaelPluginHomeComponent>[],
   });
 
   final String id;
@@ -164,26 +170,13 @@ class MichaelPluginHomeContribution {
   factory MichaelPluginHomeContribution.fromJson(Map<String, dynamic> json) {
     const supportedKinds = <String>{'summary', 'action', 'status', 'tool'};
     const supportedIcons = <String>{
-      'extension', 'sports_soccer', 'fitness', 'analytics',
-      'camera', 'settings', 'robot',
+      'extension', 'sports_soccer', 'fitness_center', 'insights',
+      'camera_alt', 'settings', 'robot', 'school',
     };
     final kind = _requiredString(json, 'kind');
     final icon = _optionalString(json, 'icon') ?? 'extension';
     final description = _optionalString(json, 'description');
     final actionLabel = _optionalString(json, 'actionLabel') ?? 'اجرا در مایکل';
-    final rawComponents = json['components'];
-    final components = <MichaelPluginHomeComponent>[];
-    if (rawComponents != null) {
-      if (rawComponents is! List<dynamic> || rawComponents.length > 24) {
-        throw const FormatException('A plugin home card supports at most 24 UI components.');
-      }
-      for (final component in rawComponents) {
-        if (component is! Map<String, dynamic>) {
-          throw const FormatException('Invalid plugin home component object.');
-        }
-        components.add(MichaelPluginHomeComponent.fromJson(component));
-      }
-    }
     if (!supportedKinds.contains(kind)) {
       throw const FormatException('Unsupported home contribution kind.');
     }
@@ -192,6 +185,26 @@ class MichaelPluginHomeContribution {
     }
     if ((description?.length ?? 0) > 240 || actionLabel.length > 40) {
       throw const FormatException('Home contribution display text is too long.');
+    }
+    final rawComponents = json['components'];
+    if (rawComponents != null &&
+        (rawComponents is! List<dynamic> || rawComponents.length > 24)) {
+      throw const FormatException('A plugin home card supports at most 24 components.');
+    }
+    final components = (rawComponents as List<dynamic>? ?? const <dynamic>[])
+        .map((item) {
+          if (item is! Map<String, dynamic>) {
+            throw const FormatException('Invalid plugin home component.');
+          }
+          return MichaelPluginHomeComponent.fromJson(item);
+        })
+        .toList(growable: false);
+    final actionComponents = components
+        .where((item) => item.type == 'button')
+        .toList(growable: false);
+    final actionIds = actionComponents.map((item) => item.actionId).toSet();
+    if (actionIds.length != actionComponents.length) {
+      throw const FormatException('Plugin home action IDs must be unique within a card.');
     }
     return MichaelPluginHomeContribution(
       id: _requiredString(json, 'id'),
