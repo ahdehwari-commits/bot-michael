@@ -207,6 +207,20 @@ globalThis.MichaelPlugin = Object.freeze({
     if (!["فوتبال", "فوتبالیست", "تمرین", "توپ", "مسابقه"].some(topic => text.includes(topic))) return null;
     return { context: "راهنمای تخصصی مربی فوتبال: برای توصیه تمرینی ابتدا سطح، هدف، فضای تمرین و تجهیزات موجود را در نظر بگیر؛ بدون این اطلاعات برنامه عمومی و ایمن بده. هر جلسه را با گرم‌کردن تدریجی آغاز کن و شدت را متناسب با سطح تنظیم کن. تمرین‌های کنترل توپ، پاس، دریبل، تغییر جهت و تصمیم‌گیری را مرحله‌ای و با استراحت کافی ترکیب کن. درد، سرگیجه یا خستگی غیرعادی نشانه توقف تمرین است. از داده ژیروسکوپ گوشی به‌عنوان سنجش قطعی عملکرد بدن یا تکنیک بازیکن یاد نکن. تشخیص توپ و بازیکن از دوربین فقط وقتی معتبر است که سرویس بینایی میزبان واقعاً نتیجه ساختاریافته و تأییدشده ارائه کند؛ در غیر این صورت عدم دسترسی را شفاف اعلام کن." };
   },
+  onHomeAction(input) {
+    if (input?.contributionId !== "training.summary" ||
+        input?.source !== "footballer.training.summary") return null;
+    const summary = getHomeSummary({ level: "مبتدی" });
+    const plan = getTrainingPlan("مبتدی");
+    const drills = plan.drills.map((item, index) =>
+      (index + 1) + ". " + item.name + " — " + item.minutes + " دقیقه"
+    ).join("\\n");
+    return {
+      message: summary.title + "\\nسطح: " + summary.subtitle +
+        "\\nگرم‌کردن: " + plan.warmupMinutes + " دقیقه\\n" + drills +
+        "\\nبرای شروع، در همین گفت‌وگو بگو «تمرین فوتبال را شروع کن»."
+    };
+  },
   onConversationMessage(input) { return matchConversation(input); },
 
   onHardwareResult(input) {
