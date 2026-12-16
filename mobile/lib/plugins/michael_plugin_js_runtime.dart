@@ -44,7 +44,7 @@ class MichaelPluginJsRuntime {
       runtime.evaluate('''
         globalThis.MichaelPluginContext = Object.freeze({
           pluginId: ${jsonEncode(manifest.id)},
-          apiVersion: ${jsonEncode('1.0.0')}
+          apiVersion: ${jsonEncode('1.1.0')}
         });
       ''');
       runtime.evaluate(source);
