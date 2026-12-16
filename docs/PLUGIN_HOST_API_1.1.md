@@ -9,8 +9,8 @@
 - `onCommand({ commandId, context })`: اجرای فرمانی که در `contributions.commands` ثبت شده است.
 - `onConversationMessage({ message, state, context })`: دریافت پیام بعدی در گردش‌کار فعال. افزونه state را برمی‌گرداند؛ میزبان آن را به‌صورت JSON محدودشده در Secure Storage نگه می‌دارد.
 - `onContext({ message, context })`: ارائه دانش یا راهنمای موضوعی به درخواست اصلی هوش مصنوعی. خروجی باید `{ context: "..." }` یا `null` باشد.
-- `onHomeAction({ contributionId, source, context })`: اجرای ابزار ثبت‌شده در `contributions.home` از کارت صفحه اصلی Michael؛ خروجی `{ message: "..." }` به مکالمه اصلی برمی‌گردد یا در صورت عدم پشتیبانی `null` است.
-- `onSettingChanged({ settingId, value, context })`: اعتبارسنجی و اعمال تغییر تنظیماتی که کاربر در رابط اصلی پذیرفته است. افزونه می‌تواند `{ accepted: true, value, message }` یا برای رد تغییر `{ accepted: false, message }` برگرداند. ذخیره‌سازی فقط توسط میزبان و پس از اعتبارسنجی نوع و گزینه‌های manifest انجام می‌شود.
+- `onHomeAction({ contributionId, source, actionId, settings, context })`: اجرای action تعریف‌شده در کارت `contributions.home`؛ میزبان فقط actionIdهای ثبت‌شده در manifest را می‌پذیرد. خروجی `{ message: "..." }` در مکالمه اصلی نمایش داده می‌شود یا در صورت عدم پشتیبانی `null` است.
+- `onSettingChanged({ settingId, value, settings, context })`: اعتبارسنجی و اعمال تغییر تنظیماتی که کاربر در رابط اصلی پذیرفته است. `settings` نمای کامل تنظیمات همان افزونه است. افزونه می‌تواند `{ accepted: true, value, message }` یا برای رد تغییر `{ accepted: false, message }` برگرداند. ذخیره‌سازی فقط توسط میزبان و پس از اعتبارسنجی نوع و گزینه‌های manifest انجام می‌شود.
 - `onHardwareResult({ context: { hardwareResults } })`: دریافت نتیجه درخواست سخت‌افزاری که میزبان مجاز دانسته و اجرا کرده است.
 
 ## نمونه پاسخ گردش‌کار
@@ -65,6 +65,8 @@ State باید JSON معتبر و حداکثر 16KB باشد. در هر لحظه
 ## رابط کاربری قابل توسعه توسط افزونه
 
 - `contributions.home` کارت‌های داشبورد را در صفحه اصلی ثبت می‌کند؛ انتخاب کارت، `onHomeAction` همان افزونه را اجرا و پاسخ را در مکالمه اصلی نشان می‌دهد.
+- هر کارت home می‌تواند حداکثر 24 جزء declarative از نوع `text`، `metric`، `badge`، `progress`، `list`، `button` و `divider` داشته باشد. متن‌ها و فهرست‌ها محدود و اعتبارسنجی می‌شوند؛ button فقط به actionId تعریف‌شده در همان کارت متصل می‌شود.
+- این اجزا توسط renderer بومی میزبان نمایش داده می‌شوند؛ افزونه نمی‌تواند Dart/Flutter دلخواه یا کد HTML اجرایی به صفحه تزریق کند. به‌روزرسانی امضاشده manifest و entrypoint می‌تواند محتوای داشبورد و رفتار آن را بدون انتشار نسخه جدید هسته تغییر دهد.
 - `contributions.commands` فرمان‌های افزونه را به شکل chip در پنل چت اصلی قابل انتخاب می‌کند؛ اجرای فرمان همچنان از مسیر router و callback خود افزونه است.
 - `contributions.settings` کنترل‌های `toggle`، `select`، `text` و `number` را به پنل تنظیمات زنده صفحه اصلی اضافه می‌کند. نوع، گزینه‌ها و مقدار پیش‌فرض در manifest اعتبارسنجی می‌شوند؛ مقدارها با Secure Storage میزبان نگهداری و هنگام بارگذاری runtime دوباره به افزونه بازگردانده می‌شوند.
 - نصب نسخه جدید یک افزونه می‌تواند manifest، کارت‌ها، فرمان‌ها، تنظیمات و منطق آن افزونه را به‌روزرسانی کند؛ هسته برای این تغییرات به انتشار نسخه تازه نیاز ندارد.
