@@ -268,10 +268,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _status = 'فرمان دریافت شد؛ مایکل در حال فکرکردن است...';
     });
     try {
-      final pluginConversationResponse = _pluginsReady ? await _pluginPlatform.handleConversationMessage(text) : null;
-      final command = pluginConversationResponse == null
-          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+      // Core safety and robot commands always take precedence over plugin conversations.
+      final coreCommand = MichaelCommandParser.parse(text);
+      final pluginConversationResponse = coreCommand == null && _pluginsReady
+          ? await _pluginPlatform.handleConversationMessage(text)
           : null;
+      final command = coreCommand ?? (pluginConversationResponse == null
+          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+          : null);
       String response;
       if (pluginConversationResponse != null) {
         response = pluginConversationResponse;
@@ -701,10 +705,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _transcript = text;
     });
     try {
-      final pluginConversationResponse = _pluginsReady ? await _pluginPlatform.handleConversationMessage(text) : null;
-      final command = pluginConversationResponse == null
-          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+      // Core safety and robot commands always take precedence over plugin conversations.
+      final coreCommand = MichaelCommandParser.parse(text);
+      final pluginConversationResponse = coreCommand == null && _pluginsReady
+          ? await _pluginPlatform.handleConversationMessage(text)
           : null;
+      final command = coreCommand ?? (pluginConversationResponse == null
+          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+          : null);
       final response = pluginConversationResponse ??
           (command == null ? await _askMichael(text) : await _handleParsedCommand(command));
       if (!mounted) return;
