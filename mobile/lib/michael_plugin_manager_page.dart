@@ -199,6 +199,14 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
                         'در اولین اعتماد، اثر انگشت SHA-256 را از یک منبع مستقل '
                         'تطبیق بده؛ کلید خصوصی را هرگز وارد یا منتشر نکن.',
                       ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'به‌روزرسانی امضاشده افزونه می‌تواند کارت‌های داشبورد، '
+                        'فرمان‌های چت، تنظیمات و دانش تخصصی را در خود مایکل اضافه یا اصلاح کند؛ '
+                        'بدون نیاز به انتشار APK تازه برای هر قابلیت. رابط افزونه‌ای از اجزای '
+                        'محدود و امن میزبان ساخته می‌شود و اجازه اجرای کد بومی دلخواه ندارد.',
+                        style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.45),
+                      ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: _busy ? null : _pickPackage,
@@ -259,9 +267,45 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
                 Card(
                   child: ListTile(
                     title: Text(plugin.manifest.name),
-                    subtitle: Text(
-                      '${plugin.manifest.id}\nنسخه ${plugin.manifest.version} · '
-                      '${plugin.enabled ? 'فعال' : 'غیرفعال'}',
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${plugin.manifest.id}\nنسخه ${plugin.manifest.version} · '
+                          '${plugin.enabled ? 'فعال' : 'غیرفعال'}',
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 4,
+                          children: [
+                            if (plugin.manifest.homeContributions.isNotEmpty)
+                              Chip(
+                                avatar: const Icon(Icons.dashboard_customize, size: 14),
+                                label: Text('${plugin.manifest.homeContributions.length} کارت'),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            if (plugin.manifest.commands.isNotEmpty)
+                              Chip(
+                                avatar: const Icon(Icons.bolt, size: 14),
+                                label: Text('${plugin.manifest.commands.length} فرمان'),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            if (plugin.manifest.settingsContributions.isNotEmpty)
+                              Chip(
+                                avatar: const Icon(Icons.tune, size: 14),
+                                label: Text('${plugin.manifest.settingsContributions.length} تنظیم'),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            if (plugin.manifest.contextContributions.isNotEmpty)
+                              Chip(
+                                avatar: const Icon(Icons.psychology_alt_outlined, size: 14),
+                                label: Text('${plugin.manifest.contextContributions.length} دانش تخصصی'),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
                     isThreeLine: true,
                     leading: const Icon(Icons.extension),
