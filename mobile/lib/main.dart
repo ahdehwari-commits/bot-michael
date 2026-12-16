@@ -760,6 +760,38 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     }
   }
 
+  Future<void> _runPluginHomeContribution(String contributionId) async {
+    if (!_pluginsReady || _busy) return;
+    setState(() {
+      _busy = true;
+      _status = 'ابزار افزونه در محیط اصلی مایکل در حال اجراست...';
+    });
+    try {
+      final response = await _pluginPlatform.activateHomeContribution(contributionId);
+      if (!mounted) return;
+      if (response == null) {
+        setState(() => _status = 'ابزار افزونه دیگر فعال نیست یا پیدا نشد.');
+        return;
+      }
+      _conversationHistory.addAll([
+        {'role': 'user', 'content': 'اجرای ابزار افزونه: $contributionId'},
+        {'role': 'assistant', 'content': response},
+      ]);
+      if (_conversationHistory.length > 12) {
+        _conversationHistory.removeRange(0, _conversationHistory.length - 12);
+      }
+      setState(() {
+        _answer = response;
+        _status = 'پاسخ ابزار افزونه در مکالمه اصلی آماده شد';
+      });
+      await _speakAnswer(response);
+    } catch (error) {
+      if (mounted) setState(() => _status = 'اجرای ابزار افزونه ناموفق بود: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -830,6 +862,24 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 ),
               ),
             ),
+            if (_pluginsReady && _pluginPlatform.registry.homeContributions.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _panel(
+                'ابزارهای افزونه در صفحه اصلی',
+                Column(
+                  children: _pluginPlatform.registry.homeContributions.map((item) {
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.extension_outlined, color: Color(0xFF62D7C4)),
+                      title: Text(item.title),
+                      subtitle: Text(item.source),
+                      trailing: const Icon(Icons.play_arrow_rounded),
+                      onTap: _busy ? null : () => _runPluginHomeContribution(item.id),
+                    );
+                  }).toList(growable: false),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             _panel(
               'کنترل‌های اصلی',
