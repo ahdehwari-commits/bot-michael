@@ -911,7 +911,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                             )
                           else if (setting.kind == 'select')
                             DropdownButtonFormField<String>(
-                              value: value is String && setting.options.contains(value) ? value : null,
+                              value: value is String && setting.options.contains(value)
+                                   ? value
+                                   : setting.options.isNotEmpty ? setting.options.first : null,
                               isExpanded: true,
                               decoration: InputDecoration(labelText: setting.label, isDense: true),
                               items: setting.options.map((option) => DropdownMenuItem(
