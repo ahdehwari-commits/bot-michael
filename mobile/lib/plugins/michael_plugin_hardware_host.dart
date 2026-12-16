@@ -179,6 +179,14 @@ class MichaelPluginHardwareHost {
     if (!declared) {
       return _failure('dependency_not_declared', 'قابلیت وابسته در manifest افزونه اعلام نشده است.');
     }
+    final requiredPermission = _permissionForCapability(capabilityId);
+    if (requiredPermission != null &&
+        !manifest.permissions.contains(requiredPermission)) {
+      return _failure(
+        'permission_not_declared',
+        'افزونه مجوز $requiredPermission را در manifest اعلام نکرده است.',
+      );
+    }
     final useCase = manifest.hardware.useCases[capabilityId];
     if (useCase == null || useCase.trim().isEmpty) {
       return _failure('missing_use_case', 'کاربرد این سخت‌افزار در manifest مشخص نشده است.');
@@ -254,6 +262,25 @@ class MichaelPluginHardwareHost {
       value: jsonEncode(grants.toList()..sort()),
     );
   }
+
+  String? _permissionForCapability(String capabilityId) => switch (capabilityId) {
+        'camera.capture' => 'camera.frames.read',
+        'microphone.capture' => 'microphone.audio.read',
+        'speaker.playback' => 'speaker.playback',
+        'sensors.accelerometer' ||
+        'sensors.gyroscope' ||
+        'sensors.magnetometer' => 'sensors.motion.read',
+        'location.approximate' => 'location.approximate',
+        'location.precise' => 'location.precise',
+        'bluetooth.scan' => 'bluetooth.scan',
+        'bluetooth.connect' => 'bluetooth.connect',
+        'robot.motion.request' => 'robot.motion.request',
+        'device.flashlight' => 'device.flashlight',
+        'device.vibration' => 'device.vibration',
+        'device.battery.read' => 'device.battery.read',
+        'security.biometric.prompt' => 'security.biometric.prompt',
+        _ => null,
+      };
 
   String _grantsStorageKey(String pluginId) =>
       'michael.plugin.hardware.grants.$pluginId';
