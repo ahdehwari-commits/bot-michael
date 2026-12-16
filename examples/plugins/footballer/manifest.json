@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "org.michael.plugins.footballer",
   "name": "مربی فوتبالیست",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": {
     "id": "org.michael.examples",
     "keyId": "local-dev-2026"
