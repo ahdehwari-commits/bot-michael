@@ -74,11 +74,12 @@ class MichaelPluginJsRuntime {
 
   Map<String, dynamic>? invokeCommand(
     String commandId,
-    Map<String, dynamic> context,
-  ) =>
+    Map<String, dynamic> context, {
+    Map<String, dynamic> settings = const <String, dynamic>{},
+  }) =>
       _invoke('onCommand', {
         'commandId': commandId,
-        'context': context,
+        'context': {...context, 'settings': settings},
       });
 
   Map<String, dynamic>? tick(Map<String, dynamic> context) =>
@@ -97,10 +98,12 @@ class MichaelPluginJsRuntime {
   Map<String, dynamic>? invokeHomeAction({
     required String contributionId,
     required String source,
+    Map<String, dynamic> settings = const <String, dynamic>{},
   }) =>
       _invoke('onHomeAction', {
         'contributionId': contributionId,
         'source': source,
+        'settings': settings,
         'context': {'locale': 'fa-IR', 'source': 'michael.home'},
       });
 
@@ -132,11 +135,13 @@ class MichaelPluginJsRuntime {
   /// The opaque state is host-persisted JSON; the plugin owns its schema.
   Map<String, dynamic>? invokeConversationMessage(
     String message,
-    Map<String, dynamic> state,
-  ) =>
+    Map<String, dynamic> state, {
+    Map<String, dynamic> settings = const <String, dynamic>{},
+  }) =>
       _invoke('onConversationMessage', {
         'message': message,
         'state': state,
+        'settings': settings,
         'context': {'locale': 'fa-IR', 'source': 'michael.chat'},
       });
 
