@@ -372,22 +372,21 @@ class MichaelPluginPlatform {
   /// Runs a declared home-card action inside the owning plugin and returns
   /// its text to the existing main conversation. No plugin-specific logic lives
   /// in the host UI.
-  Future<String?> activateHomeContribution(String contributionId) async {
+  Future<String?> activateHomeContribution({
+    required String pluginId,
+    required String contributionId,
+  }) async {
     _ensureInitialized();
-    final matches = _installed.values.where((plugin) =>
-        plugin.enabled &&
-        plugin.manifest.homeContributions.any((item) => item.id == contributionId))
-      .toList(growable: false);
-    if (matches.isEmpty) return null;
-    if (matches.length != 1) {
-      return 'شناسه ابزار صفحه اصلی بین چند افزونه تکراری است؛ اجرای آن متوقف شد.';
-    }
-    final plugin = matches.single;
+    final plugin = _installed[pluginId];
+    if (plugin == null || !plugin.enabled) return null;
+    final matches = plugin.manifest.homeContributions
+        .where((item) => item.id == contributionId)
+        .toList(growable: false);
+    if (matches.length != 1) return null;
     if (!plugin.manifest.permissions.contains('home.registerWidget')) {
       return 'افزونه مجوز home.registerWidget را اعلام نکرده است.';
     }
-    final contribution = plugin.manifest.homeContributions
-        .firstWhere((item) => item.id == contributionId);
+    final contribution = matches.single;
     final runtime = _runtimes[plugin.manifest.id];
     if (runtime == null) return 'موتور افزونه فعال نیست.';
     try {
