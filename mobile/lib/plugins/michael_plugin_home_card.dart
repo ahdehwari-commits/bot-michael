@@ -165,10 +165,10 @@ class MichaelPluginHomeCard extends StatelessWidget {
                 )),
               ] else ...[
                 const SizedBox(height: 12),
-                const Row(children: [
-                  Text(contribution.actionLabel, style: TextStyle(color: _accent, fontSize: 12, fontWeight: FontWeight.w600)),
-                  SizedBox(width: 5),
-                  Icon(Icons.play_circle_outline, size: 16, color: _accent),
+                Row(children: [
+                  Text(contribution.actionLabel, style: const TextStyle(color: _accent, fontSize: 12, fontWeight: FontWeight.w600)),
+                  const SizedBox(width: 5),
+                  const Icon(Icons.play_circle_outline, size: 16, color: _accent),
                 ]),
               ],
             ],
