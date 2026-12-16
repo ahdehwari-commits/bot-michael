@@ -369,6 +369,43 @@ class MichaelPluginPlatform {
     }
   }
 
+  /// Runs a declared home-card action inside the owning plugin and returns
+  /// its text to the existing main conversation. No plugin-specific logic lives
+  /// in the host UI.
+  Future<String?> activateHomeContribution(String contributionId) async {
+    _ensureInitialized();
+    final matches = _installed.values.where((plugin) =>
+        plugin.enabled &&
+        plugin.manifest.homeContributions.any((item) => item.id == contributionId))
+      .toList(growable: false);
+    if (matches.isEmpty) return null;
+    if (matches.length != 1) {
+      return 'شناسه ابزار صفحه اصلی بین چند افزونه تکراری است؛ اجرای آن متوقف شد.';
+    }
+    final plugin = matches.single;
+    if (!plugin.manifest.permissions.contains('home.registerWidget')) {
+      return 'افزونه مجوز home.registerWidget را اعلام نکرده است.';
+    }
+    final contribution = plugin.manifest.homeContributions
+        .firstWhere((item) => item.id == contributionId);
+    final runtime = _runtimes[plugin.manifest.id];
+    if (runtime == null) return 'موتور افزونه فعال نیست.';
+    try {
+      final result = runtime.invokeHomeAction(
+        contributionId: contribution.id,
+        source: contribution.source,
+      );
+      final message = result?['message'];
+      if (message is! String || message.trim().isEmpty) {
+        return 'ابزار ${contribution.title} پاسخ متنی معتبری نداد.';
+      }
+      final safe = message.trim();
+      return safe.length > 4000 ? safe.substring(0, 4000) : safe;
+    } catch (error) {
+      return 'اجرای ابزار ${contribution.title} ناموفق بود؛ مکالمه اصلی فعال می‌ماند. (${error.runtimeType})';
+    }
+  }
+
   /// Collects bounded domain knowledge from enabled plugins for the main AI.
   Future<String> buildContextForMessage(String message) async {
     _ensureInitialized();
