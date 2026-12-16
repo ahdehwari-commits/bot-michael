@@ -36,6 +36,11 @@ class MichaelPluginRegistry {
       .map((plugin) => plugin.manifest)
       .toList(growable: false);
 
+  List<MichaelPluginContextContribution> get contextContributions => _plugins.values
+      .where((plugin) => plugin.enabled)
+      .expand((plugin) => plugin.manifest.contextContributions)
+      .toList(growable: false);
+
   List<MichaelPluginHomeContribution> get homeContributions => _plugins.values
       .where((plugin) => plugin.enabled)
       .expand((plugin) => plugin.manifest.homeContributions)
