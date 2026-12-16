@@ -1471,7 +1471,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 ],
               ),
             ),
-            ,
             const SizedBox(height: 10),
             _panel(
               'ایمنی سخت‌افزار',
