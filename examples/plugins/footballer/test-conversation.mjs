@@ -8,11 +8,11 @@ const plugin=context.MichaelPlugin;
 assert.equal(typeof plugin.onCommand,"function");
 assert.equal(typeof plugin.onConversationMessage,"function");
 assert.equal(typeof plugin.onHomeAction,"function");
-assert.equal(typeof plugin.onSettingsChanged,"function");
-const settingUpdate=plugin.onSettingsChanged({settingId:"training.level",value:"متوسط"});
+assert.equal(typeof plugin.onSettingChanged,"function");
+const settingUpdate=plugin.onSettingChanged({settingId:"training.level",value:"متوسط"});
 assert.equal(settingUpdate.accepted,true);
 assert.equal(settingUpdate.value,"متوسط");
-assert.equal(plugin.onSettingsChanged({settingId:"training.level",value:"خارجی"}).accepted,false);
+assert.equal(plugin.onSettingChanged({settingId:"training.level",value:"خارجی"}).accepted,false);
 
 const homeSummary=plugin.onHomeAction({contributionId:"training.summary",source:"footballer.training.summary"});
 assert.match(homeSummary.message,/تمرین فوتبال/);
