@@ -20,6 +20,16 @@ void main() {
     );
   });
 
+  test('rejects progress components bound to non-numeric settings', () async {
+    final manifestFile = File('../examples/plugins/footballer/manifest.json');
+    final source = await manifestFile.readAsString();
+    final invalid = source.replaceFirst(
+      '"type": "badge",\n            "settingId": "training.level"',
+      '"type": "progress",\n            "settingId": "training.level",\n            "label": "Progress",\n            "maxValue": 100',
+    );
+    expect(() => MichaelPluginManifest.decode(invalid), throwsFormatException);
+  });
+
   testWidgets('renders plugin-defined dashboard and routes declared UI actions', (tester) async {
     final manifestFile = File('../examples/plugins/footballer/manifest.json');
     final manifest = MichaelPluginManifest.decode(
