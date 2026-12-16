@@ -823,6 +823,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     }
   }
 
+  Map<String, Object?> _settingsForPlugin(String pluginId) {
+    final prefix = '$pluginId::';
+    return Map.unmodifiable({
+      for (final entry in _pluginSettingValues.entries)
+        if (entry.key.startsWith(prefix))
+          entry.key.substring(prefix.length): entry.value,
+    });
+  }
+
   Future<void> _savePluginSetting({
     required String pluginId,
     required String settingId,
@@ -1073,6 +1082,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                             child: MichaelPluginHomeCard(
                               pluginName: plugin.manifest.name,
                               contribution: item,
+                              settings: _settingsForPlugin(plugin.manifest.id),
                               enabled: !_busy,
                               onAction: (actionId) => _runPluginHomeContribution(
                                 pluginId: plugin.manifest.id,
