@@ -120,12 +120,51 @@ function getHomeSummary(settings = {}) {
 }
 
 
+function matchConversation(input) {
+  const state = input && input.state && typeof input.state === "object" ? { ...input.state } : { stage: "confirm", setup: {} };
+  const text = String(input?.message || "").trim();
+  const normalized = text.replace(/[،.!؟?]+/g, " ").replace(/\\s+/g, " ").trim();
+  const yes = /^(بله|آره|اره|درسته|تایید|تأیید|شروع کن|بزن بریم)$/u.test(normalized);
+  const no = /^(نه|خیر|لغو|منظورم این نبود|نه فعلا)$/u.test(normalized);
+  const prompts = { teamName:"نام تیم خودت چیست؟", teamJersey:"رنگ پیراهن تیم خودت چیست؟", teamShorts:"رنگ شورت ورزشی تیم خودت چیست؟", opponentName:"نام تیم حریف چیست؟", opponentJersey:"رنگ پیراهن تیم حریف چیست؟", opponentShorts:"رنگ شورت تیم حریف چیست؟" };
+  const fields = Object.keys(prompts);
+  if (state.stage === "confirm") {
+    if (no) return { message:"باشه؛ مسابقه‌ای شروع نمی‌کنم.", conversation:{active:false} };
+    if (!yes) return { message:"برای اطمینان، لطفاً بگو بله یا لغو.", conversation:{active:true,state} };
+    state.stage="collect"; state.fieldIndex=0; state.setup={};
+    return { message:"بسیار خوب. "+prompts.teamName, conversation:{active:true,state} };
+  }
+  if (no) return { message:"تنظیم مسابقه لغو شد. هر زمان خواستی دوباره «شروع مسابقه» را بگو.", conversation:{active:false} };
+  if (state.stage === "collect") {
+    const field=fields[state.fieldIndex];
+    if (!field) return { message:"اطلاعات تنظیم مسابقه ناقص است؛ از ابتدا شروع کن.", conversation:{active:false} };
+    const value=text.trim();
+    if (!value || value.length>80) return { message:"لطفاً مقدار معتبر و کوتاه‌تری وارد کن. "+prompts[field], conversation:{active:true,state} };
+    state.setup[field]=value; state.fieldIndex++;
+    if (state.fieldIndex<fields.length) return { message:prompts[fields[state.fieldIndex]], conversation:{active:true,state} };
+    state.stage="duration"; return { message:"مدت مسابقه چند دقیقه است؟", conversation:{active:true,state} };
+  }
+  if (state.stage === "duration") {
+    const digits=normalized.replace(/[۰-۹]/g,digit=>"۰۱۲۳۴۵۶۷۸۹".indexOf(digit));
+    const match=digits.match(/\\d{1,3}/); const minutes=match?Number(match[0]):NaN;
+    if (!Number.isInteger(minutes)||minutes<5||minutes>180) return { message:"مدت مسابقه را به عددی بین ۵ تا ۱۸۰ دقیقه بگو.", conversation:{active:true,state} };
+    state.setup.durationMinutes=minutes; state.stage="review"; const v=state.setup;
+    return { message:"تنظیمات مسابقه آماده است:\\nتیم شما: "+v.teamName+"، پیراهن "+v.teamJersey+"، شورت "+v.teamShorts+"\\nحریف: "+v.opponentName+"، پیراهن "+v.opponentJersey+"، شورت "+v.opponentShorts+"\\nمدت: "+minutes+" دقیقه\\nآیا این تنظیمات را تأیید می‌کنی؟", conversation:{active:true,state} };
+  }
+  if (state.stage === "review") {
+    if (!yes) return { message:"برای ادامه، بگو «تأیید» یا «لغو».", conversation:{active:true,state} };
+    return { message:"تنظیمات مسابقه تأیید شد. داده‌های مسابقه ثبت شد؛ اما تحلیل زنده دوربین، تشخیص توپ و بازیکنان و رهگیری مسابقه هنوز در این افزونه پیاده‌سازی نشده است و فعال اعلام نمی‌شود.", conversation:{active:false} };
+  }
+  return { message:"وضعیت مکالمه مسابقه معتبر نیست؛ دوباره «شروع مسابقه» را بگو.", conversation:{active:false} };
+}
+
 // The Android host invokes only this narrow, JSON-in/JSON-out command API.
 globalThis.MichaelPlugin = Object.freeze({
   onCommand(input) {
     if (!input || typeof input.commandId !== "string") {
       return { message: "فرمان افزونه معتبر نیست." };
     }
+    if (input.commandId === "match.start") return { message:"منظورت این است که مسابقه فوتبال شروع می‌شود؟", conversation:{active:true,state:{stage:"confirm",setup:{}}} };
     if (input.commandId === "coach.start") {
       const plan = getTrainingPlan("مبتدی");
       const drills = plan.drills.map((item, index) =>
@@ -155,6 +194,8 @@ globalThis.MichaelPlugin = Object.freeze({
     }
     return { message: "این فرمان در نسخه فعلی افزونه پشتیبانی نمی‌شود." };
   },
+
+  onConversationMessage(input) { return matchConversation(input); },
 
   onHardwareResult(input) {
     const results = input?.context?.hardwareResults;
