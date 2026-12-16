@@ -525,6 +525,102 @@ class MichaelPluginPlatform {
     };
   }
 
+  /// Returns the effective settings for all enabled plugins. Stored values
+  /// are JSON-validated again against the signed manifest on every read.
+  Future<Map<String, Object?>> loadPluginSettings() async {
+    _ensureInitialized();
+    final values = <String, Object?>{};
+    for (final plugin in _installed.values) {
+      if (!plugin.enabled) continue;
+      for (final setting in plugin.manifest.settingsContributions) {
+        final key = _settingStorageKey(plugin.manifest.id, setting.id);
+        final encoded = await _secureStorage.read(key: key);
+        Object? value = setting.defaultValue;
+        if (encoded != null) {
+          try {
+            final decoded = jsonDecode(encoded);
+            if (_isValidSettingValue(setting, decoded)) value = decoded;
+          } catch (_) {
+            await _secureStorage.delete(key: key);
+          }
+        }
+        values['${plugin.manifest.id}::${setting.id}'] = value;
+      }
+    }
+    return Map.unmodifiable(values);
+  }
+
+  /// Validates, asks the owning plugin to accept, then securely persists a
+  /// settings change. Plugin code never receives storage access.
+  Future<String> updatePluginSetting({
+    required String pluginId,
+    required String settingId,
+    required Object value,
+  }) async {
+    _ensureInitialized();
+    final plugin = _installed[pluginId];
+    if (plugin == null || !plugin.enabled) {
+      throw StateError('افزونه برای تغییر تنظیمات فعال نیست.');
+    }
+    if (!plugin.manifest.permissions.contains('settings.registerField')) {
+      throw StateError('افزونه مجوز ثبت تنظیمات را اعلام نکرده است.');
+    }
+    final matches = plugin.manifest.settingsContributions
+        .where((item) => item.id == settingId)
+        .toList(growable: false);
+    if (matches.length != 1) {
+      throw StateError('شناسه تنظیمات در manifest افزونه پیدا نشد یا تکراری است.');
+    }
+    final setting = matches.single;
+    if (!_isValidSettingValue(setting, value)) {
+      throw FormatException('مقدار تنظیم «${setting.label}» با نوع یا گزینه‌های مجاز سازگار نیست.');
+    }
+    final runtime = _runtimes[pluginId];
+    if (runtime == null) throw StateError('موتور افزونه فعال نیست.');
+    final result = runtime.invokeSettingChanged(
+      settingId: settingId,
+      value: value,
+    );
+    if (result != null && result['accepted'] == false) {
+      final reason = result['message'];
+      throw StateError(reason is String && reason.isNotEmpty
+          ? reason.substring(0, reason.length.clamp(0, 500))
+          : 'افزونه این تغییر را نپذیرفت.');
+    }
+    final effectiveValue = result != null && result.containsKey('value')
+        ? result['value']
+        : value;
+    if (!_isValidSettingValue(setting, effectiveValue)) {
+      throw const FormatException('افزونه مقدار تنظیم نامعتبر برگرداند؛ تغییر ذخیره نشد.');
+    }
+    final encoded = jsonEncode(effectiveValue);
+    if (utf8.encode(encoded).length > 2048) {
+      throw const FormatException('مقدار تنظیم بیش از حد مجاز است.');
+    }
+    await _secureStorage.write(
+      key: _settingStorageKey(pluginId, settingId),
+      value: encoded,
+    );
+    final message = result?['message'];
+    return message is String && message.trim().isNotEmpty
+        ? message.trim().substring(0, message.trim().length.clamp(0, 500))
+        : 'تنظیم «${setting.label}» ذخیره شد.';
+  }
+
+  bool _isValidSettingValue(
+    MichaelPluginSettingContribution setting,
+    Object? value,
+  ) => switch (setting.kind) {
+        'toggle' => value is bool,
+        'text' => value is String && value.length <= 500,
+        'number' => value is num && value.isFinite,
+        'select' => value is String && setting.options.contains(value),
+        _ => false,
+      };
+
+  String _settingStorageKey(String pluginId, String settingId) =>
+      'michael.plugin.setting.$pluginId.$settingId';
+
   /// Collects bounded domain knowledge from enabled plugins for the main AI.
   Future<String> buildContextForMessage(String message) async {
     _ensureInitialized();
@@ -683,6 +779,12 @@ class MichaelPluginPlatform {
     await _installer.uninstall(pluginId, plugin.manifest.version);
     _installed.remove(pluginId);
     await _secureStorage.delete(key: _enabledStorageId(pluginId));
+    final storedValues = await _secureStorage.readAll();
+    for (final key in storedValues.keys) {
+      if (key.startsWith('michael.plugin.setting.$pluginId.')) {
+        await _secureStorage.delete(key: key);
+      }
+    }
     final stillUsesPublisherKey = _installed.values.any((other) =>
       other.manifest.publisherId == plugin.manifest.publisherId &&
       other.manifest.publisherKeyId == plugin.manifest.publisherKeyId);
