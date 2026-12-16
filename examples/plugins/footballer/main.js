@@ -153,7 +153,14 @@ function matchConversation(input) {
   }
   if (state.stage === "review") {
     if (!yes) return { message:"برای ادامه، بگو «تأیید» یا «لغو».", conversation:{active:true,state} };
-    return { message:"تنظیمات مسابقه تأیید شد. داده‌های مسابقه ثبت شد؛ اما تحلیل زنده دوربین، تشخیص توپ و بازیکنان و رهگیری مسابقه هنوز در این افزونه پیاده‌سازی نشده است و فعال اعلام نمی‌شود.", conversation:{active:false} };
+    return {
+      message:"تنظیمات مسابقه تأیید شد. برای بررسی اولیه، اجازه استفاده از دوربین و حسگر را از میزبان می‌گیرم. این نسخه یک تصویر ثابت و نمونه کوتاه حسگر می‌گیرد؛ تحلیل پیوسته و زنده مسابقه هنوز فعال نیست.",
+      conversation:{active:true,state:{stage:"initial-analysis",setup:state.setup}},
+      hardwareRequests:[
+        {capability:"camera.capture",operation:"analyzeObjects",arguments:{lens:"back"}},
+        {capability:"sensors.gyroscope",operation:"sample",arguments:{count:12}}
+      ]
+    };
   }
   return { message:"وضعیت مکالمه مسابقه معتبر نیست؛ دوباره «شروع مسابقه» را بگو.", conversation:{active:false} };
 }
@@ -238,6 +245,6 @@ globalThis.MichaelPlugin = Object.freeze({
       lines.push("نمونه‌برداری ژیروسکوپ انجام نشد: " +
         (motion?.message || "حسگر در دسترس نیست."));
     }
-    return { message: lines.join("\n") };
+    return { message: lines.join("\n"), conversation: { active: false } };
   }
 });
