@@ -163,9 +163,11 @@ void main() {
     final accepted = runtime.invokeSettingChanged(
       settingId: 'training.level',
       value: 'پیشرفته',
+      settings: const {'training.level': 'پیشرفته', 'training.cameraConsent': true},
     );
     expect(accepted?['accepted'], isTrue);
     expect(accepted?['value'], 'پیشرفته');
+    expect((accepted?['settings'] as Map)['training.cameraConsent'], isTrue);
     final rejected = runtime.invokeSettingChanged(
       settingId: 'training.level',
       value: 'unknown',
