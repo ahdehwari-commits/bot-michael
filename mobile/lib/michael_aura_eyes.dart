@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 enum MichaelAuraEyeMood { idle, listening, thinking, speaking }
 
-/// A lightweight, fully local animated face for Michael.
-/// The animation has no image/network dependency and is independent of audio.
+/// Michael's face: only luminous eyes, eyebrows and mouth.
+/// Everything is drawn locally; no image assets or network calls are needed.
 class MichaelAuraEyes extends StatefulWidget {
   const MichaelAuraEyes({
     super.key,
@@ -29,7 +29,7 @@ class _MichaelAuraEyesState extends State<MichaelAuraEyes>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3200),
+      duration: const Duration(milliseconds: 3600),
     );
     if (widget.enabled) _controller.repeat();
   }
@@ -52,176 +52,260 @@ class _MichaelAuraEyesState extends State<MichaelAuraEyes>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) => CustomPaint(
-        painter: _AuraEyesPainter(
-          progress: widget.enabled ? _controller.value : 0.12,
-          mood: widget.mood,
-          enabled: widget.enabled,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) => CustomPaint(
+          painter: _MichaelFacePainter(
+            phase: widget.enabled ? _controller.value : 0.12,
+            mood: widget.mood,
+            enabled: widget.enabled,
+          ),
+          child: const SizedBox.expand(),
         ),
-        child: const SizedBox.expand(),
       ),
     );
   }
 }
 
-class _AuraEyesPainter extends CustomPainter {
-  const _AuraEyesPainter({
-    required this.progress,
+class _MichaelFacePainter extends CustomPainter {
+  const _MichaelFacePainter({
+    required this.phase,
     required this.mood,
     required this.enabled,
   });
 
-  final double progress;
+  final double phase;
   final MichaelAuraEyeMood mood;
   final bool enabled;
 
-  Color get _accent => switch (mood) {
-        MichaelAuraEyeMood.thinking => const Color(0xFF9A8CFF),
-        MichaelAuraEyeMood.speaking => const Color(0xFF75FFE2),
-        MichaelAuraEyeMood.listening => const Color(0xFF67DFFF),
-        MichaelAuraEyeMood.idle => const Color(0xFF62D7C4),
+  static const Color _cyan = Color(0xFF00EFFF);
+  static const Color _blue = Color(0xFF168BFF);
+  static const Color _deep = Color(0xFF00111F);
+
+  double get _energy => switch (mood) {
+        MichaelAuraEyeMood.idle => 0.82,
+        MichaelAuraEyeMood.listening => 1.08,
+        MichaelAuraEyeMood.thinking => 0.88,
+        MichaelAuraEyeMood.speaking => 1.22,
       };
 
-  double _blinkAt(double phase, double center) {
-    final distance = (phase - center).abs();
-    return math.max(0.0, 1.0 - distance / 0.026).toDouble();
+  double _blink(double t, double center, double width) {
+    final d = (t - center).abs();
+    return (1 - d / width).clamp(0.0, 1.0);
+  }
+
+  void _glowPath(Canvas canvas, Path path, Color color, double width,
+      double blur, double opacity) {
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color.withOpacity(opacity)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color.withOpacity((opacity + 0.25).clamp(0.0, 1.0))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.0, width * 0.42)
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final color = _accent;
-    final pulse = 0.68 + 0.32 * math.sin(progress * math.pi * 2);
-    final glow = enabled
-        ? pulse * (mood == MichaelAuraEyeMood.speaking ? 1.25 : 1.0)
-        : 0.18;
+    if (size.isEmpty) return;
+    final w = size.width;
+    final h = size.height;
+    final t = phase;
+    final energy = enabled ? _energy * (0.82 + 0.18 * math.sin(t * math.pi * 2)) : 0.16;
     final blink = enabled
-        ? math.max(_blinkAt(progress, 0.19), _blinkAt(progress, 0.72)).toDouble()
+        ? math.max(_blink(t, 0.16, 0.022), _blink(t, 0.69, 0.022))
         : 0.0;
-    final gaze = enabled ? math.sin(progress * math.pi * 2) * 0.035 : 0.0;
 
-    final halo = Paint()
-      ..color = color.withOpacity(0.16 * glow)
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.height * 0.22);
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: Offset(size.width / 2, size.height / 2),
-        width: size.width * 0.88,
-        height: size.height * 0.76,
-      ),
-      halo,
-    );
+    // Mood changes gaze and brow expression without changing the face layout.
+    final gazeX = switch (mood) {
+      MichaelAuraEyeMood.thinking => math.sin(t * math.pi * 2) * 0.075,
+      MichaelAuraEyeMood.listening => 0.0,
+      MichaelAuraEyeMood.speaking => math.sin(t * math.pi * 4) * 0.025,
+      MichaelAuraEyeMood.idle => math.sin(t * math.pi * 2) * 0.035,
+    };
+    final gazeY = mood == MichaelAuraEyeMood.thinking ? -0.055 : 0.0;
 
-    _drawEye(
-      canvas,
-      Offset(size.width * 0.29, size.height * 0.52),
-      Size(size.width * 0.39, size.height * 0.72),
-      blink,
-      gaze,
-      color,
-      glow,
-    );
-    _drawEye(
-      canvas,
-      Offset(size.width * 0.71, size.height * 0.52),
-      Size(size.width * 0.39, size.height * 0.72),
-      blink,
-      gaze,
-      color,
-      glow,
-    );
+    _drawEye(canvas, Offset(w * 0.285, h * 0.56), w * 0.31, h * 0.53,
+        blink, gazeX, gazeY, energy);
+    _drawEye(canvas, Offset(w * 0.715, h * 0.56), w * 0.31, h * 0.53,
+        blink, gazeX, gazeY, energy);
 
-    final bridge = Paint()
-      ..color = color.withOpacity(0.25 * glow)
-      ..strokeWidth = 1.1
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(size.width * 0.47, size.height * 0.52),
-      Offset(size.width * 0.53, size.height * 0.52),
-      bridge,
-    );
+    _drawBrow(canvas, Offset(w * 0.285, h * 0.205), w * 0.30, h * 0.12,
+        energy, mood, true);
+    _drawBrow(canvas, Offset(w * 0.715, h * 0.205), w * 0.30, h * 0.12,
+        energy, mood, false);
+
+    _drawMouth(canvas, Offset(w * 0.5, h * 0.91), w, h, energy, t);
   }
 
   void _drawEye(
     Canvas canvas,
     Offset center,
-    Size eyeSize,
+    double eyeWidth,
+    double eyeHeight,
     double blink,
-    double gaze,
-    Color color,
-    double glow,
+    double gazeX,
+    double gazeY,
+    double energy,
   ) {
-    final eyeHeight = eyeSize.height * (1 - blink * 0.94);
+    final height = eyeHeight * (1 - blink * 0.91);
     final rect = Rect.fromCenter(
       center: center,
-      width: eyeSize.width,
-      height: math.max(eyeHeight, 1.5).toDouble(),
+      width: eyeWidth,
+      height: math.max(height, 1.2),
     );
-    final eyePath = Path()
+    final eye = Path()
       ..moveTo(rect.left, center.dy)
-      ..quadraticBezierTo(center.dx, rect.top - rect.height * 0.10, rect.right, center.dy)
-      ..quadraticBezierTo(center.dx, rect.bottom + rect.height * 0.10, rect.left, center.dy)
+      ..cubicTo(rect.left + eyeWidth * 0.08, rect.top - height * 0.06,
+          rect.right - eyeWidth * 0.08, rect.top - height * 0.06, rect.right, center.dy)
+      ..cubicTo(rect.right - eyeWidth * 0.08, rect.bottom + height * 0.06,
+          rect.left + eyeWidth * 0.08, rect.bottom + height * 0.06, rect.left, center.dy)
       ..close();
 
-    final outerGlow = Paint()
-      ..color = color.withOpacity(0.34 * glow)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4.2
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
-    canvas.drawPath(eyePath, outerGlow);
-
-    final fill = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          color.withOpacity(0.23 * glow),
-          const Color(0xFF081522).withOpacity(0.96),
-        ],
-      ).createShader(rect);
-    canvas.drawPath(eyePath, fill);
-
-    final outline = Paint()
-      ..color = color.withOpacity(0.92 * (enabled ? 1 : 0.35))
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.35;
-    canvas.drawPath(eyePath, outline);
-
-    if (blink > 0.88) return;
-    canvas.save();
-    canvas.clipPath(eyePath);
-    final irisCenter = Offset(
-      center.dx + gaze * eyeSize.width,
-      center.dy + eyeHeight * 0.015,
+    _glowPath(canvas, eye, _cyan, math.max(1.1, eyeWidth * 0.018), 5, 0.52 * energy);
+    canvas.drawPath(
+      eye,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFBFFFFF), Color(0xFF26DFFF), Color(0xFF087DCE)],
+        ).createShader(rect),
     );
-    final irisRadius = math.max(eyeHeight * 0.34, 1.0).toDouble();
-    final iris = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          const Color(0xFFE7FFFF),
-          color,
-          color.withOpacity(0.12),
-        ],
-        stops: const [0.0, 0.34, 1.0],
-      ).createShader(Rect.fromCircle(center: irisCenter, radius: irisRadius));
-    canvas.drawCircle(irisCenter, irisRadius, iris);
+
+    canvas.save();
+    canvas.clipPath(eye);
+    final irisCenter = Offset(
+      center.dx + gazeX * eyeWidth,
+      center.dy + gazeY * eyeHeight,
+    );
+    final radius = math.max(eyeWidth * 0.36, 1.0);
+    final irisRect = Rect.fromCircle(center: irisCenter, radius: radius);
     canvas.drawCircle(
       irisCenter,
-      irisRadius * 0.43,
-      Paint()..color = const Color(0xFF03101A),
+      radius,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [Color(0xFF061B31), Color(0xFF075F9C), Color(0xFF37F5FF)],
+          stops: [0.0, 0.70, 1.0],
+        ).createShader(irisRect),
     );
     canvas.drawCircle(
-      irisCenter.translate(-irisRadius * 0.22, -irisRadius * 0.24),
-      math.max(irisRadius * 0.13, 0.7).toDouble(),
-      Paint()..color = Colors.white.withOpacity(0.92),
+      irisCenter,
+      radius * 0.58,
+      Paint()..color = const Color(0xFF020A13),
+    );
+    canvas.drawCircle(
+      irisCenter.translate(-radius * 0.25, -radius * 0.28),
+      radius * 0.17,
+      Paint()
+        ..color = Colors.white.withOpacity(0.96)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2),
+    );
+    canvas.drawCircle(
+      irisCenter.translate(radius * 0.27, radius * 0.20),
+      radius * 0.065,
+      Paint()..color = const Color(0xFFBFFFFF),
     );
     canvas.restore();
+
+    // Fine lower iris glint gives the glass-like Aura finish.
+    final glint = Path()
+      ..moveTo(center.dx - eyeWidth * 0.20, center.dy + height * 0.30)
+      ..quadraticBezierTo(center.dx, center.dy + height * 0.39,
+          center.dx + eyeWidth * 0.20, center.dy + height * 0.30);
+    _glowPath(canvas, glint, _cyan, math.max(0.8, eyeWidth * 0.012), 2.5, 0.65 * energy);
+  }
+
+  void _drawBrow(
+    Canvas canvas,
+    Offset center,
+    double width,
+    double height,
+    double energy,
+    MichaelAuraEyeMood mood,
+    bool left,
+  ) {
+    final raise = mood == MichaelAuraEyeMood.listening ? height * 0.12 : 0.0;
+    final innerTilt = mood == MichaelAuraEyeMood.thinking ? height * 0.20 : 0.0;
+    final path = Path();
+    if (left) {
+      path.moveTo(center.dx - width * 0.48, center.dy + raise);
+      path.cubicTo(
+        center.dx - width * 0.18, center.dy - height * 0.88 - raise,
+        center.dx + width * 0.18, center.dy - height * 0.92 + innerTilt,
+        center.dx + width * 0.48, center.dy - height * 0.12 + innerTilt,
+      );
+    } else {
+      path.moveTo(center.dx - width * 0.48, center.dy - height * 0.12 + innerTilt);
+      path.cubicTo(
+        center.dx - width * 0.18, center.dy - height * 0.92 + innerTilt,
+        center.dx + width * 0.18, center.dy - height * 0.88 - raise,
+        center.dx + width * 0.48, center.dy + raise,
+      );
+    }
+    _glowPath(canvas, path, _cyan, math.max(1.4, width * 0.045), 5, 0.78 * energy);
+  }
+
+  void _drawMouth(
+    Canvas canvas,
+    Offset center,
+    double width,
+    double height,
+    double energy,
+    double phase,
+  ) {
+    final speaking = mood == MichaelAuraEyeMood.speaking;
+    final open = speaking ? 0.035 + 0.075 * (0.5 + 0.5 * math.sin(phase * math.pi * 8)) : 0.0;
+    final smile = mood == MichaelAuraEyeMood.thinking ? -0.012 : 0.018;
+    final mouthWidth = width * (speaking ? 0.16 : 0.13);
+    final mouthHeight = height * (0.018 + open);
+    final rect = Rect.fromCenter(
+      center: center.translate(0, -height * 0.008),
+      width: mouthWidth,
+      height: math.max(mouthHeight, 1.0),
+    );
+    final path = Path()
+      ..moveTo(rect.left, rect.top)
+      ..quadraticBezierTo(center.dx, rect.bottom + height * smile,
+          rect.right, rect.top);
+    if (speaking && open > 0.045) {
+      final inside = Path()
+        ..moveTo(rect.left, rect.top)
+        ..quadraticBezierTo(center.dx, rect.bottom + height * smile,
+            rect.right, rect.top)
+        ..quadraticBezierTo(center.dx, rect.bottom + height * 0.10,
+            rect.left, rect.top)
+        ..close();
+      canvas.drawPath(
+        inside,
+        Paint()
+          ..shader = const LinearGradient(
+            colors: [Color(0xFF42F8FF), Color(0xFF0079B9)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ).createShader(rect),
+      );
+    }
+    _glowPath(canvas, path, _cyan, math.max(1.2, width * 0.018), 4, 0.88 * energy);
   }
 
   @override
-  bool shouldRepaint(covariant _AuraEyesPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
+  bool shouldRepaint(covariant _MichaelFacePainter oldDelegate) =>
+      oldDelegate.phase != phase ||
       oldDelegate.mood != mood ||
       oldDelegate.enabled != enabled;
 }
