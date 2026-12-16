@@ -7,7 +7,7 @@
  */
 
 let trainingLevel = "مبتدی";
-let trainingCameraPreference = false;
+let trainingCameraPreference = true;
 
 const LEVELS = Object.freeze({
   مبتدی: Object.freeze({
@@ -171,7 +171,9 @@ function matchConversation(input) {
       message:"تنظیمات مسابقه تأیید شد. برای بررسی اولیه، اجازه استفاده از دوربین و حسگر را از میزبان می‌گیرم. این نسخه یک تصویر ثابت و نمونه کوتاه حسگر می‌گیرد؛ تحلیل پیوسته و زنده مسابقه هنوز فعال نیست.",
       conversation:{active:true,state:{stage:"initial-analysis",setup:state.setup}},
       hardwareRequests:[
-        {capability:"camera.capture",operation:"analyzeObjects",arguments:{lens:"back"}},
+        ...(trainingCameraPreference
+          ? [{capability:"camera.capture",operation:"analyzeObjects",arguments:{lens:"back"}}]
+          : []),
         {capability:"sensors.gyroscope",operation:"sample",arguments:{count:12}}
       ]
     };
@@ -201,11 +203,13 @@ globalThis.MichaelPlugin = Object.freeze({
     if (input.commandId === "coach.review") {
       return {
         hardwareRequests: [
-          {
-            capability: "camera.capture",
-            operation: "analyzeObjects",
-            arguments: { lens: "back" }
-          },
+          ...(trainingCameraPreference
+            ? [{
+                capability: "camera.capture",
+                operation: "analyzeObjects",
+                arguments: { lens: "back" }
+              }]
+            : []),
           {
             capability: "sensors.gyroscope",
             operation: "sample",
