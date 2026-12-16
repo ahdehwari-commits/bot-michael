@@ -768,6 +768,20 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     }
   }
 
+  Future<void> _openPluginSettings() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => MichaelPluginSettingsPage(platform: _pluginPlatform),
+    ));
+    if (!mounted) return;
+    final settings = await _pluginPlatform.loadPluginSettings();
+    if (!mounted) return;
+    setState(() {
+      _pluginSettingValues
+        ..clear()
+        ..addAll(settings);
+    });
+  }
+
   Future<void> _openPluginManager() async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => MichaelPluginManagerPage(platform: _pluginPlatform),
@@ -1017,9 +1031,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             IconButton(
               tooltip: 'تنظیمات افزونه‌ها',
               icon: const Icon(Icons.tune),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => MichaelPluginSettingsPage(platform: _pluginPlatform),
-              )),
+              onPressed: _openPluginSettings,
             ),
             IconButton(
               tooltip: 'آزمایشگاه شبیه‌سازی ربات',
