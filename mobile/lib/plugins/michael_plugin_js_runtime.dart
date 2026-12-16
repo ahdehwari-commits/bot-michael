@@ -121,6 +121,23 @@ class MichaelPluginJsRuntime {
         'context': {'locale': 'fa-IR', 'source': 'michael.settings'},
       });
 
+  /// Lets a newly installed signed version migrate its own persisted
+  /// settings and active conversation state. The host validates every field
+  /// against the new manifest before committing the migration.
+  Map<String, dynamic>? invokeUpgrade({
+    required String fromVersion,
+    required String toVersion,
+    Map<String, dynamic> settings = const <String, dynamic>{},
+    Map<String, dynamic>? conversationState,
+  }) =>
+      _invoke('onUpgrade', {
+        'fromVersion': fromVersion,
+        'toVersion': toVersion,
+        'settings': settings,
+        if (conversationState != null) 'conversationState': conversationState,
+        'context': {'locale': 'fa-IR', 'source': 'michael.plugin.upgrade'},
+      });
+
   /// Sends a user message to the plugin that owns the active host conversation.
   /// The opaque state is host-persisted JSON; the plugin owns its schema.
   Map<String, dynamic>? invokeConversationMessage(
