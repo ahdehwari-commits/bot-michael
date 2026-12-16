@@ -584,7 +584,7 @@ class MichaelPluginPlatform {
     if (result != null && result['accepted'] == false) {
       final reason = result['message'];
       throw StateError(reason is String && reason.isNotEmpty
-          ? reason.substring(0, reason.length.clamp(0, 500))
+          ? (reason.length > 500 ? reason.substring(0, 500) : reason)
           : 'افزونه این تغییر را نپذیرفت.');
     }
     final effectiveValue = result != null && result.containsKey('value')
@@ -603,7 +603,7 @@ class MichaelPluginPlatform {
     );
     final message = result?['message'];
     return message is String && message.trim().isNotEmpty
-        ? message.trim().substring(0, message.trim().length.clamp(0, 500))
+        ? (message.trim().length > 500 ? message.trim().substring(0, 500) : message.trim())
         : 'تنظیم «${setting.label}» ذخیره شد.';
   }
 
