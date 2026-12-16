@@ -124,21 +124,33 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
     final bytes = _packageBytes;
     if (bytes == null || _busy) return;
 
-    try {
-      _decodePublicKey(_publicKey.text);
-    } catch (error) {
-      setState(() => _status = 'کلید عمومی معتبر نیست: $error');
+    final manifest = widget.platform.inspectPackage(bytes);
+    final suppliedKey = _publicKey.text.trim();
+    final alreadyTrusted = widget.platform.plugins.any((installed) =>
+        installed.manifest.id == manifest.id &&
+        installed.manifest.publisherId == manifest.publisherId &&
+        installed.manifest.publisherKeyId == manifest.publisherKeyId);
+    if (suppliedKey.isEmpty && !alreadyTrusted) {
+      setState(() => _status = 'برای اولین نصب این ناشر، کلید عمومی لازم است.');
       return;
+    }
+    if (suppliedKey.isNotEmpty) {
+      try {
+        _decodePublicKey(suppliedKey);
+      } catch (error) {
+        setState(() => _status = 'کلید عمومی معتبر نیست: $error');
+        return;
+      }
     }
 
     setState(() {
       _busy = true;
-      _status = 'در حال بررسی امضا و نصب افزونه...';
+      _status = 'در حال بررسی امضای ناشر و نصب/به‌روزرسانی افزونه...';
     });
     try {
       final plugin = await widget.platform.installPackage(
         bytes,
-        publisherPublicKeyBase64: _publicKey.text,
+        publisherPublicKeyBase64: suppliedKey.isEmpty ? null : suppliedKey,
       );
       if (!mounted) return;
       setState(() {
@@ -147,7 +159,7 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
         _keyFileName = null;
         _publicKey.clear();
         _publisherFingerprint = '';
-        _status = 'افزونه ${plugin.manifest.name} نصب و فعال شد.';
+        _status = 'افزونه ${plugin.manifest.name} نسخه ${plugin.manifest.version} نصب/به‌روزرسانی شد؛ وضعیت فعال‌سازی قبلی حفظ شد.';
       });
     } catch (error) {
       if (mounted) setState(() => _status = 'نصب افزونه انجام نشد: $error');
