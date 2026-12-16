@@ -392,7 +392,7 @@ class MichaelPluginPlatform {
         remaining -= item.length;
       } catch (_) { continue; }
     }
-    return contributions.join('\\n');
+    return contributions.join('\n');
   }
 
   Future<void> _persistConversationResult(String pluginId, Map<String, dynamic>? result) async {
