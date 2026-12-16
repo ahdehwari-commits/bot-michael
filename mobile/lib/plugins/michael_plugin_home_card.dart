@@ -23,7 +23,7 @@ class MichaelPluginHomeCard extends StatelessWidget {
   String? _resolvedValue(MichaelPluginHomeComponent item) {
     final settingId = item.settingId;
     final dynamicValue = settingId == null ? null : settings[settingId];
-    return dynamicValue?.toString() ?? item.value;
+    return dynamicValue?.toString() ?? item.value ?? item.text;
   }
 
   static const _accent = Color(0xFF62D7C4);
@@ -43,7 +43,7 @@ class MichaelPluginHomeCard extends StatelessWidget {
   Widget _component(MichaelPluginHomeComponent item) {
     switch (item.type) {
       case 'text':
-        return Text(item.text ?? _resolvedValue(item) ?? '', style: const TextStyle(color: Colors.white70, height: 1.45));
+        return Text(_resolvedValue(item) ?? '', style: const TextStyle(color: Colors.white70, height: 1.45));
       case 'metric':
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -69,7 +69,7 @@ class MichaelPluginHomeCard extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              child: Text(item.text ?? _resolvedValue(item) ?? '', style: const TextStyle(color: _accent, fontSize: 11, fontWeight: FontWeight.w600)),
+              child: Text(_resolvedValue(item) ?? '', style: const TextStyle(color: _accent, fontSize: 11, fontWeight: FontWeight.w600)),
             ),
           ),
         );
