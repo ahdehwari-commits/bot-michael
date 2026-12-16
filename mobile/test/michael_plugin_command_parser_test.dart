@@ -16,7 +16,7 @@ void main() {
       "platforms": {"android": {"support": "full"}},
       "api": {"min": "1.0.0", "max": "1.x"},
       "entrypoint": "runtime/main.js",
-      "permissions": [],
+      "permissions": ["voice.registerCommand"],
       "contributions": {
         "commands": [{
           "id": "start",
@@ -51,7 +51,7 @@ void main() {
       "platforms": {"android": {"support": "full"}},
       "api": {"min": "1.0.0", "max": "1.x"},
       "entrypoint": "runtime/main.js",
-      "permissions": [],
+      "permissions": ["voice.registerCommand"],
       "contributions": {
         "commands": [{
           "id": "stop-alias",
