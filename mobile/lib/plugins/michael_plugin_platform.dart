@@ -398,6 +398,7 @@ class MichaelPluginPlatform {
   Future<String?> activateHomeContribution({
     required String pluginId,
     required String contributionId,
+    String? actionId,
   }) async {
     _ensureInitialized();
     final plugin = _installed[pluginId];
@@ -410,12 +411,19 @@ class MichaelPluginPlatform {
       return 'افزونه مجوز home.registerWidget را اعلام نکرده است.';
     }
     final contribution = matches.single;
+    final selectedAction = actionId ?? contribution.id;
+    if (selectedAction != contribution.id &&
+        !contribution.components.any((component) =>
+            component.type == 'button' && component.actionId == selectedAction)) {
+      return 'این فرمان در رابط امضاشده افزونه تعریف نشده است.';
+    }
     final runtime = _runtimes[plugin.manifest.id];
     if (runtime == null) return 'موتور افزونه فعال نیست.';
     try {
       final result = runtime.invokeHomeAction(
         contributionId: contribution.id,
         source: contribution.source,
+        actionId: selectedAction,
         settings: await _pluginSettings(plugin.manifest.id),
       );
       final message = result?['message'];
