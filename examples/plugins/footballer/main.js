@@ -134,6 +134,21 @@ function getHomeSummary(settings = {}) {
 }
 
 
+function normalizeJerseyColor(value) {
+  const color = String(value || "").toLocaleLowerCase().replace(/[\\s\\u200c\\u200f]/g, "");
+  const aliases = {
+    "سرخ": "قرمز", "red": "قرمز",
+    "blue": "آبی",
+    "white": "سفید",
+    "black": "مشکی", "سیاه": "مشکی",
+    "yellow": "زرد",
+    "green": "سبز",
+    "orange": "نارنجی",
+    "purple": "بنفش"
+  };
+  return aliases[color] || color;
+}
+
 function matchConversation(input) {
   const state = input && input.state && typeof input.state === "object" ? { ...input.state } : { stage: "confirm", setup: {} };
   const text = String(input?.message || "").trim();
@@ -154,6 +169,13 @@ function matchConversation(input) {
     if (!field) return { message:"اطلاعات تنظیم مسابقه ناقص است؛ از ابتدا شروع کن.", conversation:{active:false} };
     const value=text.trim();
     if (!value || value.length>80) return { message:"لطفاً مقدار معتبر و کوتاه‌تری وارد کن. "+prompts[field], conversation:{active:true,state} };
+    if (field === "opponentJersey" &&
+        normalizeJerseyColor(value) === normalizeJerseyColor(state.setup.teamJersey)) {
+      return {
+        message:"رنگ پیراهن دو تیم نباید یکسان باشد. لطفاً رنگ متفاوتی برای تیم حریف انتخاب کن.",
+        conversation:{active:true,state}
+      };
+    }
     state.setup[field]=value; state.fieldIndex++;
     if (state.fieldIndex<fields.length) return { message:prompts[fields[state.fieldIndex]], conversation:{active:true,state} };
     state.stage="duration"; return { message:"مدت مسابقه چند دقیقه است؟", conversation:{active:true,state} };
