@@ -150,7 +150,7 @@ void main() {
   test('invokes plugin-owned settings callback with validated JSON value', () async {
     await writeScript('''
       globalThis.MichaelPlugin = {
-        onSettingsChanged(input) {
+        onSettingChanged(input) {
           if (input.settingId !== 'training.level' ||
               !['مبتدی', 'متوسط', 'پیشرفته'].includes(input.value)) {
             return {accepted: false, message: 'invalid setting'};
