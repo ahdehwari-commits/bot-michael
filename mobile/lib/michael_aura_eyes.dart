@@ -86,7 +86,7 @@ class _AuraEyesPainter extends CustomPainter {
 
   double _blinkAt(double phase, double center) {
     final distance = (phase - center).abs();
-    return math.max(0, 1 - distance / 0.026);
+    return math.max(0.0, 1.0 - distance / 0.026).toDouble();
   }
 
   @override
@@ -97,7 +97,7 @@ class _AuraEyesPainter extends CustomPainter {
         ? pulse * (mood == MichaelAuraEyeMood.speaking ? 1.25 : 1.0)
         : 0.18;
     final blink = enabled
-        ? math.max(_blinkAt(progress, 0.19), _blinkAt(progress, 0.72))
+        ? math.max(_blinkAt(progress, 0.19), _blinkAt(progress, 0.72)).toDouble()
         : 0.0;
     final gaze = enabled ? math.sin(progress * math.pi * 2) * 0.035 : 0.0;
 
@@ -156,7 +156,7 @@ class _AuraEyesPainter extends CustomPainter {
     final rect = Rect.fromCenter(
       center: center,
       width: eyeSize.width,
-      height: math.max(eyeHeight, 1.5),
+      height: math.max(eyeHeight, 1.5).toDouble(),
     );
     final eyePath = Path()
       ..moveTo(rect.left, center.dy)
@@ -195,7 +195,7 @@ class _AuraEyesPainter extends CustomPainter {
       center.dx + gaze * eyeSize.width,
       center.dy + eyeHeight * 0.015,
     );
-    final irisRadius = math.max(eyeHeight * 0.34, 1.0);
+    final irisRadius = math.max(eyeHeight * 0.34, 1.0).toDouble();
     final iris = Paint()
       ..shader = RadialGradient(
         colors: [
