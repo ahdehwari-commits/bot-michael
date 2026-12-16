@@ -134,7 +134,7 @@
         "kind": "toggle",
         "label": "ترجیح استفاده از دوربین هنگام تحلیل تمرین",
         "description": "این گزینه فقط ترجیح افزونه است؛ مجوز Android و تأیید هر عملیات دوربین همچنان جداگانه درخواست می‌شود.",
-        "defaultValue": false
+        "defaultValue": true
       }
     ],
     "context": [
