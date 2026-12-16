@@ -322,6 +322,16 @@ jobs:
           grep -q "robot.motion.request" mobile/lib/plugins/michael_plugin_manifest.dart
           grep -q "onHardwareResult" mobile/lib/plugins/michael_plugin_js_runtime.dart
 
+      - name: Verify screen-off wake foreground service
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q "MichaelWakeForegroundService" mobile/android/app/src/main/AndroidManifest.xml
+          grep -q "FOREGROUND_SERVICE_MICROPHONE" mobile/android/app/src/main/AndroidManifest.xml
+          grep -q "class MichaelWakeForegroundService" mobile/android/app/src/main/kotlin/com/michael/robot/michael_mobile/MichaelWakeForegroundService.kt
+          grep -q "PARTIAL_WAKE_LOCK" mobile/android/app/src/main/kotlin/com/michael/robot/michael_mobile/MichaelWakeForegroundService.kt
+          grep -q "MichaelAuraEyes" mobile/lib/main.dart
+
       - name: Run Flutter unit tests
         working-directory: mobile
         run: flutter test

@@ -37,6 +37,7 @@ class MichaelWakeForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "com.michael.robot.STOP_WAKE") {
+            sendEvent("status", status = "userStopped")
             stopSelf()
             return START_NOT_STICKY
         }

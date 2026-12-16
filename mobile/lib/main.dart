@@ -235,7 +235,16 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   void _onContinuousStatus(String status) {
-    if (!mounted || !_continuousEnabled || _busy) return;
+    if (!mounted) return;
+    if (Platform.isAndroid && status == 'userStopped') {
+      setState(() {
+        _continuousEnabled = false;
+        _wakeArmed = false;
+        _status = 'شنود از اعلان اندروید متوقف شد';
+      });
+      return;
+    }
+    if (!_continuousEnabled || _busy) return;
     if (status == 'notListening' || status == 'done') {
       _scheduleContinuousRestart();
     }
@@ -244,7 +253,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   void _onContinuousError(String error) {
     if (!mounted || !_continuousEnabled) return;
     setState(() => _status = 'اختلال شنیدن؛ تلاش برای اتصال مجدد: $error');
-    _scheduleContinuousRestart(delay: const Duration(seconds: 1));
+    // The native Android foreground service owns its recognition retry loop.
+    // Dart restarts only the legacy speech_to_text path on other platforms.
+    if (!Platform.isAndroid) {
+      _scheduleContinuousRestart(delay: const Duration(seconds: 1));
+    }
   }
 
   void _scheduleContinuousRestart({Duration delay = const Duration(milliseconds: 650)}) {
