@@ -214,11 +214,11 @@ globalThis.MichaelPlugin = Object.freeze({
     const plan = getTrainingPlan("مبتدی");
     const drills = plan.drills.map((item, index) =>
       (index + 1) + ". " + item.name + " — " + item.minutes + " دقیقه"
-    ).join("\\n");
+    ).join("\n");
     return {
-      message: summary.title + "\\nسطح: " + summary.subtitle +
-        "\\nگرم‌کردن: " + plan.warmupMinutes + " دقیقه\\n" + drills +
-        "\\nبرای شروع، در همین گفت‌وگو بگو «تمرین فوتبال را شروع کن»."
+      message: summary.title + "\nسطح: " + summary.subtitle +
+        "\nگرم‌کردن: " + plan.warmupMinutes + " دقیقه\n" + drills +
+        "\nبرای شروع، در همین گفت‌وگو بگو «تمرین فوتبال را شروع کن»."
     };
   },
   onConversationMessage(input) { return matchConversation(input); },
