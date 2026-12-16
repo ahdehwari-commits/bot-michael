@@ -98,7 +98,7 @@ void main() {
 
     final registry = MichaelPluginRegistry(
       hostVersion: '0.3.0',
-      hostApiVersion: '1.1.0',
+      hostApiVersion: '1.2.0',
       platform: 'android',
     );
     registry.register(manifest);
