@@ -17,7 +17,7 @@ on:
       - "docs/PLUGIN_HOST_API_1.1.md"
       - ".github/workflows/build-android.yml"
 concurrency:
-  group: michael-android-${{ github.event.pull_request.number || github.ref }}
+  group: michael-android-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 
 permissions:
