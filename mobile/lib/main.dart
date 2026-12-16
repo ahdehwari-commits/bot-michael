@@ -15,6 +15,7 @@ import 'michael_ble_control_panel.dart';
 import 'michael_vision_page.dart';
 import 'michael_robot_skills_page.dart';
 import 'plugins/michael_plugin_platform.dart';
+import 'plugins/michael_plugin_home_card.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
 import 'michael_plugin_settings_page.dart';
@@ -770,6 +771,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   Future<void> _runPluginHomeContribution({
     required String pluginId,
     required String contributionId,
+    String? actionId,
   }) async {
     if (!_pluginsReady || _busy) return;
     setState(() {
@@ -780,6 +782,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       final response = await _pluginPlatform.activateHomeContribution(
         pluginId: pluginId,
         contributionId: contributionId,
+        actionId: actionId,
       );
       if (!mounted) return;
       if (response == null) {
@@ -1065,46 +1068,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                         for (final item in plugin.manifest.homeContributions) {
                           cards.add(SizedBox(
                             width: width,
-                            child: Material(
-                              color: const Color(0xFF0B1726),
-                              borderRadius: BorderRadius.circular(18),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(18),
-                                onTap: _busy ? null : () => _runPluginHomeContribution(
-                                  pluginId: plugin.manifest.id,
-                                  contributionId: item.id,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(children: [
-                                        Container(
-                                          width: 38,
-                                          height: 38,
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF62D7C4).withOpacity(0.12),
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                          child: const Icon(Icons.extension_rounded, color: Color(0xFF62D7C4)),
-                                        ),
-                                        const Spacer(),
-                                        const Icon(Icons.north_west_rounded, color: Colors.white38, size: 18),
-                                      ]),
-                                      const SizedBox(height: 12),
-                                      Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                                      const SizedBox(height: 4),
-                                      Text(plugin.manifest.name, style: const TextStyle(color: Colors.white54, fontSize: 11)),
-                                      const SizedBox(height: 10),
-                                      const Row(children: [
-                                        Text('اجرا در مایکل', style: TextStyle(color: Color(0xFF62D7C4), fontSize: 12, fontWeight: FontWeight.w600)),
-                                        SizedBox(width: 5),
-                                        Icon(Icons.play_circle_outline, size: 16, color: Color(0xFF62D7C4)),
-                                      ]),
-                                    ],
-                                  ),
-                                ),
+                            child: MichaelPluginHomeCard(
+                              pluginName: plugin.manifest.name,
+                              contribution: item,
+                              enabled: !_busy,
+                              onAction: (actionId) => _runPluginHomeContribution(
+                                pluginId: plugin.manifest.id,
+                                contributionId: item.id,
+                                actionId: actionId == item.id ? null : actionId,
                               ),
                             ),
                           ));
