@@ -18,6 +18,12 @@ void main() {
     expect(manifest.commands, hasLength(3));
     expect(manifest.contextContributions.single.id, 'footballer.expert-context');
     expect(manifest.homeContributions.single.id, 'training.summary');
+    expect(manifest.homeContributions.single.icon, 'sports_soccer');
+    expect(manifest.homeContributions.single.components, hasLength(4));
+    expect(
+      manifest.homeContributions.single.components.last.actionId,
+      'training.summary',
+    );
     expect(manifest.settingsContributions, hasLength(2));
     final levelSetting = manifest.settingsContributions
         .singleWhere((item) => item.id == 'training.level');
