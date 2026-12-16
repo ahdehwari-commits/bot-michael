@@ -5,7 +5,7 @@ import 'package:flutter_js_runtime/flutter_js_runtime.dart';
 
 import 'michael_plugin_manifest.dart';
 
-/// Host API 1.1.0: optional AI context providers and stateful chat workflows.
+/// Host API 1.2.0: optional AI context providers and stateful chat workflows.
 /// Executes a trusted, already-verified plugin entrypoint in a per-plugin
 /// JavaScript interpreter. No fetch/XHR or native channel is exposed here.
 ///
@@ -45,7 +45,7 @@ class MichaelPluginJsRuntime {
       runtime.evaluate('''
         globalThis.MichaelPluginContext = Object.freeze({
           pluginId: ${jsonEncode(manifest.id)},
-          apiVersion: ${jsonEncode('1.1.0')}
+          apiVersion: ${jsonEncode('1.2.0')}
         });
       ''');
       runtime.evaluate(source);
