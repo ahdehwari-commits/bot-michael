@@ -135,4 +135,23 @@ void main() {
     },
     skip: mobileRuntimeOnly,
   );
+  test(
+    'invokes plugin-owned conversation callback with host state',
+    () async {
+      await writeScript('''
+        globalThis.MichaelPlugin = {
+          onCommand: () => ({message: 'شروع', conversation: {active: true, state: {step: 1}}}),
+          onConversationMessage(input) {
+            return {message: input.message, conversation: {active: true, state: {step: input.state.step + 1}}};
+          }
+        };
+      ''');
+      await runtime.load(manifest: _manifest(), packageDirectory: root);
+      final result = runtime.invokeConversationMessage('تیم آبی', const {'step': 1});
+      expect(result?['message'], 'تیم آبی');
+      expect((result?['conversation'] as Map)['state']['step'], 2);
+    },
+    skip: mobileRuntimeOnly,
+  );
+
 }
