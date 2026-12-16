@@ -36,6 +36,17 @@ const LEVELS = Object.freeze({
   })
 });
 
+function applyPluginSettings(settings = {}) {
+  if (settings && typeof settings === "object") {
+    if (Object.prototype.hasOwnProperty.call(LEVELS, settings["training.level"])) {
+      trainingLevel = settings["training.level"];
+    }
+    if (typeof settings["training.cameraConsent"] === "boolean") {
+      trainingCameraPreference = settings["training.cameraConsent"];
+    }
+  }
+}
+
 function getTrainingPlan(level = "مبتدی") {
   const selected = LEVELS[level] || LEVELS["مبتدی"];
   const totalMinutes = selected.warmupMinutes +
@@ -171,6 +182,7 @@ function matchConversation(input) {
 // The Android host invokes only this narrow, JSON-in/JSON-out command API.
 globalThis.MichaelPlugin = Object.freeze({
   onCommand(input) {
+    applyPluginSettings(input?.context?.settings);
     if (!input || typeof input.commandId !== "string") {
       return { message: "فرمان افزونه معتبر نیست." };
     }
@@ -234,6 +246,7 @@ globalThis.MichaelPlugin = Object.freeze({
     return { accepted: false, message: "این تنظیم توسط افزونه پشتیبانی نمی‌شود." };
   },
   onHomeAction(input) {
+    applyPluginSettings(input?.settings);
     if (input?.contributionId !== "training.summary" ||
         input?.source !== "footballer.training.summary") return null;
     const summary = getHomeSummary({ level: trainingLevel });
