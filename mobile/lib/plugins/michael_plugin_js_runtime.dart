@@ -93,6 +93,17 @@ class MichaelPluginJsRuntime {
         'context': {'locale': 'fa-IR', 'source': 'michael.ai'},
       });
 
+  /// Invokes a manifest-declared home contribution without leaving the main chat.
+  Map<String, dynamic>? invokeHomeAction({
+    required String contributionId,
+    required String source,
+  }) =>
+      _invoke('onHomeAction', {
+        'contributionId': contributionId,
+        'source': source,
+        'context': {'locale': 'fa-IR', 'source': 'michael.home'},
+      });
+
   /// Sends a user message to the plugin that owns the active host conversation.
   /// The opaque state is host-persisted JSON; the plugin owns its schema.
   Map<String, dynamic>? invokeConversationMessage(
