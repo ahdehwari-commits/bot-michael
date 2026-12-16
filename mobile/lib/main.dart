@@ -927,13 +927,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                                   : TextInputType.text,
                               decoration: InputDecoration(
                                 labelText: setting.label,
-                                suffixIcon: IconButton(
-                                  tooltip: 'ذخیره',
-                                  onPressed: saving ? null : () {},
-                                  icon: saving
-                                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                                      : const Icon(Icons.check_circle_outline),
-                                ),
+                                helperText: 'برای ثبت مقدار، کلید تأیید صفحه‌کلید را بزن.',
                               ),
                               onFieldSubmitted: (text) {
                                 final parsed = setting.kind == 'number'
