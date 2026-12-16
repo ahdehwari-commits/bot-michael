@@ -21,7 +21,8 @@ class MichaelPluginHomeCard extends StatelessWidget {
   final bool enabled;
 
   String? _resolvedValue(MichaelPluginHomeComponent item) {
-    final dynamicValue = item.settingId == null ? null : settings[item.settingId];
+    final settingId = item.settingId;
+    final dynamicValue = settingId == null ? null : settings[settingId];
     return dynamicValue?.toString() ?? item.value;
   }
 
