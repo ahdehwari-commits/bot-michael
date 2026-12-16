@@ -1,10 +1,38 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:michael_mobile/plugins/michael_plugin_manifest.dart';
 import 'package:michael_mobile/plugins/michael_plugin_registry.dart';
+import 'package:michael_mobile/plugins/michael_plugin_home_card.dart';
 
 void main() {
+  testWidgets('renders plugin-defined dashboard and routes declared UI actions', (tester) async {
+    final manifestFile = File('../examples/plugins/footballer/manifest.json');
+    final manifest = MichaelPluginManifest.decode(
+      await manifestFile.readAsString(),
+    );
+    final contribution = manifest.homeContributions.single;
+    String? selectedAction;
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: MichaelPluginHomeCard(
+          pluginName: manifest.name,
+          contribution: contribution,
+          onAction: (actionId) => selectedAction = actionId,
+        ),
+      ),
+    ));
+
+    expect(find.text('تمرین فوتبال'), findsOneWidget);
+    expect(find.text('قابل شخصی‌سازی'), findsOneWidget);
+    expect(find.text('۳ سطح'), findsOneWidget);
+    await tester.tap(find.text('نمایش برنامه تمرین'));
+    await tester.pump();
+    expect(selectedAction, 'training.summary');
+  });
+
   test('Footballer Coach example manifest parses and registers safely', () async {
     final manifestFile = File('../examples/plugins/footballer/manifest.json');
     expect(manifestFile.existsSync(), isTrue);
