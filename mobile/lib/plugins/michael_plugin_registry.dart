@@ -19,7 +19,7 @@ class MichaelPluginCommandMatch {
 /// are deliberately separate layers; registering a manifest never executes code.
 class MichaelPluginRegistry {
   MichaelPluginRegistry({
-    this.hostApiVersion = '1.0.0',
+    this.hostApiVersion = '1.1.0',
     this.hostVersion = '0.3.0',
     this.hostBuild = 3,
     this.platform = 'android',
