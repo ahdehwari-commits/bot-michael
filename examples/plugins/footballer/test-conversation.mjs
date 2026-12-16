@@ -20,6 +20,11 @@ assert.match(homeSummary.message,/گرم‌کردن/);
 assert.match(homeSummary.message,/سطح: متوسط/);
 assert.equal(plugin.onHomeAction({contributionId:"unknown",source:"unknown",actionId:"unknown"}),null);
 assert.equal(plugin.onHomeAction({contributionId:"training.summary",source:"footballer.training.summary",actionId:"not-declared"}),null);
+const coachStart=plugin.onCommand({
+  commandId:"coach.start",
+  context:{settings:{"training.level":"پیشرفته"}}
+});
+assert.match(coachStart.message,/پیشرفته/);
 const manifest=JSON.parse(fs.readFileSync(new URL("./manifest.json",import.meta.url),"utf8"));
 assert.equal(manifest.contributions.home[0].components[0].type,"badge");
 assert.equal(manifest.contributions.home[0].components[1].settingId,"training.level");
