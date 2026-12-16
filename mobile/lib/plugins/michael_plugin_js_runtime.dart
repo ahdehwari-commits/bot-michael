@@ -107,25 +107,11 @@ class MichaelPluginJsRuntime {
         'context': {'locale': 'fa-IR', 'source': 'michael.home'},
       });
 
-  /// Delivers a host-validated setting change to the plugin.
-  Map<String, dynamic>? invokeSettingChanged({
-    required String settingId,
-    required Object? value,
-    required Map<String, dynamic> settings,
-  }) =>
-      _invoke('onSettingChanged', {
-        'settingId': settingId,
-        'value': value,
-        'settings': settings,
-        'context': {'locale': 'fa-IR', 'source': 'michael.settings'},
-      });
-
-  /// Delivers a user-approved setting change to its owning plugin.
   Map<String, dynamic>? invokeSettingChanged({
     required String settingId,
     required Object value,
   }) =>
-      _invoke('onSettingsChanged', {
+      _invoke('onSettingChanged', {
         'settingId': settingId,
         'value': value,
         'context': {'locale': 'fa-IR', 'source': 'michael.settings'},
