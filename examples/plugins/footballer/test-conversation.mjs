@@ -13,6 +13,8 @@ const settingUpdate=plugin.onSettingChanged({settingId:"training.level",value:"�
 assert.equal(settingUpdate.accepted,true);
 assert.equal(settingUpdate.value,"متوسط");
 assert.equal(plugin.onSettingChanged({settingId:"training.level",value:"خارجی"}).accepted,false);
+assert.equal(plugin.onSettingChanged({settingId:"training.cameraConsent",value:false}).accepted,true);
+assert.equal(plugin.onSettingChanged({settingId:"training.cameraConsent",value:true}).accepted,true);
 
 const homeSummary=plugin.onHomeAction({contributionId:"training.summary",source:"footballer.training.summary",actionId:"training.summary"});
 assert.match(homeSummary.message,/تمرین فوتبال/);
