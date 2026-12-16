@@ -81,6 +81,12 @@ class _FakeHardwareAdapter extends MichaelPluginHardwareAdapter {
 }
 
 void main() {
+  test('Android camera adapter supports one-shot object and face analysis', () {
+    final adapter = MichaelAndroidCameraPluginAdapter();
+    expect(adapter.supportsOperation('camera.capture', 'capture'), isTrue);
+    expect(adapter.supportsOperation('camera.capture', 'analyzeObjects'), isTrue);
+    expect(adapter.supportsOperation('camera.capture', 'analyzeFaces'), isTrue);
+  });
   late MichaelPluginManifest manifest;
   late _FakeHardwareAdapter camera;
   late _FakeHardwareAdapter bluetooth;
