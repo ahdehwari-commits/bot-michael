@@ -7,6 +7,12 @@ vm.runInContext(source,context);
 const plugin=context.MichaelPlugin;
 assert.equal(typeof plugin.onCommand,"function");
 assert.equal(typeof plugin.onConversationMessage,"function");
+assert.equal(typeof plugin.onHomeAction,"function");
+const homeSummary=plugin.onHomeAction({contributionId:"training.summary",source:"footballer.training.summary"});
+assert.match(homeSummary.message,/برنامه تمرین فوتبال/);
+assert.match(homeSummary.message,/گرم‌کردن/);
+assert.equal(plugin.onHomeAction({contributionId:"unknown",source:"unknown"}),null);
+
 const expertContext=plugin.onContext({message:"برای تمرین فوتبال چه کنم؟"});assert.match(expertContext.context,/گرم‌کردن/);assert.equal(plugin.onContext({message:"سلام، حالت چطور است؟"}),null);
 let result=plugin.onCommand({commandId:"match.start"});
 assert.match(result.message,/منظورت/);
@@ -21,4 +27,4 @@ assert.equal(hardwareSummary.conversation.active,false);assert.match(hardwareSum
 let cancelled=plugin.onCommand({commandId:"match.start"});
 cancelled=plugin.onConversationMessage({message:"خیر",state:cancelled.conversation.state});
 assert.equal(cancelled.conversation.active,false);assert.match(cancelled.message,/مسابقه‌ای شروع نمی‌کنم/);
-console.log("PASS: match start, confirmation, six setup fields, Persian duration, final confirmation, cancellation");
+console.log("PASS: home contribution, match start, confirmation, six setup fields, Persian duration, final confirmation, cancellation");
