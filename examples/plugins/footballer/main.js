@@ -123,7 +123,7 @@ function getHomeSummary(settings = {}) {
 function matchConversation(input) {
   const state = input && input.state && typeof input.state === "object" ? { ...input.state } : { stage: "confirm", setup: {} };
   const text = String(input?.message || "").trim();
-  const normalized = text.replace(/[،.!؟?]+/g, " ").replace(/\\s+/g, " ").trim();
+  const normalized = text.replace(/[،.!؟?]+/g, " ").replace(/\s+/g, " ").trim();
   const yes = /^(بله|آره|اره|درسته|تایید|تأیید|شروع کن|بزن بریم)$/u.test(normalized);
   const no = /^(نه|خیر|لغو|منظورم این نبود|نه فعلا)$/u.test(normalized);
   const prompts = { teamName:"نام تیم خودت چیست؟", teamJersey:"رنگ پیراهن تیم خودت چیست؟", teamShorts:"رنگ شورت ورزشی تیم خودت چیست؟", opponentName:"نام تیم حریف چیست؟", opponentJersey:"رنگ پیراهن تیم حریف چیست؟", opponentShorts:"رنگ شورت تیم حریف چیست؟" };
@@ -146,10 +146,10 @@ function matchConversation(input) {
   }
   if (state.stage === "duration") {
     const digits=normalized.replace(/[۰-۹]/g,digit=>"۰۱۲۳۴۵۶۷۸۹".indexOf(digit));
-    const match=digits.match(/\\d{1,3}/); const minutes=match?Number(match[0]):NaN;
+    const match=digits.match(/\d{1,3}/); const minutes=match?Number(match[0]):NaN;
     if (!Number.isInteger(minutes)||minutes<5||minutes>180) return { message:"مدت مسابقه را به عددی بین ۵ تا ۱۸۰ دقیقه بگو.", conversation:{active:true,state} };
     state.setup.durationMinutes=minutes; state.stage="review"; const v=state.setup;
-    return { message:"تنظیمات مسابقه آماده است:\\nتیم شما: "+v.teamName+"، پیراهن "+v.teamJersey+"، شورت "+v.teamShorts+"\\nحریف: "+v.opponentName+"، پیراهن "+v.opponentJersey+"، شورت "+v.opponentShorts+"\\nمدت: "+minutes+" دقیقه\\nآیا این تنظیمات را تأیید می‌کنی؟", conversation:{active:true,state} };
+    return { message:"تنظیمات مسابقه آماده است:\nتیم شما: "+v.teamName+"، پیراهن "+v.teamJersey+"، شورت "+v.teamShorts+"\nحریف: "+v.opponentName+"، پیراهن "+v.opponentJersey+"، شورت "+v.opponentShorts+"\nمدت: "+minutes+" دقیقه\nآیا این تنظیمات را تأیید می‌کنی؟", conversation:{active:true,state} };
   }
   if (state.stage === "review") {
     if (!yes) return { message:"برای ادامه، بگو «تأیید» یا «لغو».", conversation:{active:true,state} };
@@ -169,11 +169,11 @@ globalThis.MichaelPlugin = Object.freeze({
       const plan = getTrainingPlan("مبتدی");
       const drills = plan.drills.map((item, index) =>
         (index + 1) + ". " + item.name + " — " + item.minutes + " دقیقه"
-      ).join("\\n");
+      ).join("\n");
       return {
-        message: plan.title + " (" + plan.level + ")\\n" +
-          "گرم‌کردن: " + plan.warmupMinutes + " دقیقه\\n" +
-          drills + "\\nمدت کل: " + plan.totalMinutes + " دقیقه"
+        message: plan.title + " (" + plan.level + ")\n" +
+          "گرم‌کردن: " + plan.warmupMinutes + " دقیقه\n" +
+          drills + "\nمدت کل: " + plan.totalMinutes + " دقیقه"
       };
     }
     if (input.commandId === "coach.review") {
@@ -233,6 +233,6 @@ globalThis.MichaelPlugin = Object.freeze({
       lines.push("نمونه‌برداری ژیروسکوپ انجام نشد: " +
         (motion?.message || "حسگر در دسترس نیست."));
     }
-    return { message: lines.join("\\n") };
+    return { message: lines.join("\n") };
   }
 });
