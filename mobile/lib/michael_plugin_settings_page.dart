@@ -62,8 +62,10 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
         settingId: field.id,
         value: value,
       );
+      final effectiveValues = await widget.platform.loadPluginSettings();
       if (!mounted) return;
-      if (message != null && message.isNotEmpty) {
+      setState(() => _values = effectiveValues);
+      if (message.isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
         );
