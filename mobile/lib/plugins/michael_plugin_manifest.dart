@@ -149,6 +149,7 @@ class MichaelPluginHomeContribution {
     required this.description,
     required this.icon,
     required this.actionLabel,
+    required this.components,
   });
 
   final String id;
@@ -158,17 +159,31 @@ class MichaelPluginHomeContribution {
   final String? description;
   final String icon;
   final String actionLabel;
+  final List<MichaelPluginHomeComponent> components;
 
   factory MichaelPluginHomeContribution.fromJson(Map<String, dynamic> json) {
     const supportedKinds = <String>{'summary', 'action', 'status', 'tool'};
     const supportedIcons = <String>{
-      'extension', 'sports_soccer', 'fitness_center', 'insights',
-      'camera_alt', 'settings', 'robot', 'school',
+      'extension', 'sports_soccer', 'fitness', 'analytics',
+      'camera', 'settings', 'robot',
     };
     final kind = _requiredString(json, 'kind');
     final icon = _optionalString(json, 'icon') ?? 'extension';
     final description = _optionalString(json, 'description');
     final actionLabel = _optionalString(json, 'actionLabel') ?? 'اجرا در مایکل';
+    final rawComponents = json['components'];
+    final components = <MichaelPluginHomeComponent>[];
+    if (rawComponents != null) {
+      if (rawComponents is! List<dynamic> || rawComponents.length > 24) {
+        throw const FormatException('A plugin home card supports at most 24 UI components.');
+      }
+      for (final component in rawComponents) {
+        if (component is! Map<String, dynamic>) {
+          throw const FormatException('Invalid plugin home component object.');
+        }
+        components.add(MichaelPluginHomeComponent.fromJson(component));
+      }
+    }
     if (!supportedKinds.contains(kind)) {
       throw const FormatException('Unsupported home contribution kind.');
     }
@@ -186,6 +201,7 @@ class MichaelPluginHomeContribution {
       description: description,
       icon: icon,
       actionLabel: actionLabel,
+      components: List.unmodifiable(components),
     );
   }
 }
