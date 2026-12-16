@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'services/michael_ai_client.dart';
 import 'services/michael_memory_service.dart';
@@ -17,6 +20,7 @@ import 'michael_robot_skills_page.dart';
 import 'plugins/michael_plugin_platform.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
+import 'michael_aura_eyes.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -103,6 +107,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   bool _voiceRepliesEnabled = true;
   bool _listeningEnabled = true;
   bool _testingVoice = false;
+  bool _speaking = false;
+  bool _auraEyesEnabled = true;
   bool _continuousEnabled = false;
   bool _wakeArmed = false;
   bool _ignoreWakeEcho = false;
@@ -131,12 +137,48 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   Future<void> _speakAnswer(String text) async {
     if (!_voiceRepliesEnabled) return;
-    final played = await _voice.speakWithFallback(text);
-    if (!mounted) return;
-    setState(() {
-      _voiceDiagnostic = _voice.ttsStatus;
-      if (!played) _status = 'صدا پخش نشد؛ پاسخ متنی حفظ شد و مکالمه ادامه می‌یابد';
-    });
+    if (mounted) setState(() => _speaking = true);
+    try {
+      final played = await _voice.speakWithFallback(text);
+      if (!mounted) return;
+      setState(() {
+        _voiceDiagnostic = _voice.ttsStatus;
+        if (!played) _status = 'صدا پخش نشد؛ پاسخ متنی حفظ شد و مکالمه ادامه می‌یابد';
+      });
+    } finally {
+      if (mounted) setState(() => _speaking = false);
+    }
+  }
+
+  Future<void> _loadAuraEyeSetting() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(() => _auraEyesEnabled =
+            preferences.getBool('michael_aura_eyes_enabled') ?? true);
+      }
+    } catch (_) {
+      // Visual animation is optional; a settings-storage failure must not
+      // affect voice, wake-word, or conversation behavior.
+    }
+  }
+
+  Future<void> _setAuraEyesEnabled(bool enabled) async {
+    setState(() => _auraEyesEnabled = enabled);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool('michael_aura_eyes_enabled', enabled);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _status = 'چشم‌ها برای این نشست تغییر کردند؛ ذخیره تنظیمات ناموفق بود.');
+    }
+  }
+
+  MichaelAuraEyeMood get _auraEyeMood {
+    if (_speaking) return MichaelAuraEyeMood.speaking;
+    if (_busy) return MichaelAuraEyeMood.thinking;
+    if (_recording || _continuousEnabled) return MichaelAuraEyeMood.listening;
+    return MichaelAuraEyeMood.idle;
   }
 
   String _normalizeWakeText(String value) => MichaelPersianSpeech.normalize(value);
@@ -160,6 +202,16 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       return;
     }
     try {
+      if (Platform.isAndroid) {
+        final microphone = await Permission.microphone.request();
+        if (!microphone.isGranted) {
+          throw Exception('برای آماده‌باش صفحه‌خاموش، اجازه میکروفون لازم است.');
+        }
+        final notifications = await Permission.notification.request();
+        if (!notifications.isGranted) {
+          throw Exception('برای نمایش اعلان دائمی و شفافیت شنود، اجازه اعلان مایکل را فعال کن.');
+        }
+      }
       final available = await _continuousVoice.initialize(
         onStatus: _onContinuousStatus,
         onError: _onContinuousError,
@@ -308,6 +360,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     _initializeVoice();
     _initializeMemory();
     _loadWakeProfile();
+    _loadAuraEyeSetting();
     _initializePlugins();
   }
 
@@ -852,10 +905,24 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                       _continuousEnabled ? Icons.hearing : Icons.hearing_disabled,
                       color: _continuousEnabled ? Colors.greenAccent : Colors.orange,
                     ),
-                    title: const Text('فعال‌سازی دائمی مکالمه'),
+                    title: const Text('بیدارباش مایکل حتی با صفحه خاموش'),
                     subtitle: Text(_continuousEnabled
-                        ? 'فعال؛ بگو «مایکل» و سپس فرمانت را بیان کن. پس از پاسخ دوباره گوش می‌دهم.'
-                        : 'با روشن‌کردن این گزینه، مایکل در پیش‌زمینهٔ برنامه منتظر نام خودش می‌ماند.'),
+                        ? 'سرویس پس‌زمینه و اعلان دائمی فعال است؛ بگو «مایکل».'
+                        : 'با فعال‌سازی، مایکل در پس‌زمینه و هنگام خاموشی صفحه منتظر نام خودش می‌ماند.'),
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _auraEyesEnabled,
+                    onChanged: _setAuraEyesEnabled,
+                    secondary: Icon(
+                      _auraEyesEnabled ? Icons.remove_red_eye_outlined : Icons.visibility_off_outlined,
+                      color: const Color(0xFF62D7C4),
+                    ),
+                    title: const Text('انیمیشن چشم‌های Aura مایکل'),
+                    subtitle: Text(_auraEyesEnabled
+                        ? 'روشن؛ چشم‌ها هنگام شنیدن، فکرکردن و صحبت‌کردن واکنش نشان می‌دهند.'
+                        : 'خاموش؛ انیمیشن چشم‌ها نمایش داده نمی‌شود.'),
                   ),
                 ],
               ),
@@ -1136,17 +1203,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             Row(
               children: [
                 Container(
-                  width: 54,
-                  height: 54,
+                  width: 88,
+                  height: 62,
+                  padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF62D7C4).withOpacity(0.14),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFF62D7C4).withOpacity(0.45)),
+                    color: const Color(0xFF62D7C4).withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFF62D7C4).withOpacity(0.35)),
                   ),
-                  child: const Icon(
-                    Icons.smart_toy_rounded,
-                    color: Color(0xFF62D7C4),
-                    size: 29,
+                  child: MichaelAuraEyes(
+                    enabled: _auraEyesEnabled,
+                    mood: _auraEyeMood,
                   ),
                 ),
                 const SizedBox(width: 13),
