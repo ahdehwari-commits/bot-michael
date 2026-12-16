@@ -19,6 +19,14 @@ void main() {
     expect(manifest.contextContributions.single.id, 'footballer.expert-context');
     expect(manifest.homeContributions.single.id, 'training.summary');
     expect(manifest.settingsContributions, hasLength(2));
+    final levelSetting = manifest.settingsContributions
+        .singleWhere((item) => item.id == 'training.level');
+    expect(levelSetting.kind, 'select');
+    expect(levelSetting.options, containsAll(<String>['مبتدی', 'متوسط', 'پیشرفته']));
+    final cameraSetting = manifest.settingsContributions
+        .singleWhere((item) => item.id == 'training.cameraConsent');
+    expect(cameraSetting.kind, 'toggle');
+
     expect(manifest.hardware.requiredCapabilities, isEmpty);
     expect(
       manifest.hardware.optionalCapabilities,
