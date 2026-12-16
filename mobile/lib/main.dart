@@ -706,11 +706,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       setState(() {
         _answer = response;
-        _status = command == null
-            ? _providerStatus()
-            : command.type == MichaelCommandType.pluginSkill
-                ? 'فرمان افزونه اجرا شد'
-                : 'فرمان محلی شناسایی شد';
+        _status = pluginConversationResponse != null
+            ? 'ادامه گردش‌کار افزونه'
+            : command == null
+                ? _providerStatus()
+                : command.type == MichaelCommandType.pluginSkill
+                    ? 'فرمان افزونه اجرا شد'
+                    : 'فرمان محلی شناسایی شد';
       });
       await _speakAnswer(response);
     } catch (error) {
