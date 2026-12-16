@@ -41,6 +41,7 @@ class MichaelPluginPlatform {
   late Directory _root;
   late MichaelPluginInstaller _installer;
   bool _initialized = false;
+  static const String _conversationStorageKey = 'michael_plugin_conversation_v1';
 
   bool get isInitialized => _initialized;
   List<MichaelManagedPlugin> get plugins =>
@@ -331,6 +332,7 @@ class MichaelPluginPlatform {
         'source': 'michael.voice',
         'locale': 'fa-IR',
       });
+      await _persistConversationResult(pluginId, result);
       var finalResult = result;
       final rawRequests = result?['hardwareRequests'];
       if (rawRequests != null) {
@@ -367,6 +369,45 @@ class MichaelPluginPlatform {
     }
   }
 
+  Future<void> _persistConversationResult(String pluginId, Map<String, dynamic>? result) async {
+    if (result == null || !result.containsKey('conversation')) return;
+    final raw = result['conversation'];
+    if (raw is! Map<String, dynamic>) throw const FormatException('Plugin conversation response must be an object.');
+    if (raw['active'] != true) { await _secureStorage.delete(key: _conversationStorageKey); return; }
+    final state = raw['state'];
+    if (state is! Map<String, dynamic>) throw const FormatException('Active plugin conversation requires an object state.');
+    final encoded = jsonEncode({'pluginId': pluginId, 'state': state});
+    if (utf8.encode(encoded).length > 16 * 1024) throw const FormatException('Plugin conversation state exceeds 16 KB.');
+    await _secureStorage.write(key: _conversationStorageKey, value: encoded);
+  }
+
+  /// Routes the next message in the main chat to the plugin that owns the active conversation.
+  Future<String?> handleConversationMessage(String message) async {
+    _ensureInitialized();
+    final encoded = await _secureStorage.read(key: _conversationStorageKey);
+    if (encoded == null) return null;
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is! Map<String, dynamic> || decoded['pluginId'] is! String || decoded['state'] is! Map<String, dynamic>) {
+        await _secureStorage.delete(key: _conversationStorageKey); return null;
+      }
+      final pluginId = decoded['pluginId'] as String;
+      final plugin = _installed[pluginId]; final runtime = _runtimes[pluginId];
+      if (plugin == null || !plugin.enabled || runtime == null) {
+        await _secureStorage.delete(key: _conversationStorageKey); return null;
+      }
+      final result = runtime.invokeConversationMessage(message, Map<String, dynamic>.from(decoded['state'] as Map));
+      if (result == null) return null;
+      await _persistConversationResult(pluginId, result);
+      final response = result['message'];
+      if (response is! String || response.trim().isEmpty) return 'افزونه ${plugin.manifest.name} پیام را دریافت کرد، اما پاسخ مکالمه‌ای معتبر نداد.';
+      final safe = response.trim(); return safe.length > 4000 ? safe.substring(0, 4000) : safe;
+    } catch (error) {
+      await _secureStorage.delete(key: _conversationStorageKey);
+      return 'ادامه مکالمه افزونه با خطا متوقف شد؛ گفتگوی اصلی مایکل فعال است. (${error.runtimeType})';
+    }
+  }
+
   Future<void> setEnabled(String pluginId, bool enabled) async {
     _ensureInitialized();
     final plugin = _installed[pluginId];
@@ -395,6 +436,10 @@ class MichaelPluginPlatform {
       if (enabled) {
         if (candidate != null) _runtimes[pluginId] = candidate;
       } else {
+        final activeConversation = await _secureStorage.read(key: _conversationStorageKey);
+        if (activeConversation != null && activeConversation.contains('"pluginId":"$pluginId"')) {
+          await _secureStorage.delete(key: _conversationStorageKey);
+        }
         // Release every resource acquired by this plugin before unloading JS.
         try {
           await hardwareHost?.releasePluginResources(pluginId);
@@ -437,6 +482,10 @@ class MichaelPluginPlatform {
       await hardwareHost?.revokePluginGrants(pluginId);
     } catch (_) {
       // Continue cleanup; individual host drivers must also observe app lifecycle.
+    }
+    final activeConversation = await _secureStorage.read(key: _conversationStorageKey);
+    if (activeConversation != null && activeConversation.contains('"pluginId":"$pluginId"')) {
+      await _secureStorage.delete(key: _conversationStorageKey);
     }
     await _runtimes.remove(pluginId)?.dispose();
     registry.unregister(pluginId);
