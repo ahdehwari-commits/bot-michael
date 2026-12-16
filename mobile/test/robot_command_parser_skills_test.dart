@@ -19,7 +19,7 @@ void main() {
     final manifest = MichaelPluginManifest.decode(source);
     final registry = MichaelPluginRegistry(
       hostVersion: '0.3.0',
-      hostApiVersion: '1.1.0',
+      hostApiVersion: '1.2.0',
       platform: 'android',
     )..register(manifest, enabled: true);
     final command = MichaelCommandParser.parse(
