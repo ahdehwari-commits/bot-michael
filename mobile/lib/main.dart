@@ -832,8 +832,18 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         setState(() => _status = 'صدایی تشخیص داده نشد');
         return;
       }
-      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
-      if (command != null) {
+      final footballResponse = await _handleFootballMatchMessage(text);
+      final command = footballResponse == null
+          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+          : null;
+      if (footballResponse != null) {
+        if (!mounted) return;
+        setState(() {
+          _answer = footballResponse;
+          _status = 'گفت‌وگوی مسابقه فوتبال';
+        });
+        await _speakAnswer(footballResponse);
+      } else if (command != null) {
         final response = await _handleParsedCommand(command);
         setState(() {
           _answer = response;
@@ -876,8 +886,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _transcript = text;
     });
     try {
-      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
-      final response = command == null ? await _askMichael(text) : await _handleParsedCommand(command);
+      final footballResponse = await _handleFootballMatchMessage(text);
+      final command = footballResponse == null
+          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+          : null;
+      final response = footballResponse ??
+          (command == null ? await _askMichael(text) : await _handleParsedCommand(command));
       if (!mounted) return;
       _conversationHistory.addAll([
         {'role': 'user', 'content': text},
