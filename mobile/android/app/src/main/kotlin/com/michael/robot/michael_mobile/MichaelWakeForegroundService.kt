@@ -95,7 +95,7 @@ class MichaelWakeForegroundService : Service() {
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("بیدارباش مایکل فعال است")
-            .setContentText("میکروفون منتظر شنیدن «مایکل» است؛ برای توقف از دکمه توقف استفاده کن.")
+            .setContentText("میکروفون و سرویس تشخیص گفتار اندروید فعال‌اند؛ برای توقف از دکمه توقف استفاده کن.")
             .setContentIntent(openApp)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)
@@ -155,7 +155,6 @@ class MichaelWakeForegroundService : Service() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "fa-IR")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             }
             recognizer?.startListening(request)
