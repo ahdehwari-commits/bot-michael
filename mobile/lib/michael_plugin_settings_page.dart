@@ -17,6 +17,7 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
   Map<String, Object?> _values = <String, Object?>{};
   bool _loading = true;
   final Set<String> _saving = <String>{};
+  final Map<String, String> _drafts = <String, String>{};
   String? _error;
 
   @override
@@ -80,7 +81,12 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
         SnackBar(content: Text('ذخیره تنظیم ${field.label} ناموفق بود: $error')),
       );
     } finally {
-      if (mounted) setState(() => _saving.remove(key));
+      if (mounted) {
+        setState(() {
+          _saving.remove(key);
+          _drafts.remove(key);
+        });
+      }
     }
   }
 
@@ -171,10 +177,38 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
                 keyboardType: field.kind == 'number'
                     ? const TextInputType.numberWithOptions(decimal: true, signed: true)
                     : TextInputType.text,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'برای ذخیره، کلید انجام را بزن',
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: field.kind == 'number'
+                      ? 'عدد را وارد کن'
+                      : 'مقدار را وارد کن',
+                  suffixIcon: IconButton(
+                    tooltip: 'ذخیره تنظیم',
+                    onPressed: saving
+                        ? null
+                        : () {
+                            final raw = _drafts[key] ?? initial;
+                            final next = field.kind == 'number'
+                                ? num.tryParse(raw.trim())
+                                : raw;
+                            if (next == null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('عدد معتبر وارد کن.')),
+                              );
+                            } else {
+                              _save(pluginId, field, next);
+                            }
+                          },
+                    icon: saving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_outlined),
+                  ),
                 ),
+                onChanged: (raw) => _drafts[key] = raw,
                 onFieldSubmitted: (raw) {
                   final next = field.kind == 'number'
                       ? num.tryParse(raw.trim())
