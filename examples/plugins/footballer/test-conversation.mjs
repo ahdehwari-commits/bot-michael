@@ -31,6 +31,10 @@ const manifest=JSON.parse(fs.readFileSync(new URL("./manifest.json",import.meta.
 assert.equal(manifest.contributions.home[0].components[0].type,"badge");
 assert.equal(manifest.contributions.home[0].components[1].settingId,"training.level");
 assert.equal(manifest.contributions.home[0].components.at(-1).actionId,"training.summary.refresh");
+const matchCommand=manifest.contributions.commands.find(item=>item.id==="match.start");
+assert.ok(matchCommand.phrases.includes("فوتبالیست شو"));
+assert.ok(matchCommand.phrases.includes("ربات فوتبالیست شو"));
+assert.ok(!matchCommand.phrases.includes("توپ رو دنبال کن"));
 
 const expertContext=plugin.onContext({message:"برای تمرین فوتبال چه کنم؟"});assert.match(expertContext.context,/گرم‌کردن/);assert.equal(plugin.onContext({message:"سلام، حالت چطور است؟"}),null);
 let result=plugin.onCommand({commandId:"match.start"});
