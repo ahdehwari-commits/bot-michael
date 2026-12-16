@@ -128,12 +128,13 @@ class MichaelPluginHomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasDeclaredButtons = contribution.components.any((item) => item.type == 'button');
     return Material(
       color: const Color(0xFF0B1726),
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: enabled ? () => onAction(contribution.id) : null,
+        onTap: enabled && !hasDeclaredButtons ? () => onAction(contribution.id) : null,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
