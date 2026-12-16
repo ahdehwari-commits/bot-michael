@@ -248,7 +248,8 @@ globalThis.MichaelPlugin = Object.freeze({
   onHomeAction(input) {
     applyPluginSettings(input?.settings);
     if (input?.contributionId !== "training.summary" ||
-        input?.source !== "footballer.training.summary") return null;
+        input?.source !== "footballer.training.summary" ||
+        !["training.summary", "training.summary.refresh"].includes(input?.actionId)) return null;
     const summary = getHomeSummary({ level: trainingLevel });
     const plan = getTrainingPlan(trainingLevel);
     const drills = plan.drills.map((item, index) =>
