@@ -701,8 +701,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _transcript = text;
     });
     try {
-      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
-      final response = command == null ? await _askMichael(text) : await _handleParsedCommand(command);
+      final pluginConversationResponse = _pluginsReady ? await _pluginPlatform.handleConversationMessage(text) : null;
+      final command = pluginConversationResponse == null
+          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+          : null;
+      final response = pluginConversationResponse ??
+          (command == null ? await _askMichael(text) : await _handleParsedCommand(command));
       if (!mounted) return;
       _conversationHistory.addAll([
         {'role': 'user', 'content': text},
@@ -713,7 +717,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       setState(() {
         _answer = response;
-        _status = command == null ? _providerStatus() : 'فرمان مایکل / افزونه';
+        _status = command == null && pluginConversationResponse == null
+            ? _providerStatus()
+            : 'فرمان مایکل / افزونه';
       });
       final resumeWakeListening = _continuousEnabled;
       final speechTask = _speakAnswer(response);
