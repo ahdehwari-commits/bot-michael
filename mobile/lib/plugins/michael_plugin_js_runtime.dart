@@ -110,10 +110,12 @@ class MichaelPluginJsRuntime {
   Map<String, dynamic>? invokeSettingChanged({
     required String settingId,
     required Object value,
+    Map<String, dynamic> settings = const <String, dynamic>{},
   }) =>
       _invoke('onSettingChanged', {
         'settingId': settingId,
         'value': value,
+        'settings': settings,
         'context': {'locale': 'fa-IR', 'source': 'michael.settings'},
       });
 
