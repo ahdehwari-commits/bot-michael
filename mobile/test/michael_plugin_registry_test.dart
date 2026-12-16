@@ -27,6 +27,7 @@ const manifestJson = '''
   "entrypoint": "runtime/main.js",
   "permissions": ["camera.frames.read", "robot.intent.request"],
   "contributions": {
+    "context": [{"id":"soccer.expert-context","topics":["فوتبال","تمرین"],"description":"راهنمای تخصصی فوتبال"}],
     "commands": [{
       "id": "start-soccer",
       "phrases": ["فوتبالیست شو", "ربات فوتبالیست شو"],
@@ -53,6 +54,7 @@ void main() {
       final manifest = MichaelPluginManifest.decode(manifestJson);
       expect(manifest.id, 'com.michael.skills.soccer');
       expect(manifest.commands.single.skill, 'soccer.start');
+      expect(manifest.contextContributions.single.topics, contains('فوتبال'));
       expect(manifest.homeContributions.single.title, 'وضعیت فوتبال');
       expect(manifest.settingsContributions.single.label, 'رنگ توپ');
       expect(manifest.platforms['web'], MichaelPluginPlatformSupport.partial);
@@ -110,6 +112,7 @@ void main() {
       registry.setEnabled(manifest.id, true);
       expect(registry.resolveCommand('لطفا فوتبالیست شو')?.skill, 'soccer.start');
       expect(registry.homeContributions.single.id, 'soccer.status');
+      expect(registry.contextContributions.single.id, 'soccer.expert-context');
     });
 
     test('rejects duplicate ids, incompatible versions, builds and platforms', () {
