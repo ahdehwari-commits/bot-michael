@@ -1108,6 +1108,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                                         if (command.phrases.isNotEmpty)
                                           ActionChip(
                                             avatar: const Icon(Icons.bolt_rounded, size: 16),
+                                            tooltip: plugin.manifest.name,
                                             label: Text(command.phrases.first),
                                             onPressed: _busy ? null : () {
                                               _message.text = command.phrases.first;
@@ -1122,9 +1123,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                                 controller: _message,
                                 minLines: 1,
                                 maxLines: 3,
+                                textInputAction: TextInputAction.send,
+                                onSubmitted: (_) {
+                                  if (!_busy) _sendText();
+                                },
                                 decoration: const InputDecoration(
-                                  hintText: 'مثلاً مایکل، خودت را معرفی کن',
+                                  hintText: 'پیامت را بنویس؛ فرمان افزونه یا درخواست عادی...',
                                   border: OutlineInputBorder(),
+                                  prefixIcon: Icon(Icons.chat_bubble_outline),
                                 ),
                               ),
                               const SizedBox(height: 8),
