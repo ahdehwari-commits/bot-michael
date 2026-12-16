@@ -391,6 +391,26 @@ jobs:
           """
               root_gradle.write_text(content.rstrip() + "\n" + block)
           print(f"Aligned Android plugin compile SDK to API 36 in {root_gradle}")
+
+          # file_picker 8.x applies its own legacy Android Gradle plugin and
+          # does not receive the root plugins.withId override. Patch only the
+          # resolved package copy after pub get, before Gradle configures it.
+          pub_cache = Path.home() / ".pub-cache/hosted/pub.dev"
+          candidates = sorted(pub_cache.glob("file_picker-*/android/build.gradle"))
+          if not candidates:
+              raise SystemExit("Resolved file_picker Android Gradle script was not found")
+          for plugin_gradle in candidates:
+              plugin_content = plugin_gradle.read_text()
+              marker = "// MICHAEL_FILE_PICKER_COMPILE_SDK_36"
+              if marker not in plugin_content:
+                  plugin_content += """
+          // MICHAEL_FILE_PICKER_COMPILE_SDK_36
+          android {
+              compileSdkVersion 36
+          }
+          """
+                  plugin_gradle.write_text(plugin_content)
+              print(f"Aligned {plugin_gradle} to compileSdk 36")
           PY
 
       - name: Build compact ARM64 debug APK for Galaxy A55
