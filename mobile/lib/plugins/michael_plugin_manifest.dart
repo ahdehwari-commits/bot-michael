@@ -269,17 +269,22 @@ class MichaelPluginSettingContribution {
     if (kind != 'select' && options.isNotEmpty) {
       throw const FormatException('Only select settings may declare options.');
     }
-    final defaultValue = json['defaultValue'];
-    if (defaultValue != null) {
+    final declaredDefault = json['defaultValue'];
+    if (declaredDefault != null) {
       final valid = switch (kind) {
-        'toggle' => defaultValue is bool,
-        'text' => defaultValue is String && defaultValue.length <= 500,
-        'number' => defaultValue is num && defaultValue.isFinite,
-        'select' => defaultValue is String && options.contains(defaultValue),
+        'toggle' => declaredDefault is bool,
+        'text' => declaredDefault is String && declaredDefault.length <= 500,
+        'number' => declaredDefault is num && declaredDefault.isFinite,
+        'select' => declaredDefault is String && options.contains(declaredDefault),
         _ => false,
       };
       if (!valid) throw const FormatException('Plugin setting defaultValue does not match its kind.');
     }
+    final defaultValue = declaredDefault ?? switch (kind) {
+      'toggle' => false,
+      'select' => options.first,
+      _ => null,
+    };
     return MichaelPluginSettingContribution(
       id: _requiredString(json, 'id'),
       kind: kind,
