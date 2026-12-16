@@ -328,10 +328,11 @@ class MichaelPluginPlatform {
       return 'این افزونه نصب یا فعال نیست.';
     }
     try {
-      final result = runtime.invokeCommand(commandId, const {
-        'source': 'michael.voice',
-        'locale': 'fa-IR',
-      });
+      final result = runtime.invokeCommand(
+        commandId,
+        const {'source': 'michael.voice', 'locale': 'fa-IR'},
+        settings: await _pluginSettings(pluginId),
+      );
       await _persistConversationResult(pluginId, result);
       var finalResult = result;
       final rawRequests = result?['hardwareRequests'];
@@ -393,6 +394,7 @@ class MichaelPluginPlatform {
       final result = runtime.invokeHomeAction(
         contributionId: contribution.id,
         source: contribution.source,
+        settings: await _pluginSettings(plugin.manifest.id),
       );
       final message = result?['message'];
       if (message is! String || message.trim().isEmpty) {
@@ -457,9 +459,12 @@ class MichaelPluginPlatform {
     }
     final runtime = _runtimes[pluginId];
     if (runtime == null) throw StateError('موتور افزونه فعال نیست.');
+    final currentSettings = await _pluginSettings(pluginId);
+    currentSettings[settingId] = value;
     final result = runtime.invokeSettingChanged(
       settingId: settingId,
       value: value,
+      settings: currentSettings,
     );
     if (result != null && result['accepted'] == false) {
       final reason = result['message'];
@@ -485,6 +490,16 @@ class MichaelPluginPlatform {
     return message is String && message.trim().isNotEmpty
         ? (message.trim().length > 500 ? message.trim().substring(0, 500) : message.trim())
         : 'تنظیم «${setting.label}» ذخیره شد.';
+  }
+
+  Future<Map<String, dynamic>> _pluginSettings(String pluginId) async {
+    final all = await loadPluginSettings();
+    final prefix = '$pluginId::';
+    return <String, dynamic>{
+      for (final entry in all.entries)
+        if (entry.key.startsWith(prefix))
+          entry.key.substring(prefix.length): entry.value,
+    };
   }
 
   bool _isValidSettingValue(
@@ -554,7 +569,11 @@ class MichaelPluginPlatform {
       if (plugin == null || !plugin.enabled || runtime == null) {
         await _secureStorage.delete(key: _conversationStorageKey); return null;
       }
-      final result = runtime.invokeConversationMessage(message, Map<String, dynamic>.from(decoded['state'] as Map));
+      final result = runtime.invokeConversationMessage(
+        message,
+        Map<String, dynamic>.from(decoded['state'] as Map),
+        settings: await _pluginSettings(pluginId),
+      );
       if (result == null) return null;
       var finalResult = result;
       final rawRequests = result['hardwareRequests'];
@@ -714,8 +733,6 @@ class MichaelPluginPlatform {
     if (bPre == null) return -1;
     return aPre.compareTo(bPre);
   }
-
-  String _settingsStorageId(String pluginId) => 'michael.plugin.settings.$pluginId';
 
   String _enabledStorageId(String pluginId) => 'michael.plugin.enabled.$pluginId';
 
