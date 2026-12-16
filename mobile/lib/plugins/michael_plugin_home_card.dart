@@ -10,13 +10,20 @@ class MichaelPluginHomeCard extends StatelessWidget {
     required this.pluginName,
     required this.contribution,
     required this.onAction,
+    this.settings = const <String, Object?>{},
     this.enabled = true,
   });
 
   final String pluginName;
   final MichaelPluginHomeContribution contribution;
   final ValueChanged<String> onAction;
+  final Map<String, Object?> settings;
   final bool enabled;
+
+  String? _resolvedValue(MichaelPluginHomeComponent item) {
+    final dynamicValue = item.settingId == null ? null : settings[item.settingId];
+    return dynamicValue?.toString() ?? item.value;
+  }
 
   static const _accent = Color(0xFF62D7C4);
 
@@ -35,7 +42,7 @@ class MichaelPluginHomeCard extends StatelessWidget {
   Widget _component(MichaelPluginHomeComponent item) {
     switch (item.type) {
       case 'text':
-        return Text(item.text!, style: const TextStyle(color: Colors.white70, height: 1.45));
+        return Text(item.text ?? _resolvedValue(item) ?? '', style: const TextStyle(color: Colors.white70, height: 1.45));
       case 'metric':
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -46,7 +53,7 @@ class MichaelPluginHomeCard extends StatelessWidget {
           child: Row(
             children: [
               Expanded(child: Text(item.label!, style: const TextStyle(color: Colors.white60, fontSize: 12))),
-              Text(item.value!, style: const TextStyle(color: _accent, fontWeight: FontWeight.w700)),
+              Text(_resolvedValue(item) ?? '', style: const TextStyle(color: _accent, fontWeight: FontWeight.w700)),
             ],
           ),
         );
@@ -61,19 +68,20 @@ class MichaelPluginHomeCard extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              child: Text(item.text!, style: const TextStyle(color: _accent, fontSize: 11, fontWeight: FontWeight.w600)),
+              child: Text(item.text ?? _resolvedValue(item) ?? '', style: const TextStyle(color: _accent, fontSize: 11, fontWeight: FontWeight.w600)),
             ),
           ),
         );
       case 'progress':
-        final parsed = double.tryParse(item.value!) ?? 0;
+        final resolved = _resolvedValue(item) ?? '0';
+        final parsed = double.tryParse(resolved) ?? 0;
         final progress = (parsed / item.maxValue!).clamp(0.0, 1.0).toDouble().toDouble();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
               Expanded(child: Text(item.label!, style: const TextStyle(color: Colors.white70, fontSize: 12))),
-              Text(item.value!, style: const TextStyle(color: _accent, fontSize: 12)),
+              Text(resolved, style: const TextStyle(color: _accent, fontSize: 12)),
             ]),
             const SizedBox(height: 6),
             ClipRRect(
