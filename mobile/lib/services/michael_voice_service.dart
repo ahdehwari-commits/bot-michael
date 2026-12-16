@@ -268,16 +268,30 @@ class MichaelVoiceService {
     if (text.trim().isEmpty) return true;
     await initialize();
     Object? localError;
+    final preferredVoiceId = _localVoices.selectedVoiceId;
+    // Ganji always wins when installed; the user's saved choice is preserved
+    // and used only when Ganji is not installed.
+    final primaryVoiceId = await _localVoices.isInstalled('ganji')
+        ? 'ganji'
+        : preferredVoiceId;
     try {
-      final selectedId = _localVoices.selectedVoiceId;
-      if (!await _localVoices.isInstalled(selectedId)) {
-        throw Exception('مدل صدای محلی ${_localVoices.selectedVoiceName} نصب نیست.');
+      if (!await _localVoices.isInstalled(primaryVoiceId)) {
+        throw Exception('مدل صدای محلی ${_localVoices.voice(primaryVoiceId).name} نصب نیست.');
       }
-      _ttsStatus = 'در حال گفتار آفلاین فارسی با صدای ${_localVoices.selectedVoiceName}';
-      await _localVoices.speak(text);
-      _ttsStatus = 'گفتار آفلاین با صدای ${_localVoices.selectedVoiceName} کامل شد';
-      _lastEngineEvent = 'پخش محلی Sherpa-ONNX تأیید شد';
-      return true;
+      if (preferredVoiceId != primaryVoiceId) {
+        await _localVoices.selectVoice(primaryVoiceId);
+      }
+      try {
+        _ttsStatus = 'در حال گفتار آفلاین فارسی با صدای ${_localVoices.selectedVoiceName}';
+        await _localVoices.speak(text);
+        _ttsStatus = 'گفتار آفلاین با صدای ${_localVoices.selectedVoiceName} کامل شد';
+        _lastEngineEvent = 'پخش محلی Sherpa-ONNX تأیید شد';
+        return true;
+      } finally {
+        if (preferredVoiceId != primaryVoiceId) {
+          await _localVoices.selectVoice(preferredVoiceId);
+        }
+      }
     } catch (error) {
       localError = error;
       _ttsStatus = 'صدای محلی ناموفق بود؛ در حال تلاش Google TTS: $error';
@@ -297,8 +311,7 @@ class MichaelVoiceService {
     // Amir is an optional, downloadable offline fallback. It is never fetched
     // silently: the user installs it from voice settings before it is used.
     try {
-      final preferredVoiceId = _localVoices.selectedVoiceId;
-      if (preferredVoiceId != 'amir' &&
+      if (primaryVoiceId != 'amir' &&
           await _localVoices.isInstalled('amir')) {
         await _localVoices.selectVoice('amir');
         try {
