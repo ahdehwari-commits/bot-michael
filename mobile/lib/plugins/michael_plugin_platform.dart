@@ -127,6 +127,33 @@ class MichaelPluginPlatform {
     _ensureInitialized();
     final manifest = inspectPackage(packageBytes);
     final previous = _installed[manifest.id];
+    final previousSettings = previous == null
+        ? <String, dynamic>{}
+        : await _pluginSettings(manifest.id);
+    final previousConversationEncoded =
+        await _secureStorage.read(key: _conversationStorageKey);
+    Map<String, dynamic>? previousConversationState;
+    if (previousConversationEncoded != null) {
+      try {
+        final decoded = jsonDecode(previousConversationEncoded);
+        if (decoded is Map<String, dynamic> &&
+            decoded['pluginId'] == manifest.id &&
+            decoded['state'] is Map<String, dynamic>) {
+          previousConversationState =
+              Map<String, dynamic>.from(decoded['state'] as Map);
+        }
+      } catch (_) {
+        // Invalid stale state is not passed into an upgrade callback.
+      }
+    }
+    final allSecureValuesBeforeUpgrade = await _secureStorage.readAll();
+    final previousSettingStorage = <String, String>{};
+    final previousSettingPrefix = 'michael.plugin.setting.${manifest.id}.';
+    for (final entry in allSecureValuesBeforeUpgrade.entries) {
+      if (entry.key.startsWith(previousSettingPrefix)) {
+        previousSettingStorage[entry.key] = entry.value;
+      }
+    }
     final publisherStorageKey = _publisherKeyStorageId(
       manifest.publisherId,
       manifest.publisherKeyId,
@@ -195,6 +222,16 @@ class MichaelPluginPlatform {
           manifest: installed.manifest,
           packageDirectory: installed.directory,
         );
+        if (previous != null) {
+          await _migratePluginStateForUpgrade(
+            manifest: installed.manifest,
+            runtime: runtime,
+            fromVersion: previous.manifest.version,
+            oldSettings: previousSettings,
+            oldConversationState: previousConversationState,
+          );
+        }
+        await _restorePluginSettings(installed.manifest, runtime);
       }
       if (previous != null) {
         // Stop old code from holding hardware while the new signed version
@@ -264,6 +301,26 @@ class MichaelPluginPlatform {
       }
       if (pinnedPublisherKey == null) {
         await _secureStorage.delete(key: publisherStorageKey);
+      }
+      // A rejected migration must leave the old plugin's settings and active
+      // conversation exactly as they were before the update attempt.
+      final currentSecureValues = await _secureStorage.readAll();
+      for (final key in currentSecureValues.keys) {
+        if (key.startsWith(previousSettingPrefix) &&
+            !previousSettingStorage.containsKey(key)) {
+          await _secureStorage.delete(key: key);
+        }
+      }
+      for (final entry in previousSettingStorage.entries) {
+        await _secureStorage.write(key: entry.key, value: entry.value);
+      }
+      if (previousConversationEncoded == null) {
+        await _secureStorage.delete(key: _conversationStorageKey);
+      } else {
+        await _secureStorage.write(
+          key: _conversationStorageKey,
+          value: previousConversationEncoded,
+        );
       }
       await _installer.uninstall(manifest.id, manifest.version);
       rethrow;
@@ -531,6 +588,76 @@ class MichaelPluginPlatform {
     return message is String && message.trim().isNotEmpty
         ? (message.trim().length > 500 ? message.trim().substring(0, 500) : message.trim())
         : 'تنظیم «${setting.label}» ذخیره شد.';
+  }
+
+  Future<void> _migratePluginStateForUpgrade({
+    required MichaelPluginManifest manifest,
+    required MichaelPluginJsRuntime runtime,
+    required String fromVersion,
+    required Map<String, dynamic> oldSettings,
+    Map<String, dynamic>? oldConversationState,
+  }) async {
+    final result = runtime.invokeUpgrade(
+      fromVersion: fromVersion,
+      toVersion: manifest.version,
+      settings: oldSettings,
+      conversationState: oldConversationState,
+    );
+    final migratedSettings = <String, dynamic>{...oldSettings};
+    if (result != null && result.containsKey('settings')) {
+      final rawSettings = result['settings'];
+      if (rawSettings is! Map<String, dynamic>) {
+        throw const FormatException('Upgrade settings migration must return a JSON object.');
+      }
+      migratedSettings
+        ..clear()
+        ..addAll(rawSettings);
+    }
+
+    final declaredSettings = <String, MichaelPluginSettingContribution>{
+      for (final setting in manifest.settingsContributions) setting.id: setting,
+    };
+    for (final entry in migratedSettings.entries) {
+      final setting = declaredSettings[entry.key];
+      if (setting == null) {
+        throw FormatException('Upgrade returned an undeclared setting: ${entry.key}');
+      }
+      if (!_isValidSettingValue(setting, entry.value)) {
+        throw FormatException('Upgrade returned an invalid value for setting: ${entry.key}');
+      }
+    }
+
+    // Remove retired setting IDs and persist only values declared by the new
+    // signed manifest. Stable IDs retain their values automatically.
+    final oldStored = await _secureStorage.readAll();
+    final prefix = 'michael.plugin.setting.${manifest.id}.';
+    for (final key in oldStored.keys) {
+      if (key.startsWith(prefix)) await _secureStorage.delete(key: key);
+    }
+    for (final setting in manifest.settingsContributions) {
+      final value = migratedSettings[setting.id];
+      if (value == null) continue;
+      await _secureStorage.write(
+        key: _settingStorageKey(manifest.id, setting.id),
+        value: jsonEncode(value),
+      );
+    }
+
+    if (result != null && result.containsKey('conversationState')) {
+      final rawState = result['conversationState'];
+      if (rawState == null) {
+        await _secureStorage.delete(key: _conversationStorageKey);
+      } else {
+        if (rawState is! Map<String, dynamic>) {
+          throw const FormatException('Upgrade conversationState must be a JSON object or null.');
+        }
+        final encoded = jsonEncode({'pluginId': manifest.id, 'state': rawState});
+        if (utf8.encode(encoded).length > 16 * 1024) {
+          throw const FormatException('Migrated plugin conversation state exceeds 16 KB.');
+        }
+        await _secureStorage.write(key: _conversationStorageKey, value: encoded);
+      }
+    }
   }
 
   Future<Map<String, dynamic>> _pluginSettings(String pluginId) async {
