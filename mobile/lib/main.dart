@@ -94,6 +94,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   );
   bool _pluginsReady = false;
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
+  final Map<String, Object?> _pluginSettingValues = <String, Object?>{};
+  final Set<String> _savingPluginSettings = <String>{};
   final TextEditingController _message = TextEditingController();
   final TextEditingController _memoryKey = TextEditingController();
   bool _memoryConnected = false;
@@ -357,8 +359,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   Future<void> _initializePlugins() async {
     try {
       await _pluginPlatform.initialize();
+      final settings = await _pluginPlatform.loadPluginSettings();
       if (!mounted) return;
       setState(() {
+        _pluginSettingValues
+          ..clear()
+          ..addAll(settings);
         _pluginsReady = true;
         _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه بارگذاری شد';
       });
@@ -793,6 +799,166 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     }
   }
 
+  Future<void> _savePluginSetting({
+    required String pluginId,
+    required String settingId,
+    required Object value,
+  }) async {
+    final key = '$pluginId::$settingId';
+    if (_savingPluginSettings.contains(key)) return;
+    setState(() => _savingPluginSettings.add(key));
+    try {
+      final message = await _pluginPlatform.updatePluginSetting(
+        pluginId: pluginId,
+        settingId: settingId,
+        value: value,
+      );
+      final values = await _pluginPlatform.loadPluginSettings();
+      if (!mounted) return;
+      setState(() {
+        _pluginSettingValues
+          ..clear()
+          ..addAll(values);
+        _status = message;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تنظیم ذخیره نشد: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingPluginSettings.remove(key));
+    }
+  }
+
+  Widget _pluginSettingsPanel() {
+    final plugins = _pluginPlatform.plugins
+        .where((plugin) => plugin.enabled &&
+            plugin.manifest.settingsContributions.isNotEmpty)
+        .toList(growable: false);
+    if (plugins.isEmpty) return const SizedBox.shrink();
+    return _panel(
+      'تنظیمات زنده افزونه‌ها',
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'هر افزونه تنظیمات خودش را به همین محیط اضافه می‌کند؛ تغییرات پس از تأیید افزونه ذخیره می‌شوند.',
+            style: TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          ...plugins.map((plugin) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B1523),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFF26364B)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    const Icon(Icons.extension_rounded, color: Color(0xFF62D7C4), size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(plugin.manifest.name, style: const TextStyle(fontWeight: FontWeight.w700))),
+                    Text('v${plugin.manifest.version}', style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                  ]),
+                  const SizedBox(height: 8),
+                  ...plugin.manifest.settingsContributions.map((setting) {
+                    final key = '${plugin.manifest.id}::${setting.id}';
+                    final value = _pluginSettingValues.containsKey(key)
+                        ? _pluginSettingValues[key]
+                        : setting.defaultValue;
+                    final saving = _savingPluginSettings.contains(key);
+                    final description = setting.description;
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (description != null && description.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text(description, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                            ),
+                          if (setting.kind == 'toggle')
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              value: value is bool ? value : false,
+                              onChanged: saving ? null : (next) => _savePluginSetting(
+                                pluginId: plugin.manifest.id,
+                                settingId: setting.id,
+                                value: next,
+                              ),
+                              title: Text(setting.label),
+                              secondary: saving
+                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : const Icon(Icons.tune_rounded),
+                            )
+                          else if (setting.kind == 'select')
+                            DropdownButtonFormField<String>(
+                              value: value is String && setting.options.contains(value) ? value : null,
+                              isExpanded: true,
+                              decoration: InputDecoration(labelText: setting.label, isDense: true),
+                              items: setting.options.map((option) => DropdownMenuItem(
+                                value: option,
+                                child: Text(option, overflow: TextOverflow.ellipsis),
+                              )).toList(growable: false),
+                              onChanged: saving ? null : (next) {
+                                if (next != null) _savePluginSetting(
+                                  pluginId: plugin.manifest.id,
+                                  settingId: setting.id,
+                                  value: next,
+                                );
+                              },
+                            )
+                          else
+                            TextFormField(
+                              key: ValueKey('${plugin.manifest.id}::${setting.id}::${value ?? ''}'),
+                              initialValue: value?.toString() ?? '',
+                              enabled: !saving,
+                              keyboardType: setting.kind == 'number'
+                                  ? const TextInputType.numberWithOptions(decimal: true, signed: true)
+                                  : TextInputType.text,
+                              decoration: InputDecoration(
+                                labelText: setting.label,
+                                suffixIcon: IconButton(
+                                  tooltip: 'ذخیره',
+                                  onPressed: saving ? null : () {},
+                                  icon: saving
+                                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                      : const Icon(Icons.check_circle_outline),
+                                ),
+                              ),
+                              onFieldSubmitted: (text) {
+                                final parsed = setting.kind == 'number'
+                                    ? num.tryParse(text.trim())
+                                    : text;
+                                if (parsed != null) _savePluginSetting(
+                                  pluginId: plugin.manifest.id,
+                                  settingId: setting.id,
+                                  value: parsed,
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          )),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -821,9 +987,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 await Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => MichaelPluginManagerPage(platform: _pluginPlatform),
                 ));
-                if (mounted) setState(() {
-                  _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه نصب‌شده';
-                });
+                if (mounted) {
+                  final settings = await _pluginPlatform.loadPluginSettings();
+                  setState(() {
+                    _pluginSettingValues
+                      ..clear()
+                      ..addAll(settings);
+                    _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه نصب‌شده';
+                  });
+                }
               },
             ),
             IconButton(
@@ -870,23 +1042,81 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 ),
               ),
             ),
-            if (_pluginsReady && _pluginPlatform.registry.homeContributions.isNotEmpty) ...[
+            if (_pluginsReady && _pluginPlatform.plugins.any((plugin) =>
+                plugin.enabled && plugin.manifest.homeContributions.isNotEmpty)) ...[
               const SizedBox(height: 12),
               _panel(
-                'ابزارهای افزونه در صفحه اصلی',
+                'فضای کاری افزونه‌ها',
                 Column(
-                  children: _pluginPlatform.registry.homeContributions.map((item) {
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.extension_outlined, color: Color(0xFF62D7C4)),
-                      title: Text(item.title),
-                      subtitle: Text(item.source),
-                      trailing: const Icon(Icons.play_arrow_rounded),
-                      onTap: _busy ? null : () => _runPluginHomeContribution(item.id),
-                    );
-                  }).toList(growable: false),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'قابلیت‌های نصب‌شده مستقیماً به محیط مایکل اضافه می‌شوند؛ بدون رفتن به تب جداگانه.',
+                      style: TextStyle(color: Colors.white60, fontSize: 12),
+                    ),
+                    const SizedBox(height: 12),
+                    LayoutBuilder(builder: (context, constraints) {
+                      final width = constraints.maxWidth >= 520
+                          ? (constraints.maxWidth - 10) / 2
+                          : constraints.maxWidth;
+                      final cards = <Widget>[];
+                      for (final plugin in _pluginPlatform.plugins.where((item) =>
+                          item.enabled && item.manifest.homeContributions.isNotEmpty)) {
+                        for (final item in plugin.manifest.homeContributions) {
+                          cards.add(SizedBox(
+                            width: width,
+                            child: Material(
+                              color: const Color(0xFF0B1726),
+                              borderRadius: BorderRadius.circular(18),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(18),
+                                onTap: _busy ? null : () => _runPluginHomeContribution(item.id),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(children: [
+                                        Container(
+                                          width: 38,
+                                          height: 38,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF62D7C4).withOpacity(0.12),
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          child: const Icon(Icons.extension_rounded, color: Color(0xFF62D7C4)),
+                                        ),
+                                        const Spacer(),
+                                        const Icon(Icons.north_west_rounded, color: Colors.white38, size: 18),
+                                      ]),
+                                      const SizedBox(height: 12),
+                                      Text(item.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                      const SizedBox(height: 4),
+                                      Text(plugin.manifest.name, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                                      const SizedBox(height: 10),
+                                      const Row(children: [
+                                        Text('اجرا در مایکل', style: TextStyle(color: Color(0xFF62D7C4), fontSize: 12, fontWeight: FontWeight.w600)),
+                                        SizedBox(width: 5),
+                                        Icon(Icons.play_circle_outline, size: 16, color: Color(0xFF62D7C4)),
+                                      ]),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ));
+                        }
+                      }
+                      return Wrap(spacing: 10, runSpacing: 10, children: cards);
+                    }),
+                  ],
                 ),
               ),
+            ],
+            if (_pluginsReady && _pluginPlatform.plugins.any((plugin) =>
+                plugin.enabled && plugin.manifest.settingsContributions.isNotEmpty)) ...[
+              const SizedBox(height: 12),
+              _pluginSettingsPanel(),
             ],
             const SizedBox(height: 12),
             _panel(
