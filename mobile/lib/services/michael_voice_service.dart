@@ -48,9 +48,9 @@ class MichaelVoiceService {
   Future<void> initialize() => _initialization ??= _configureSpeech();
 
   Future<void> _configureSpeech() async {
-    // Load the user's persisted local voice before the first fallback decision.
-    await _localVoices.initialize();
     try {
+      // Load the persisted local voice before the first fallback decision.
+      await _localVoices.initialize();
       if (Platform.isAndroid) {
         await _tts.awaitSpeakCompletion(false);
       } else if (Platform.isIOS) {
@@ -266,8 +266,11 @@ class MichaelVoiceService {
   /// If both fail, keep the text conversation alive without cloud audio.
   Future<bool> speakWithFallback(String text) async {
     if (text.trim().isEmpty) return true;
+    await initialize();
+    Object? localError;
     try {
-      if (!await _localVoices.isInstalled(_localVoices.selectedVoiceId)) {
+      final selectedId = _localVoices.selectedVoiceId;
+      if (!await _localVoices.isInstalled(selectedId)) {
         throw Exception('مدل صدای محلی ${_localVoices.selectedVoiceName} نصب نیست.');
       }
       _ttsStatus = 'در حال گفتار آفلاین فارسی با صدای ${_localVoices.selectedVoiceName}';
@@ -275,20 +278,43 @@ class MichaelVoiceService {
       _ttsStatus = 'گفتار آفلاین با صدای ${_localVoices.selectedVoiceName} کامل شد';
       _lastEngineEvent = 'پخش محلی Sherpa-ONNX تأیید شد';
       return true;
-    } catch (localError) {
-      _ttsStatus = 'صدای محلی ناموفق بود؛ در حال انتقال به Google TTS: $localError';
-      try {
-        await initialize();
-        await _speakWithGoogleTts(text);
-        _ttsStatus = 'پخش با موتور Google TTS موفق بود';
-        _lastEngineEvent = 'سوییچ از صدای محلی به Google TTS تأیید شد';
-        return true;
-      } catch (googleError) {
-        _ttsStatus = 'صدای محلی و Google TTS هر دو ناموفق بودند؛ مکالمه متنی ادامه می‌یابد. خطای محلی: $localError ؛ خطای Google: $googleError';
-        _lastEngineEvent = 'هر دو مسیر صدای محلی و Google TTS ناموفق شدند';
-        return false;
-      }
+    } catch (error) {
+      localError = error;
+      _ttsStatus = 'صدای محلی ناموفق بود؛ در حال تلاش Google TTS: $error';
     }
+
+    Object? googleError;
+    try {
+      // Do not cache failures: Google is retried independently for every reply.
+      await _speakWithGoogleTts(text);
+      _ttsStatus = 'پخش با موتور Google TTS موفق بود';
+      _lastEngineEvent = 'سوییچ از صدای محلی به Google TTS تأیید شد';
+      return true;
+    } catch (error) {
+      googleError = error;
+    }
+
+    // Amir is an optional, downloadable offline fallback. It is never fetched
+    // silently: the user installs it from voice settings before it is used.
+    try {
+      if (_localVoices.selectedVoiceId != 'amir' &&
+          await _localVoices.isInstalled('amir')) {
+        await _localVoices.selectVoice('amir');
+        _ttsStatus = 'Google TTS ناموفق بود؛ در حال استفاده از صدای محلی Amir';
+        await _localVoices.speak(text);
+        _ttsStatus = 'پخش آفلاین با صدای Amir موفق بود';
+        _lastEngineEvent = 'سوییچ اضطراری به مدل محلی Amir تأیید شد';
+        return true;
+      }
+    } catch (amirError) {
+      _ttsStatus = 'Ganji/صدای انتخابی، Google و Amir ناموفق بودند. خطای محلی: $localError ؛ خطای Google: $googleError ؛ خطای Amir: $amirError';
+      _lastEngineEvent = 'تمام مسیرهای گفتار ناموفق شدند';
+      return false;
+    }
+
+    _ttsStatus = 'صدای محلی و Google TTS ناموفق بودند و مدل Amir نصب نیست؛ مکالمه متنی ادامه می‌یابد. خطای محلی: $localError ؛ خطای Google: $googleError';
+    _lastEngineEvent = 'صدای محلی و Google TTS ناموفق شدند؛ Amir نصب نشده است';
+    return false;
   }
 
   Future<void> startListening() async {
