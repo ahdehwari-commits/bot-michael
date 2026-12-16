@@ -741,17 +741,19 @@ class MichaelPluginPlatform {
     }
     await _runtimes.remove(pluginId)?.dispose();
     registry.unregister(pluginId);
-    await _installer.uninstall(pluginId, plugin.manifest.version);
+    final pluginDirectory = Directory('${_root.path}/plugins/$pluginId');
+    if (await pluginDirectory.exists()) {
+      // Remove every retained version, including rollback packages, so an
+      // uninstall cannot silently resurrect an older release at next startup.
+      await pluginDirectory.delete(recursive: true);
+    }
     _installed.remove(pluginId);
     await _secureStorage.delete(key: _enabledStorageId(pluginId));
+    final storedValues = await _secureStorage.readAll();
     final settingPrefix = 'michael.plugin.setting.$pluginId.';
-    final storedValues = await _secureStorage.readAll();
-    for (final key in storedValues.keys.where((key) => key.startsWith(settingPrefix))) {
-      await _secureStorage.delete(key: key);
-    }
-    final storedValues = await _secureStorage.readAll();
     for (final key in storedValues.keys) {
-      if (key.startsWith('michael.plugin.setting.$pluginId.')) {
+      if (key.startsWith(settingPrefix) ||
+          key == 'michael.plugin.settings.$pluginId') {
         await _secureStorage.delete(key: key);
       }
     }
