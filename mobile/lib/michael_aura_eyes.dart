@@ -110,7 +110,7 @@ class _MichaelFacePainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = color.withOpacity((opacity + 0.25).clamp(0.0, 1.0).toDouble())
+        ..color = color.withOpacity((opacity + 0.25).clamp(0.0, 1.0))
         ..style = PaintingStyle.stroke
         ..strokeWidth = math.max(1.0, width * 0.42)
         ..strokeCap = StrokeCap.round
