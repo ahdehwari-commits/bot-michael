@@ -97,6 +97,7 @@ void main() {
 
     registry.setEnabled(manifest.id, true);
     expect(registry.resolveCommand('شروع مسابقه')?.commandId, 'match.start');
+    expect(registry.resolveCommand('فوتبالیست شو')?.commandId, 'match.start');
     expect(
       registry.resolveCommand('لطفا تمرین فوتبال را شروع کن')?.skill,
       'footballer.training.start',
