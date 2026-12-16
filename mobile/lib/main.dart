@@ -1119,28 +1119,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                                 ),
                                 const SizedBox(height: 12),
                               ],
-                              TextField(
-                                controller: _message,
-                                minLines: 1,
-                                maxLines: 3,
-                                textInputAction: TextInputAction.send,
-                                onSubmitted: (_) {
-                                  if (!_busy) _sendText();
-                                },
-                                decoration: const InputDecoration(
-                                  hintText: 'پیامت را بنویس؛ فرمان افزونه یا درخواست عادی...',
-                                  border: OutlineInputBorder(),
-                                  prefixIcon: Icon(Icons.chat_bubble_outline),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: FilledButton.icon(
-                                  onPressed: _busy ? null : _sendText,
-                                  icon: const Icon(Icons.send),
-                                  label: const Text('ارسال به هوش'),
-                                ),
+                              const Text(
+                                'پیام را از نوار پایین بفرست؛ فرمان‌های افزونه در همین گفت‌وگو اجرا می‌شوند.',
+                                style: TextStyle(color: Colors.white54, fontSize: 12),
                               ),
                             ],
                           ),
@@ -1479,6 +1460,48 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               ),
             ),
           ],
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            decoration: const BoxDecoration(
+              color: Color(0xFF0B1422),
+              border: Border(top: BorderSide(color: Color(0xFF26364B))),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _message,
+                    minLines: 1,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) {
+                      if (!_busy) _sendText();
+                    },
+                    decoration: const InputDecoration(
+                      hintText: 'پیام یا فرمان افزونه...',
+                      prefixIcon: Icon(Icons.chat_bubble_outline),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  tooltip: 'ارسال پیام',
+                  onPressed: _busy ? null : _sendText,
+                  icon: _busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send_rounded),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
