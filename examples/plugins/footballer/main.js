@@ -1,5 +1,5 @@
 /*
- * Michael Footballer Coach — plugin logic sample v0.1.0
+ * Michael Footballer Coach — plugin logic sample v0.3.0
  *
  * Pure functions only. No direct camera, microphone, sensor, network,
  * filesystem, Bluetooth, or robot access. The future Michael sandbox must
