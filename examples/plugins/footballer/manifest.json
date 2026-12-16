@@ -78,6 +78,9 @@
         "id": "training.summary",
         "kind": "summary",
         "title": "تمرین فوتبال",
+        "description": "برنامه تمرینی شخصی‌سازی‌شده بر اساس سطح انتخابی در تنظیمات همین افزونه.",
+        "icon": "sports_soccer",
+        "actionLabel": "نمایش برنامه تمرین",
         "source": "footballer.training.summary"
       }
     ],
