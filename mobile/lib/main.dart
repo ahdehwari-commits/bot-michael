@@ -1080,6 +1080,65 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
           children: [
             _heroPanel(),
             const SizedBox(height: 14),
+            const SizedBox(height: 12),
+            _panel(
+                          'گفت‌وگوی متنی با هوش',
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _conversationBubbles(),
+                              const SizedBox(height: 12),
+                              if (_pluginsReady && _pluginPlatform.plugins.any((plugin) =>
+                                  plugin.enabled && plugin.manifest.commands.isNotEmpty)) ...[
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Text(
+                                    'فرمان‌های آماده افزونه‌ها',
+                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white60),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 7,
+                                  runSpacing: 7,
+                                  children: [
+                                    for (final plugin in _pluginPlatform.plugins.where((item) =>
+                                        item.enabled && item.manifest.commands.isNotEmpty))
+                                      for (final command in plugin.manifest.commands)
+                                        if (command.phrases.isNotEmpty)
+                                          ActionChip(
+                                            avatar: const Icon(Icons.bolt_rounded, size: 16),
+                                            label: Text(command.phrases.first),
+                                            onPressed: _busy ? null : () {
+                                              _message.text = command.phrases.first;
+                                              _sendText();
+                                            },
+                                          ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              TextField(
+                                controller: _message,
+                                minLines: 1,
+                                maxLines: 3,
+                                decoration: const InputDecoration(
+                                  hintText: 'مثلاً مایکل، خودت را معرفی کن',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: FilledButton.icon(
+                                  onPressed: _busy ? null : _sendText,
+                                  icon: const Icon(Icons.send),
+                                  label: const Text('ارسال به هوش'),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
             _panel(
               'افزونه‌های مایکل',
               ListTile(
@@ -1406,65 +1465,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 ],
               ),
             ),
-            const SizedBox(height: 10),
-            _panel(
-              'گفت‌وگوی متنی با هوش',
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _conversationBubbles(),
-                  const SizedBox(height: 12),
-                  if (_pluginsReady && _pluginPlatform.plugins.any((plugin) =>
-                      plugin.enabled && plugin.manifest.commands.isNotEmpty)) ...[
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        'فرمان‌های آماده افزونه‌ها',
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white60),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: [
-                        for (final plugin in _pluginPlatform.plugins.where((item) =>
-                            item.enabled && item.manifest.commands.isNotEmpty))
-                          for (final command in plugin.manifest.commands)
-                            if (command.phrases.isNotEmpty)
-                              ActionChip(
-                                avatar: const Icon(Icons.bolt_rounded, size: 16),
-                                label: Text(command.phrases.first),
-                                onPressed: _busy ? null : () {
-                                  _message.text = command.phrases.first;
-                                  _sendText();
-                                },
-                              ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  TextField(
-                    controller: _message,
-                    minLines: 1,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      hintText: 'مثلاً مایکل، خودت را معرفی کن',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FilledButton.icon(
-                      onPressed: _busy ? null : _sendText,
-                      icon: const Icon(Icons.send),
-                      label: const Text('ارسال به هوش'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ,
             const SizedBox(height: 10),
             _panel(
               'ایمنی سخت‌افزار',
