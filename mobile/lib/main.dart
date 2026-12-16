@@ -1216,13 +1216,20 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             Row(
               children: [
                 Container(
-                  width: 88,
-                  height: 62,
-                  padding: const EdgeInsets.all(5),
+                  width: 148,
+                  height: 104,
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF62D7C4).withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFF62D7C4).withOpacity(0.35)),
+                    color: const Color(0xFF020A12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFF00DFF5).withOpacity(0.62)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x4400DFF5),
+                        blurRadius: 18,
+                        spreadRadius: 1,
+                      ),
+                    ],
                   ),
                   child: MichaelAuraEyes(
                     enabled: _auraEyesEnabled,
