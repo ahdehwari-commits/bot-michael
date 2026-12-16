@@ -22,11 +22,12 @@ class MichaelPluginHomeCard extends StatelessWidget {
 
   IconData _icon(String value) => switch (value) {
         'sports_soccer' => Icons.sports_soccer_rounded,
-        'fitness' => Icons.fitness_center_rounded,
-        'analytics' => Icons.analytics_outlined,
-        'camera' => Icons.camera_alt_outlined,
+        'fitness_center' => Icons.fitness_center_rounded,
+        'insights' => Icons.insights_rounded,
+        'camera_alt' => Icons.camera_alt_outlined,
         'robot' => Icons.smart_toy_outlined,
         'settings' => Icons.tune_rounded,
+        'school' => Icons.school_rounded,
         'extension' => Icons.extension_rounded,
         _ => Icons.extension_rounded,
       };
@@ -165,7 +166,7 @@ class MichaelPluginHomeCard extends StatelessWidget {
               ] else ...[
                 const SizedBox(height: 12),
                 const Row(children: [
-                  Text('باز کردن در محیط اصلی مایکل', style: TextStyle(color: _accent, fontSize: 12, fontWeight: FontWeight.w600)),
+                  Text(contribution.actionLabel, style: TextStyle(color: _accent, fontSize: 12, fontWeight: FontWeight.w600)),
                   SizedBox(width: 5),
                   Icon(Icons.play_circle_outline, size: 16, color: _accent),
                 ]),
