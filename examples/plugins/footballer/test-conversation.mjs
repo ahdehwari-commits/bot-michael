@@ -22,6 +22,7 @@ assert.equal(plugin.onHomeAction({contributionId:"unknown",source:"unknown",acti
 assert.equal(plugin.onHomeAction({contributionId:"training.summary",source:"footballer.training.summary",actionId:"not-declared"}),null);
 const manifest=JSON.parse(fs.readFileSync(new URL("./manifest.json",import.meta.url),"utf8"));
 assert.equal(manifest.contributions.home[0].components[0].type,"badge");
+assert.equal(manifest.contributions.home[0].components[1].settingId,"training.level");
 assert.equal(manifest.contributions.home[0].components.at(-1).actionId,"training.summary.refresh");
 
 const expertContext=plugin.onContext({message:"برای تمرین فوتبال چه کنم؟"});assert.match(expertContext.context,/گرم‌کردن/);assert.equal(plugin.onContext({message:"سلام، حالت چطور است؟"}),null);
