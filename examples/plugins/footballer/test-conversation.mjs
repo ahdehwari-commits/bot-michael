@@ -14,11 +14,15 @@ assert.equal(settingUpdate.accepted,true);
 assert.equal(settingUpdate.value,"متوسط");
 assert.equal(plugin.onSettingChanged({settingId:"training.level",value:"خارجی"}).accepted,false);
 
-const homeSummary=plugin.onHomeAction({contributionId:"training.summary",source:"footballer.training.summary"});
+const homeSummary=plugin.onHomeAction({contributionId:"training.summary",source:"footballer.training.summary",actionId:"training.summary"});
 assert.match(homeSummary.message,/تمرین فوتبال/);
 assert.match(homeSummary.message,/گرم‌کردن/);
 assert.match(homeSummary.message,/سطح: متوسط/);
-assert.equal(plugin.onHomeAction({contributionId:"unknown",source:"unknown"}),null);
+assert.equal(plugin.onHomeAction({contributionId:"unknown",source:"unknown",actionId:"unknown"}),null);
+assert.equal(plugin.onHomeAction({contributionId:"training.summary",source:"footballer.training.summary",actionId:"not-declared"}),null);
+const manifest=JSON.parse(fs.readFileSync(new URL("./manifest.json",import.meta.url),"utf8"));
+assert.equal(manifest.contributions.home[0].components[0].type,"badge");
+assert.equal(manifest.contributions.home[0].components.at(-1).actionId,"training.summary.refresh");
 
 const expertContext=plugin.onContext({message:"برای تمرین فوتبال چه کنم؟"});assert.match(expertContext.context,/گرم‌کردن/);assert.equal(plugin.onContext({message:"سلام، حالت چطور است؟"}),null);
 let result=plugin.onCommand({commandId:"match.start"});
