@@ -30,7 +30,7 @@ void main() {
     expect(find.text('۳ سطح'), findsOneWidget);
     await tester.tap(find.text('به‌روزرسانی برنامه تمرین'));
     await tester.pump();
-    expect(selectedAction, 'training.summary');
+    expect(selectedAction, 'training.summary.refresh');
   });
 
   test('Footballer Coach example manifest parses and registers safely', () async {
