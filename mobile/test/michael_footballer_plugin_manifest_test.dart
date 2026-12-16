@@ -15,7 +15,8 @@ void main() {
 
     expect(manifest.id, 'org.michael.plugins.footballer');
     expect(manifest.name, 'مربی فوتبالیست');
-    expect(manifest.commands, hasLength(2));
+    expect(manifest.commands, hasLength(3));
+    expect(manifest.contextContributions.single.id, 'footballer.expert-context');
     expect(manifest.homeContributions.single.id, 'training.summary');
     expect(manifest.settingsContributions, hasLength(2));
     expect(manifest.hardware.requiredCapabilities, isEmpty);
@@ -26,11 +27,12 @@ void main() {
 
     final registry = MichaelPluginRegistry(
       hostVersion: '0.3.0',
-      hostApiVersion: '1.0.0',
+      hostApiVersion: '1.1.0',
       platform: 'android',
     );
     registry.register(manifest);
     expect(registry.resolveCommand('تمرین فوتبال را شروع کن'), isNull);
+    expect(registry.resolveCommand('شروع مسابقه')?.commandId, 'match.start');
 
     registry.setEnabled(manifest.id, true);
     expect(
