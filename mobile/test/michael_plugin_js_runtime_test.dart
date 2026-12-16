@@ -195,6 +195,31 @@ void main() {
     );
   }, skip: mobileRuntimeOnly);
 
+  test('invokes signed plugin upgrade migration callback', () async {
+    await writeScript('''
+      globalThis.MichaelPlugin = {
+        onUpgrade(input) {
+          if (input.fromVersion !== '1.0.0' || input.toVersion !== '2.0.0') {
+            throw new Error('wrong version transition');
+          }
+          return {
+            settings: { 'training.level': 'پیشرفته' },
+            conversationState: { step: 'review', migrated: true }
+          };
+        }
+      };
+    ''');
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    final result = runtime.invokeUpgrade(
+      fromVersion: '1.0.0',
+      toVersion: '2.0.0',
+      settings: const {'training.level': 'متوسط'},
+      conversationState: const {'step': 'setup'},
+    );
+    expect((result?['settings'] as Map)['training.level'], 'پیشرفته');
+    expect((result?['conversationState'] as Map)['migrated'], isTrue);
+  }, skip: mobileRuntimeOnly);
+
   test('invokes plugin-owned conversation callback with host state', () async {
     await writeScript('''
       globalThis.MichaelPlugin = {
