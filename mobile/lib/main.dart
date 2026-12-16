@@ -851,7 +851,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         _answer = response;
         _status = 'پاسخ ابزار افزونه در مکالمه اصلی آماده شد';
       });
-      await _speakAnswer(response);
+      final resumeWakeListening = _continuousEnabled;
+      final speechTask = _speakAnswer(response);
+      if (resumeWakeListening) {
+        unawaited(speechTask.whenComplete(() {
+          if (mounted && _continuousEnabled) {
+            _scheduleContinuousRestart(delay: const Duration(milliseconds: 700));
+          }
+        }));
+      } else {
+        unawaited(speechTask);
+      }
     } catch (error) {
       if (mounted) setState(() => _status = 'اجرای ابزار افزونه ناموفق بود: $error');
     } finally {
