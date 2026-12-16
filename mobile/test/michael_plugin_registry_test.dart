@@ -25,7 +25,7 @@ const manifestJson = '''
     }
   },
   "entrypoint": "runtime/main.js",
-  "permissions": ["camera.frames.read", "robot.intent.request"],
+  "permissions": ["camera.frames.read", "robot.intent.request", "voice.registerCommand", "home.registerWidget", "settings.registerField"],
   "contributions": {
     "context": [{"id":"soccer.expert-context","topics":["فوتبال","تمرین"],"description":"راهنمای تخصصی فوتبال"}],
     "commands": [{
