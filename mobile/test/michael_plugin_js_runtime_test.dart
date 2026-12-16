@@ -147,6 +147,25 @@ void main() {
     expect(result?['context'], 'راهنمای فوتبال: تمرین فوتبال');
   }, skip: mobileRuntimeOnly);
 
+  test('invokes declared home contribution callback through the host', () async {
+    await writeScript('''
+      globalThis.MichaelPlugin = {
+        onHomeAction(input) {
+          return {message: input.contributionId + '|' + input.source};
+        }
+      };
+    ''');
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    final result = runtime.invokeHomeAction(
+      contributionId: 'training.summary',
+      source: 'footballer.training.summary',
+    );
+    expect(
+      result?['message'],
+      'training.summary|footballer.training.summary',
+    );
+  }, skip: mobileRuntimeOnly);
+
   test('invokes plugin-owned conversation callback with host state', () async {
     await writeScript('''
       globalThis.MichaelPlugin = {
