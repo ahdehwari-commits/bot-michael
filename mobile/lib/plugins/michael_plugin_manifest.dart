@@ -621,6 +621,17 @@ class MichaelPluginManifest {
     if (settingsContributions.isNotEmpty && !permissions.contains('settings.registerField')) {
       throw const FormatException('Settings contributions require settings.registerField permission.');
     }
+    final declaredSettingIds = settingsContributions.map((item) => item.id).toSet();
+    for (final card in homeContributions) {
+      for (final component in card.components) {
+        if (component.settingId != null &&
+            !declaredSettingIds.contains(component.settingId)) {
+          throw FormatException(
+            'Home component references an undeclared setting: ${component.settingId}',
+          );
+        }
+      }
+    }
 
     final contributionIds = <String>{};
     for (final id in <String>[
