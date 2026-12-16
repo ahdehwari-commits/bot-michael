@@ -603,7 +603,15 @@ class MichaelPluginPlatform {
       settings: oldSettings,
       conversationState: oldConversationState,
     );
-    final migratedSettings = <String, dynamic>{...oldSettings};
+    final declaredSettings = <String, MichaelPluginSettingContribution>{
+      for (final setting in manifest.settingsContributions) setting.id: setting,
+    };
+    // Stable setting IDs are retained automatically. Removed settings are
+    // dropped unless the new plugin explicitly returns a migration snapshot.
+    final migratedSettings = <String, dynamic>{
+      for (final entry in oldSettings.entries)
+        if (declaredSettings.containsKey(entry.key)) entry.key: entry.value,
+    };
     if (result != null && result.containsKey('settings')) {
       final rawSettings = result['settings'];
       if (rawSettings is! Map<String, dynamic>) {
@@ -613,10 +621,6 @@ class MichaelPluginPlatform {
         ..clear()
         ..addAll(rawSettings);
     }
-
-    final declaredSettings = <String, MichaelPluginSettingContribution>{
-      for (final setting in manifest.settingsContributions) setting.id: setting,
-    };
     for (final entry in migratedSettings.entries) {
       final setting = declaredSettings[entry.key];
       if (setting == null) {
@@ -644,6 +648,9 @@ class MichaelPluginPlatform {
     }
 
     if (result != null && result.containsKey('conversationState')) {
+      if (oldConversationState == null) {
+        throw const FormatException('Upgrade cannot create or replace a conversation that was not active for this plugin.');
+      }
       final rawState = result['conversationState'];
       if (rawState == null) {
         await _secureStorage.delete(key: _conversationStorageKey);
