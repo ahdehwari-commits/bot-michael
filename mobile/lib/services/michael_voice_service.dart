@@ -297,14 +297,20 @@ class MichaelVoiceService {
     // Amir is an optional, downloadable offline fallback. It is never fetched
     // silently: the user installs it from voice settings before it is used.
     try {
-      if (_localVoices.selectedVoiceId != 'amir' &&
+      final preferredVoiceId = _localVoices.selectedVoiceId;
+      if (preferredVoiceId != 'amir' &&
           await _localVoices.isInstalled('amir')) {
         await _localVoices.selectVoice('amir');
-        _ttsStatus = 'Google TTS ناموفق بود؛ در حال استفاده از صدای محلی Amir';
-        await _localVoices.speak(text);
-        _ttsStatus = 'پخش آفلاین با صدای Amir موفق بود';
-        _lastEngineEvent = 'سوییچ اضطراری به مدل محلی Amir تأیید شد';
-        return true;
+        try {
+          _ttsStatus = 'Google TTS ناموفق بود؛ در حال استفاده از صدای محلی Amir';
+          await _localVoices.speak(text);
+          _ttsStatus = 'پخش آفلاین با صدای Amir موفق بود';
+          _lastEngineEvent = 'سوییچ اضطراری به مدل محلی Amir تأیید شد';
+          return true;
+        } finally {
+          // A one-response fallback must not overwrite the user's preference.
+          await _localVoices.selectVoice(preferredVoiceId);
+        }
       }
     } catch (amirError) {
       _ttsStatus = 'Ganji/صدای انتخابی، Google و Amir ناموفق بودند. خطای محلی: $localError ؛ خطای Google: $googleError ؛ خطای Amir: $amirError';
