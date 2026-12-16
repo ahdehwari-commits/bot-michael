@@ -213,7 +213,7 @@ class _AuraEyesPainter extends CustomPainter {
     );
     canvas.drawCircle(
       irisCenter.translate(-irisRadius * 0.22, -irisRadius * 0.24),
-      math.max(irisRadius * 0.13, 0.7),
+      math.max(irisRadius * 0.13, 0.7).toDouble(),
       Paint()..color = Colors.white.withOpacity(0.92),
     );
     canvas.restore();
