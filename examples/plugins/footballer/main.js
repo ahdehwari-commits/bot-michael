@@ -6,6 +6,9 @@
  * pass validated user-approved observations into these functions.
  */
 
+let trainingLevel = "مبتدی";
+let trainingCameraPreference = false;
+
 const LEVELS = Object.freeze({
   مبتدی: Object.freeze({
     warmupMinutes: 8,
@@ -207,11 +210,34 @@ globalThis.MichaelPlugin = Object.freeze({
     if (!["فوتبال", "فوتبالیست", "تمرین", "توپ", "مسابقه"].some(topic => text.includes(topic))) return null;
     return { context: "راهنمای تخصصی مربی فوتبال: برای توصیه تمرینی ابتدا سطح، هدف، فضای تمرین و تجهیزات موجود را در نظر بگیر؛ بدون این اطلاعات برنامه عمومی و ایمن بده. هر جلسه را با گرم‌کردن تدریجی آغاز کن و شدت را متناسب با سطح تنظیم کن. تمرین‌های کنترل توپ، پاس، دریبل، تغییر جهت و تصمیم‌گیری را مرحله‌ای و با استراحت کافی ترکیب کن. درد، سرگیجه یا خستگی غیرعادی نشانه توقف تمرین است. از داده ژیروسکوپ گوشی به‌عنوان سنجش قطعی عملکرد بدن یا تکنیک بازیکن یاد نکن. تشخیص توپ و بازیکن از دوربین فقط وقتی معتبر است که سرویس بینایی میزبان واقعاً نتیجه ساختاریافته و تأییدشده ارائه کند؛ در غیر این صورت عدم دسترسی را شفاف اعلام کن." };
   },
+  onSettingsChanged(input) {
+    if (input?.settingId === "training.level") {
+      if (!Object.prototype.hasOwnProperty.call(LEVELS, input.value)) {
+        return { accepted: false, message: "سطح تمرین انتخاب‌شده معتبر نیست." };
+      }
+      trainingLevel = input.value;
+      return { accepted: true, value: trainingLevel, message: "سطح تمرین مربی فوتبال به‌روزرسانی شد." };
+    }
+    if (input?.settingId === "training.cameraConsent") {
+      if (typeof input.value !== "boolean") {
+        return { accepted: false, message: "مقدار اجازه دوربین باید روشن یا خاموش باشد." };
+      }
+      trainingCameraPreference = input.value;
+      return {
+        accepted: true,
+        value: trainingCameraPreference,
+        message: trainingCameraPreference
+          ? "ترجیح استفاده از دوربین ثبت شد؛ مجوز سیستم‌عامل و تأیید هر عملیات همچنان جداگانه لازم است."
+          : "ترجیح استفاده از دوربین خاموش شد."
+      };
+    }
+    return { accepted: false, message: "این تنظیم توسط افزونه پشتیبانی نمی‌شود." };
+  },
   onHomeAction(input) {
     if (input?.contributionId !== "training.summary" ||
         input?.source !== "footballer.training.summary") return null;
-    const summary = getHomeSummary({ level: "مبتدی" });
-    const plan = getTrainingPlan("مبتدی");
+    const summary = getHomeSummary({ level: trainingLevel });
+    const plan = getTrainingPlan(trainingLevel);
     const drills = plan.drills.map((item, index) =>
       (index + 1) + ". " + item.name + " — " + item.minutes + " دقیقه"
     ).join("\n");
