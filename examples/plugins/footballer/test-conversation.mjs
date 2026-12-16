@@ -7,6 +7,7 @@ vm.runInContext(source,context);
 const plugin=context.MichaelPlugin;
 assert.equal(typeof plugin.onCommand,"function");
 assert.equal(typeof plugin.onConversationMessage,"function");
+const expertContext=plugin.onContext({message:"برای تمرین فوتبال چه کنم؟"});assert.match(expertContext.context,/گرم‌کردن/);assert.equal(plugin.onContext({message:"سلام، حالت چطور است؟"}),null);
 let result=plugin.onCommand({commandId:"match.start"});
 assert.match(result.message,/منظورت/);
 assert.equal(result.conversation.active,true);
