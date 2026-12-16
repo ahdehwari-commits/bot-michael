@@ -20,6 +20,7 @@ void main() {
         body: MichaelPluginHomeCard(
           pluginName: manifest.name,
           contribution: contribution,
+          settings: const {'training.level': 'مبتدی'},
           onAction: (actionId) => selectedAction = actionId,
         ),
       ),
@@ -27,7 +28,7 @@ void main() {
 
     expect(find.text('تمرین فوتبال'), findsOneWidget);
     expect(find.text('قابل شخصی‌سازی'), findsOneWidget);
-    expect(find.text('۳ سطح'), findsOneWidget);
+    expect(find.text('مبتدی'), findsOneWidget);
     await tester.tap(find.text('به‌روزرسانی برنامه تمرین'));
     await tester.pump();
     expect(selectedAction, 'training.summary.refresh');
