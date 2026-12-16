@@ -101,8 +101,8 @@
           },
           {
             "type": "metric",
-            "label": "سطوح برنامه",
-            "value": "۳ سطح"
+            "label": "سطح انتخابی",
+            "settingId": "training.level"
           },
           {
             "type": "button",
