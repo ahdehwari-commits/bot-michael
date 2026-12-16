@@ -1390,6 +1390,36 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               'گفت‌وگوی متنی با هوش',
               Column(
                 children: [
+                  if (_pluginsReady && _pluginPlatform.plugins.any((plugin) =>
+                      plugin.enabled && plugin.manifest.commands.isNotEmpty)) ...[
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        'فرمان‌های آماده افزونه‌ها',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white60),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: [
+                        for (final plugin in _pluginPlatform.plugins.where((item) =>
+                            item.enabled && item.manifest.commands.isNotEmpty))
+                          for (final command in plugin.manifest.commands)
+                            if (command.phrases.isNotEmpty)
+                              ActionChip(
+                                avatar: const Icon(Icons.bolt_rounded, size: 16),
+                                label: Text(command.phrases.first),
+                                onPressed: _busy ? null : () {
+                                  _message.text = command.phrases.first;
+                                  _sendText();
+                                },
+                              ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   TextField(
                     controller: _message,
                     minLines: 1,
@@ -1515,6 +1545,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               runSpacing: 8,
               children: [
                 _statusPill(
+                  Icons.extension_rounded,
+                  '${_pluginPlatform.plugins.where((plugin) => plugin.enabled).length} افزونه فعال',
+                  const Color(0xFF62D7C4),
+                ),
+                _statusPill(
                   Icons.hearing_rounded,
                   _continuousEnabled ? 'آماده شنیدن' : 'شنود خاموش',
                   _continuousEnabled ? const Color(0xFF62D7C4) : Colors.white70,
@@ -1528,6 +1563,39 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                   Icons.bluetooth_rounded,
                   _bleTransport.isConnected ? 'BLE متصل' : 'BLE قطع',
                   _bleTransport.isConnected ? const Color(0xFF8EA8FF) : Colors.white70,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _startRecording(),
+                  icon: const Icon(Icons.mic_none_rounded, size: 17),
+                  label: const Text('صحبت با مایکل'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const MichaelVisionPage()),
+                  ),
+                  icon: const Icon(Icons.center_focus_strong_rounded, size: 17),
+                  label: const Text('بینایی'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => MichaelPluginManagerPage(platform: _pluginPlatform),
+                  )),
+                  icon: const Icon(Icons.extension_rounded, size: 17),
+                  label: const Text('افزونه‌ها'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const MichaelRobotLabPage()),
+                  ),
+                  icon: const Icon(Icons.precision_manufacturing_outlined, size: 17),
+                  label: const Text('آزمایشگاه ربات'),
                 ),
               ],
             ),
