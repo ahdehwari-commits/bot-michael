@@ -767,14 +767,20 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     }
   }
 
-  Future<void> _runPluginHomeContribution(String contributionId) async {
+  Future<void> _runPluginHomeContribution({
+    required String pluginId,
+    required String contributionId,
+  }) async {
     if (!_pluginsReady || _busy) return;
     setState(() {
       _busy = true;
       _status = 'ابزار افزونه در محیط اصلی مایکل در حال اجراست...';
     });
     try {
-      final response = await _pluginPlatform.activateHomeContribution(contributionId);
+      final response = await _pluginPlatform.activateHomeContribution(
+        pluginId: pluginId,
+        contributionId: contributionId,
+      );
       if (!mounted) return;
       if (response == null) {
         setState(() => _status = 'ابزار افزونه دیگر فعال نیست یا پیدا نشد.');
@@ -1064,7 +1070,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                               borderRadius: BorderRadius.circular(18),
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(18),
-                                onTap: _busy ? null : () => _runPluginHomeContribution(item.id),
+                                onTap: _busy ? null : () => _runPluginHomeContribution(
+                                  pluginId: plugin.manifest.id,
+                                  contributionId: item.id,
+                                ),
                                 child: Padding(
                                   padding: const EdgeInsets.all(14),
                                   child: Column(
