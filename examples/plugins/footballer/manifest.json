@@ -81,7 +81,27 @@
         "description": "برنامه تمرینی شخصی‌سازی‌شده بر اساس سطح انتخابی در تنظیمات همین افزونه.",
         "icon": "sports_soccer",
         "actionLabel": "نمایش برنامه تمرین",
-        "source": "footballer.training.summary"
+        "source": "footballer.training.summary",
+        "components": [
+          {
+            "type": "badge",
+            "text": "قابل شخصی‌سازی"
+          },
+          {
+            "type": "text",
+            "text": "برنامه تمرین، سطح و جزئیات جلسه را از تنظیمات همین افزونه می‌گیرد؛ نتیجه در همین صفحه اصلی نمایش داده می‌شود."
+          },
+          {
+            "type": "metric",
+            "label": "سطوح برنامه",
+            "value": "۳ سطح"
+          },
+          {
+            "type": "button",
+            "label": "نمایش برنامه تمرین",
+            "actionId": "training.summary"
+          }
+        ]
       }
     ],
     "settings": [
