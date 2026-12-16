@@ -188,7 +188,7 @@ globalThis.MichaelPlugin = Object.freeze({
     }
     if (input.commandId === "match.start") return { message:"منظورت این است که مسابقه فوتبال شروع می‌شود؟", conversation:{active:true,state:{stage:"confirm",setup:{}}} };
     if (input.commandId === "coach.start") {
-      const plan = getTrainingPlan("مبتدی");
+      const plan = getTrainingPlan(trainingLevel);
       const drills = plan.drills.map((item, index) =>
         (index + 1) + ". " + item.name + " — " + item.minutes + " دقیقه"
       ).join("\n");
@@ -261,7 +261,10 @@ globalThis.MichaelPlugin = Object.freeze({
         "\nبرای شروع، در همین گفت‌وگو بگو «تمرین فوتبال را شروع کن»."
     };
   },
-  onConversationMessage(input) { return matchConversation(input); },
+  onConversationMessage(input) {
+    applyPluginSettings(input?.settings);
+    return matchConversation(input);
+  },
 
   onHardwareResult(input) {
     const results = input?.context?.hardwareResults;
