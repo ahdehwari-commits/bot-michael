@@ -7,6 +7,19 @@ import 'package:michael_mobile/plugins/michael_plugin_registry.dart';
 import 'package:michael_mobile/plugins/michael_plugin_home_card.dart';
 
 void main() {
+  test('rejects dashboard bindings to undeclared plugin settings', () async {
+    final manifestFile = File('../examples/plugins/footballer/manifest.json');
+    final source = await manifestFile.readAsString();
+    final invalid = source.replaceFirst(
+      '"settingId": "training.level"',
+      '"settingId": "other.plugin.setting"',
+    );
+    expect(
+      () => MichaelPluginManifest.decode(invalid),
+      throwsFormatException,
+    );
+  });
+
   testWidgets('renders plugin-defined dashboard and routes declared UI actions', (tester) async {
     final manifestFile = File('../examples/plugins/footballer/manifest.json');
     final manifest = MichaelPluginManifest.decode(
