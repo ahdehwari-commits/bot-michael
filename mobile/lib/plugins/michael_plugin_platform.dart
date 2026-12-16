@@ -458,7 +458,11 @@ class MichaelPluginPlatform {
         if (encoded != null) {
           try {
             final decoded = jsonDecode(encoded);
-            if (_isValidSettingValue(setting, decoded)) value = decoded;
+            if (_isValidSettingValue(setting, decoded)) {
+              value = decoded;
+            } else {
+              await _secureStorage.delete(key: key);
+            }
           } catch (_) {
             await _secureStorage.delete(key: key);
           }
@@ -554,9 +558,12 @@ class MichaelPluginPlatform {
     MichaelPluginManifest manifest,
     MichaelPluginJsRuntime runtime,
   ) async {
+    final settings = <String, dynamic>{};
+    final storedKeys = <String, String?>{};
     for (final setting in manifest.settingsContributions) {
       final key = _settingStorageKey(manifest.id, setting.id);
       final encoded = await _secureStorage.read(key: key);
+      storedKeys[setting.id] = encoded;
       Object? value = setting.defaultValue;
       if (encoded != null) {
         try {
@@ -565,21 +572,40 @@ class MichaelPluginPlatform {
             value = decoded;
           } else {
             await _secureStorage.delete(key: key);
+            storedKeys[setting.id] = null;
           }
         } catch (_) {
           await _secureStorage.delete(key: key);
+          storedKeys[setting.id] = null;
         }
       }
+      if (value != null) settings[setting.id] = value;
+    }
+
+    // Restore a complete settings snapshot so dependent plugin settings are
+    // deterministic regardless of the order in which fields were declared.
+    for (final setting in manifest.settingsContributions) {
+      final value = settings[setting.id];
       if (value == null) continue;
       final result = runtime.invokeSettingChanged(
         settingId: setting.id,
-        value: value,
+        value: value as Object,
+        settings: settings,
       );
-      if (result != null && result['accepted'] == false && encoded != null) {
+      if (result != null && result['accepted'] == false &&
+          storedKeys[setting.id] != null) {
+        final key = _settingStorageKey(manifest.id, setting.id);
         await _secureStorage.delete(key: key);
         final fallback = setting.defaultValue;
-        if (fallback != null) {
-          runtime.invokeSettingChanged(settingId: setting.id, value: fallback);
+        if (fallback == null) {
+          settings.remove(setting.id);
+        } else {
+          settings[setting.id] = fallback;
+          runtime.invokeSettingChanged(
+            settingId: setting.id,
+            value: fallback,
+            settings: settings,
+          );
         }
       }
     }
