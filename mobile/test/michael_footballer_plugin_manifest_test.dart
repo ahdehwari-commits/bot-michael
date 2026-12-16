@@ -78,6 +78,7 @@ void main() {
     final cameraSetting = manifest.settingsContributions
         .singleWhere((item) => item.id == 'training.cameraConsent');
     expect(cameraSetting.kind, 'toggle');
+    expect(cameraSetting.defaultValue, isTrue);
 
     expect(manifest.hardware.requiredCapabilities, isEmpty);
     expect(
