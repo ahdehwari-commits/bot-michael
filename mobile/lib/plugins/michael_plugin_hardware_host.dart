@@ -329,7 +329,8 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
     required String operation,
     required Map<String, dynamic> arguments,
   }) async {
-    if (capabilityId != 'camera.capture' || operation != 'capture') {
+    if (capabilityId != 'camera.capture' ||
+        !const {'capture', 'analyzeObjects', 'analyzeFaces'}.contains(operation)) {
       throw UnsupportedError('Unsupported camera operation.');
     }
     final cameras = await availableCameras();
