@@ -98,11 +98,13 @@ class MichaelPluginJsRuntime {
   Map<String, dynamic>? invokeHomeAction({
     required String contributionId,
     required String source,
+    String? actionId,
     Map<String, dynamic> settings = const <String, dynamic>{},
   }) =>
       _invoke('onHomeAction', {
         'contributionId': contributionId,
         'source': source,
+        'actionId': actionId ?? contributionId,
         'settings': settings,
         'context': {'locale': 'fa-IR', 'source': 'michael.home'},
       });
