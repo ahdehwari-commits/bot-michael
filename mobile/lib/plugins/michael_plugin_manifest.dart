@@ -516,11 +516,19 @@ class MichaelPluginManifest {
     if (settingsContributions.isNotEmpty && !permissions.contains('settings.registerField')) {
       throw const FormatException('Settings contributions require settings.registerField permission.');
     }
-    final declaredSettingIds = settingsContributions.map((item) => item.id).toSet();
+    final declaredSettings = <String, MichaelPluginSettingContribution>{
+      for (final setting in settingsContributions) setting.id: setting,
+    };
     for (final card in homeContributions) {
       for (final component in card.components) {
-        if (component.settingId != null && !declaredSettingIds.contains(component.settingId)) {
-          throw FormatException('Home component references an undeclared setting: ${component.settingId}');
+        final settingId = component.settingId;
+        if (settingId == null) continue;
+        final setting = declaredSettings[settingId];
+        if (setting == null) {
+          throw FormatException('Home component references an undeclared setting: $settingId');
+        }
+        if (component.type == 'progress' && setting.kind != 'number') {
+          throw FormatException('Progress component requires a numeric setting: $settingId');
         }
       }
     }
