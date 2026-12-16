@@ -135,6 +135,18 @@ void main() {
     },
     skip: mobileRuntimeOnly,
   );
+  test('invokes optional plugin context callback', () async {
+    await writeScript('''
+      globalThis.MichaelPlugin = {
+        onCommand: () => ({message: 'ok'}),
+        onContext: input => ({context: 'راهنمای فوتبال: ' + input.message})
+      };
+    ''');
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    final result = runtime.invokeContext('تمرین فوتبال');
+    expect(result?['context'], 'راهنمای فوتبال: تمرین فوتبال');
+  }, skip: mobileRuntimeOnly);
+
   test('invokes plugin-owned conversation callback with host state', () async {
     await writeScript('''
       globalThis.MichaelPlugin = {
