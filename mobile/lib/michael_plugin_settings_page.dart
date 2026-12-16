@@ -14,7 +14,7 @@ class MichaelPluginSettingsPage extends StatefulWidget {
 }
 
 class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
-  Map<String, Map<String, dynamic>> _values = {};
+  Map<String, Object?> _values = <String, Object?>{};
   bool _loading = true;
   final Set<String> _saving = <String>{};
   String? _error;
@@ -49,10 +49,11 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
     Object value,
   ) async {
     final key = '$pluginId::${field.id}';
-    final previous = _values[pluginId]?[field.id];
+    final storageKey = '$pluginId::${field.id}';
+    final previous = _values[storageKey];
     setState(() {
       _saving.add(key);
-      _values.putIfAbsent(pluginId, () => <String, dynamic>{})[field.id] = value;
+      _values[storageKey] = value;
     });
     try {
       final message = await widget.platform.updatePluginSetting(
@@ -70,9 +71,9 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
       if (!mounted) return;
       setState(() {
         if (previous == null) {
-          _values[pluginId]?.remove(field.id);
+          _values.remove(storageKey);
         } else {
-          _values[pluginId]?[field.id] = previous;
+          _values[storageKey] = previous;
         }
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -84,7 +85,7 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
   }
 
   Widget _field(String pluginId, MichaelPluginSettingContribution field) {
-    final value = _values[pluginId]?[field.id] ?? field.defaultValue;
+    final value = _values['$pluginId::${field.id}'] ?? field.defaultValue;
     final key = '$pluginId::${field.id}';
     final saving = _saving.contains(key);
     final description = field.description == null
