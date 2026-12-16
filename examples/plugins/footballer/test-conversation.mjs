@@ -15,7 +15,9 @@ const send=message=>{result=plugin.onConversationMessage({message,state:result.c
 result=send("بله");assert.match(result.message,/نام تیم/);
 for(const [answer,expected] of [["شاهین",/رنگ پیراهن تیم خودت/],["قرمز",/رنگ شورت ورزشی تیم خودت/],["سفید",/نام تیم حریف/],["پرسپولیس",/رنگ پیراهن تیم حریف/],["آبی",/رنگ شورت تیم حریف/],["مشکی",/مدت مسابقه/]]){result=send(answer);assert.match(result.message,expected);}
 result=send("۹۰ دقیقه");assert.match(result.message,/تأیید می‌کنی/);assert.equal(result.conversation.active,true);
-result=send("تأیید");assert.equal(result.conversation.active,false);assert.match(result.message,/هنوز در این افزونه پیاده‌سازی نشده/);
+result=send("تأیید");assert.equal(result.conversation.active,true);assert.equal(result.hardwareRequests.length,2);
+const hardwareSummary=plugin.onHardwareResult({context:{hardwareResults:[{capability:"camera.capture",ok:true,data:{objects:[]}},{capability:"sensors.gyroscope",ok:true,data:{samples:[{x:1,y:0,z:0},{x:2,y:0,z:0}]}}]}});
+assert.equal(hardwareSummary.conversation.active,false);assert.match(hardwareSummary.message,/تحلیل تصویر محلی/);
 let cancelled=plugin.onCommand({commandId:"match.start"});
 cancelled=plugin.onConversationMessage({message:"خیر",state:cancelled.conversation.state});
 assert.equal(cancelled.conversation.active,false);assert.match(cancelled.message,/مسابقه‌ای شروع نمی‌کنم/);
