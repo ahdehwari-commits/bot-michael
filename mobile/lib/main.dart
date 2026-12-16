@@ -268,9 +268,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _status = 'فرمان دریافت شد؛ مایکل در حال فکرکردن است...';
     });
     try {
-      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
+      final pluginConversationResponse = _pluginsReady ? await _pluginPlatform.handleConversationMessage(text) : null;
+      final command = pluginConversationResponse == null
+          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+          : null;
       String response;
-      if (command != null) {
+      if (pluginConversationResponse != null) {
+        response = pluginConversationResponse;
+      } else if (command != null) {
         response = await _handleParsedCommand(command);
       } else {
         response = await _askMichael(text);
