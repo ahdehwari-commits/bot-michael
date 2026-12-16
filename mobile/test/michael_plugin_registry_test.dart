@@ -41,7 +41,7 @@ const manifestJson = '''
     }],
     "settings": [{
       "id": "soccer.ball-color",
-      "kind": "color-sample",
+      "kind": "text",
       "label": "رنگ توپ"
     }]
   }
@@ -60,6 +60,24 @@ void main() {
       expect(manifest.platforms['web'], MichaelPluginPlatformSupport.partial);
       expect(manifest.hardware.requiredCapabilities, contains('camera.capture'));
       expect(manifest.hardware.optionalCapabilities, contains('sensors.gyroscope'));
+    });
+
+    test('requires explicit permissions for commands, home cards and settings', () {
+      final missingHomePermission = manifestJson.replaceFirst(', "home.registerWidget"', '');
+      expect(
+        () => MichaelPluginManifest.decode(missingHomePermission),
+        throwsFormatException,
+      );
+      final missingSettingsPermission = manifestJson.replaceFirst(', "settings.registerField"', '');
+      expect(
+        () => MichaelPluginManifest.decode(missingSettingsPermission),
+        throwsFormatException,
+      );
+      final missingCommandPermission = manifestJson.replaceFirst(', "voice.registerCommand"', '');
+      expect(
+        () => MichaelPluginManifest.decode(missingCommandPermission),
+        throwsFormatException,
+      );
     });
 
     test('rejects unsafe entrypoints', () {
