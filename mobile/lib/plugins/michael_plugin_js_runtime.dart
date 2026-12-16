@@ -85,6 +85,13 @@ class MichaelPluginJsRuntime {
 
   /// Delivers host-validated hardware results back to the plugin as JSON.
   /// This callback has no direct access to platform channels or device APIs.
+  /// Requests optional domain context from a plugin before the main AI call.
+  Map<String, dynamic>? invokeContext(String message) =>
+      _invoke('onContext', {
+        'message': message,
+        'context': {'locale': 'fa-IR', 'source': 'michael.ai'},
+      });
+
   /// Sends a user message to the plugin that owns the active host conversation.
   /// The opaque state is host-persisted JSON; the plugin owns its schema.
   Map<String, dynamic>? invokeConversationMessage(
