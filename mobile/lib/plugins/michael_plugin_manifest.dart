@@ -599,6 +599,15 @@ class MichaelPluginManifest {
       'settings',
       MichaelPluginSettingContribution.fromJson,
     );
+    if (commands.isNotEmpty && !permissions.contains('voice.registerCommand')) {
+      throw const FormatException('Command contributions require voice.registerCommand permission.');
+    }
+    if (homeContributions.isNotEmpty && !permissions.contains('home.registerWidget')) {
+      throw const FormatException('Home contributions require home.registerWidget permission.');
+    }
+    if (settingsContributions.isNotEmpty && !permissions.contains('settings.registerField')) {
+      throw const FormatException('Settings contributions require settings.registerField permission.');
+    }
 
     final contributionIds = <String>{};
     for (final id in <String>[
