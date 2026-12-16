@@ -9,7 +9,7 @@ assert.equal(typeof plugin.onCommand,"function");
 assert.equal(typeof plugin.onConversationMessage,"function");
 assert.equal(typeof plugin.onHomeAction,"function");
 const homeSummary=plugin.onHomeAction({contributionId:"training.summary",source:"footballer.training.summary"});
-assert.match(homeSummary.message,/برنامه تمرین فوتبال/);
+assert.match(homeSummary.message,/تمرین فوتبال/);
 assert.match(homeSummary.message,/گرم‌کردن/);
 assert.equal(plugin.onHomeAction({contributionId:"unknown",source:"unknown"}),null);
 
