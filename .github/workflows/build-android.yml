@@ -29,6 +29,16 @@ jobs:
       - name: Checkout private repository
         uses: actions/checkout@v4
 
+      - name: Set up Node for plugin workflow tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate football plugin conversation workflow
+        run: |
+          node --check --input-type=module < examples/plugins/footballer/main.js
+          node examples/plugins/footballer/test-conversation.mjs
+
       - name: Set up Java 17 for Android Gradle builds
         uses: actions/setup-java@v4
         with:
