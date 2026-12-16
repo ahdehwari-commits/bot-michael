@@ -26,6 +26,18 @@ class MichaelPluginCommand {
   }
 }
 
+class MichaelPluginContextContribution {
+  const MichaelPluginContextContribution({required this.id, required this.topics, required this.description});
+  final String id;
+  final List<String> topics;
+  final String description;
+  factory MichaelPluginContextContribution.fromJson(Map<String, dynamic> json) {
+    final topics = _stringSet(json['topics'], 'context topics').toList(growable: false);
+    if (topics.isEmpty) throw const FormatException('Context contribution must declare topics.');
+    return MichaelPluginContextContribution(id: _requiredString(json, 'id'), topics: List.unmodifiable(topics), description: _requiredString(json, 'description'));
+  }
+}
+
 class MichaelPluginHomeContribution {
   const MichaelPluginHomeContribution({
     required this.id,
@@ -178,6 +190,7 @@ class MichaelPluginManifest {
     required this.platforms,
     required this.hardware,
     required this.commands,
+    required this.contextContributions,
     required this.homeContributions,
     required this.settingsContributions,
   });
@@ -197,6 +210,7 @@ class MichaelPluginManifest {
   final Map<String, MichaelPluginPlatformSupport> platforms;
   final MichaelPluginHardwareDeclaration hardware;
   final List<MichaelPluginCommand> commands;
+  final List<MichaelPluginContextContribution> contextContributions;
   final List<MichaelPluginHomeContribution> homeContributions;
   final List<MichaelPluginSettingContribution> settingsContributions;
 
@@ -344,6 +358,7 @@ class MichaelPluginManifest {
     }
     const allowedContributionTypes = <String>{
       'commands',
+      'context',
       'home',
       'settings',
     };
@@ -373,6 +388,7 @@ class MichaelPluginManifest {
       'commands',
       MichaelPluginCommand.fromJson,
     );
+    final contextContributions = parseList('context', MichaelPluginContextContribution.fromJson);
     final homeContributions = parseList(
       'home',
       MichaelPluginHomeContribution.fromJson,
@@ -385,6 +401,7 @@ class MichaelPluginManifest {
     final contributionIds = <String>{};
     for (final id in <String>[
       ...commands.map((item) => item.id),
+      ...contextContributions.map((item) => item.id),
       ...homeContributions.map((item) => item.id),
       ...settingsContributions.map((item) => item.id),
     ]) {
@@ -411,6 +428,7 @@ class MichaelPluginManifest {
       platforms: Map.unmodifiable(platforms),
       hardware: hardware,
       commands: List.unmodifiable(commands),
+      contextContributions: List.unmodifiable(contextContributions),
       homeContributions: List.unmodifiable(homeContributions),
       settingsContributions: List.unmodifiable(settingsContributions),
     );
