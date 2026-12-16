@@ -76,7 +76,7 @@ class MichaelPluginHomeCard extends StatelessWidget {
       case 'progress':
         final resolved = _resolvedValue(item) ?? '0';
         final parsed = double.tryParse(resolved) ?? 0;
-        final progress = (parsed / item.maxValue!).clamp(0.0, 1.0).toDouble().toDouble();
+        final progress = (parsed / item.maxValue!).clamp(0.0, 1.0).toDouble();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
