@@ -104,6 +104,19 @@ class MichaelPluginJsRuntime {
         'context': {'locale': 'fa-IR', 'source': 'michael.home'},
       });
 
+  /// Delivers a host-validated setting change to the plugin.
+  Map<String, dynamic>? invokeSettingChanged({
+    required String settingId,
+    required Object? value,
+    required Map<String, dynamic> settings,
+  }) =>
+      _invoke('onSettingChanged', {
+        'settingId': settingId,
+        'value': value,
+        'settings': settings,
+        'context': {'locale': 'fa-IR', 'source': 'michael.settings'},
+      });
+
   /// Sends a user message to the plugin that owns the active host conversation.
   /// The opaque state is host-persisted JSON; the plugin owns its schema.
   Map<String, dynamic>? invokeConversationMessage(
