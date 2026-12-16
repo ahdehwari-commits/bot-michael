@@ -768,6 +768,21 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     }
   }
 
+  Future<void> _openPluginManager() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => MichaelPluginManagerPage(platform: _pluginPlatform),
+    ));
+    if (!mounted) return;
+    final settings = await _pluginPlatform.loadPluginSettings();
+    if (!mounted) return;
+    setState(() {
+      _pluginSettingValues
+        ..clear()
+        ..addAll(settings);
+      _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه نصب‌شده';
+    });
+  }
+
   Future<void> _runPluginHomeContribution({
     required String pluginId,
     required String contributionId,
@@ -988,20 +1003,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             IconButton(
               tooltip: 'مدیریت افزونه‌ها',
               icon: const Icon(Icons.extension_outlined),
-              onPressed: () async {
-                await Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => MichaelPluginManagerPage(platform: _pluginPlatform),
-                ));
-                if (mounted) {
-                  final settings = await _pluginPlatform.loadPluginSettings();
-                  setState(() {
-                    _pluginSettingValues
-                      ..clear()
-                      ..addAll(settings);
-                    _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه نصب‌شده';
-                  });
-                }
-              },
+              onPressed: _openPluginManager,
             ),
             IconButton(
               tooltip: 'تنظیمات افزونه‌ها',
@@ -1041,9 +1043,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 trailing: IconButton(
                   tooltip: 'مدیریت افزونه‌ها',
                   icon: const Icon(Icons.settings),
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => MichaelPluginManagerPage(platform: _pluginPlatform),
-                  )),
+                  onPressed: _openPluginManager,
                 ),
               ),
             ),
