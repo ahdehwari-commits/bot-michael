@@ -41,8 +41,7 @@ void main() {
 
     expect(find.text('تمرین فوتبال'), findsOneWidget);
     expect(find.text('قابل شخصی‌سازی'), findsOneWidget);
-    expect(find.text('مبتدی'), findsOneWidget);
-    expect(find.text('مبتدی'), findsOneWidget);
+    expect(find.text('مبتدی'), findsNWidgets(2));
     await tester.tap(find.text('به‌روزرسانی برنامه تمرین'));
     await tester.pump();
     expect(selectedAction, 'training.summary.refresh');
