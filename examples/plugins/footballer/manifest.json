@@ -22,9 +22,15 @@
     "sensors.motion.read"
   ],
   "platforms": {
-    "android": { "support": "partial" },
-    "web": { "support": "partial" },
-    "ios": { "support": "partial" }
+    "android": {
+      "support": "partial"
+    },
+    "web": {
+      "support": "partial"
+    },
+    "ios": {
+      "support": "partial"
+    }
   },
   "hardware": {
     "required": [],
@@ -39,6 +45,15 @@
   },
   "contributions": {
     "commands": [
+      {
+        "id": "match.start",
+        "skill": "footballer.match.start",
+        "phrases": [
+          "شروع مسابقه",
+          "مسابقه را شروع کن",
+          "بازی را شروع کن"
+        ]
+      },
       {
         "id": "coach.start",
         "skill": "footballer.training.start",
@@ -71,7 +86,11 @@
         "id": "training.level",
         "kind": "select",
         "label": "سطح تمرین",
-        "options": ["مبتدی", "متوسط", "پیشرفته"]
+        "options": [
+          "مبتدی",
+          "متوسط",
+          "پیشرفته"
+        ]
       },
       {
         "id": "training.cameraConsent",
