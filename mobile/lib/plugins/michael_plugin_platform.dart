@@ -122,22 +122,29 @@ class MichaelPluginPlatform {
 
   Future<MichaelManagedPlugin> installPackage(
     Uint8List packageBytes, {
-    required String publisherPublicKeyBase64,
+    String? publisherPublicKeyBase64,
   }) async {
     _ensureInitialized();
     final manifest = inspectPackage(packageBytes);
-    final keyBytes = _decodePublisherKey(publisherPublicKeyBase64);
-    if (keyBytes.length != 32) {
-      throw const FormatException('کلید عمومی Ed25519 باید دقیقاً ۳۲ بایت باشد.');
-    }
-    final publicKey = SimplePublicKey(keyBytes, type: KeyPairType.ed25519);
-    final algorithm = Ed25519();
     final previous = _installed[manifest.id];
     final publisherStorageKey = _publisherKeyStorageId(
       manifest.publisherId,
       manifest.publisherKeyId,
     );
     final pinnedPublisherKey = await _secureStorage.read(key: publisherStorageKey);
+    final suppliedKey = publisherPublicKeyBase64?.trim();
+    final trustedKey = suppliedKey != null && suppliedKey.isNotEmpty
+        ? suppliedKey
+        : pinnedPublisherKey;
+    if (trustedKey == null || trustedKey.isEmpty) {
+      throw const FormatException('برای اولین نصب این ناشر، کلید عمومی معتبر لازم است.');
+    }
+    final keyBytes = _decodePublisherKey(trustedKey);
+    if (keyBytes.length != 32) {
+      throw const FormatException('کلید عمومی Ed25519 باید دقیقاً ۳۲ بایت باشد.');
+    }
+    final publicKey = SimplePublicKey(keyBytes, type: KeyPairType.ed25519);
+    final algorithm = Ed25519();
     if (pinnedPublisherKey != null) {
       final pinnedBytes = _decodePublisherKey(pinnedPublisherKey);
       if (pinnedBytes.length != keyBytes.length ||
