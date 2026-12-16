@@ -184,6 +184,7 @@ class MichaelPluginPlatform {
         manifest: installed.manifest,
         packageDirectory: installed.directory,
       );
+      await _restorePluginSettings(installed.manifest, runtime);
       if (previous != null) {
         registry.unregister(manifest.id);
         previousUnregistered = true;
@@ -298,6 +299,7 @@ class MichaelPluginPlatform {
         // A broken newest version must not leave a ghost registration that
         // prevents the previous valid version from being considered.
         await runtime.load(manifest: manifest, packageDirectory: directory);
+        await _restorePluginSettings(manifest, runtime);
       } catch (_) {
         await runtime.dispose();
         rethrow;
@@ -513,6 +515,41 @@ class MichaelPluginPlatform {
         _ => false,
       };
 
+  Future<void> _restorePluginSettings(
+    MichaelPluginManifest manifest,
+    MichaelPluginJsRuntime runtime,
+  ) async {
+    for (final setting in manifest.settingsContributions) {
+      final key = _settingStorageKey(manifest.id, setting.id);
+      final encoded = await _secureStorage.read(key: key);
+      Object? value = setting.defaultValue;
+      if (encoded != null) {
+        try {
+          final decoded = jsonDecode(encoded);
+          if (_isValidSettingValue(setting, decoded)) {
+            value = decoded;
+          } else {
+            await _secureStorage.delete(key: key);
+          }
+        } catch (_) {
+          await _secureStorage.delete(key: key);
+        }
+      }
+      if (value == null) continue;
+      final result = runtime.invokeSettingChanged(
+        settingId: setting.id,
+        value: value,
+      );
+      if (result != null && result['accepted'] == false && encoded != null) {
+        await _secureStorage.delete(key: key);
+        final fallback = setting.defaultValue;
+        if (fallback != null) {
+          runtime.invokeSettingChanged(settingId: setting.id, value: fallback);
+        }
+      }
+    }
+  }
+
   String _settingStorageKey(String pluginId, String settingId) =>
       'michael.plugin.setting.$pluginId.$settingId';
 
@@ -609,6 +646,7 @@ class MichaelPluginPlatform {
           manifest: plugin.manifest,
           packageDirectory: plugin.directory,
         );
+        await _restorePluginSettings(plugin.manifest, candidate);
       }
 
       // Persist first. If storage fails, the in-memory registry/runtime remain
