@@ -294,7 +294,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
       setState(() {
         _answer = response;
-        final source = command == null ? _providerStatus() : 'فرمان محلی';
+        final source = pluginConversationResponse != null
+            ? 'فرمان افزونه'
+            : command == null ? _providerStatus() : 'فرمان محلی';
         _status = '$source؛ در حال پخش گفتار...';
       });
       await _speakAnswer(response);
