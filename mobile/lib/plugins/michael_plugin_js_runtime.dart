@@ -85,6 +85,18 @@ class MichaelPluginJsRuntime {
 
   /// Delivers host-validated hardware results back to the plugin as JSON.
   /// This callback has no direct access to platform channels or device APIs.
+  /// Sends a user message to the plugin that owns the active host conversation.
+  /// The opaque state is host-persisted JSON; the plugin owns its schema.
+  Map<String, dynamic>? invokeConversationMessage(
+    String message,
+    Map<String, dynamic> state,
+  ) =>
+      _invoke('onConversationMessage', {
+        'message': message,
+        'state': state,
+        'context': {'locale': 'fa-IR', 'source': 'michael.chat'},
+      });
+
   Map<String, dynamic>? invokeHardwareResult(
     List<Map<String, dynamic>> results,
   ) =>
