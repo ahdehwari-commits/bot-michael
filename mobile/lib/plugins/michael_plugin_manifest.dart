@@ -66,17 +66,61 @@ class MichaelPluginSettingContribution {
     required this.id,
     required this.kind,
     required this.label,
+    required this.options,
+    this.description,
+    this.defaultValue,
   });
 
   final String id;
   final String kind;
   final String label;
+  final String? description;
+  final Object? defaultValue;
+  final List<String> options;
 
   factory MichaelPluginSettingContribution.fromJson(Map<String, dynamic> json) {
+    final kind = _requiredString(json, 'kind');
+    const supportedKinds = <String>{'toggle', 'text', 'number', 'select'};
+    if (!supportedKinds.contains(kind)) {
+      throw FormatException('Unsupported plugin setting kind: $kind');
+    }
+    final rawOptions = json['options'];
+    final options = <String>[];
+    if (rawOptions != null) {
+      if (rawOptions is! List<dynamic> || rawOptions.length > 64) {
+        throw const FormatException('Plugin setting options must be a list of at most 64 items.');
+      }
+      for (final option in rawOptions) {
+        if (option is! String || option.trim().isEmpty || option.length > 120) {
+          throw const FormatException('Plugin setting contains an invalid option.');
+        }
+        options.add(option.trim());
+      }
+    }
+    if (kind == 'select' && options.isEmpty) {
+      throw const FormatException('Select settings must declare at least one option.');
+    }
+    if (kind != 'select' && options.isNotEmpty) {
+      throw const FormatException('Only select settings may declare options.');
+    }
+    final defaultValue = json['defaultValue'];
+    if (defaultValue != null) {
+      final valid = switch (kind) {
+        'toggle' => defaultValue is bool,
+        'text' => defaultValue is String && defaultValue.length <= 500,
+        'number' => defaultValue is num && defaultValue.isFinite,
+        'select' => defaultValue is String && options.contains(defaultValue),
+        _ => false,
+      };
+      if (!valid) throw const FormatException('Plugin setting defaultValue does not match its kind.');
+    }
     return MichaelPluginSettingContribution(
       id: _requiredString(json, 'id'),
-      kind: _requiredString(json, 'kind'),
+      kind: kind,
       label: _requiredString(json, 'label'),
+      description: _optionalString(json, 'description'),
+      defaultValue: defaultValue,
+      options: List.unmodifiable(options),
     );
   }
 }
