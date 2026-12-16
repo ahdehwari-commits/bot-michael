@@ -96,8 +96,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     ),
   );
   bool _pluginsReady = false;
-  int _footballMatchStage = 0;
-  final Map<String, String> _footballMatchSetup = <String, String>{};
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
   final TextEditingController _message = TextEditingController();
   final TextEditingController _memoryKey = TextEditingController();
@@ -335,13 +333,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _status = 'فرمان دریافت شد؛ مایکل در حال فکرکردن است...';
     });
     try {
-      final footballResponse = await _handleFootballMatchMessage(text);
-      final command = footballResponse == null
+      final pluginConversationResponse = _pluginsReady ? await _pluginPlatform.handleConversationMessage(text) : null;
+      final command = pluginConversationResponse == null
           ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
           : null;
       String response;
-      if (footballResponse != null) {
-        response = footballResponse;
+      if (pluginConversationResponse != null) {
+        response = pluginConversationResponse;
       } else if (command != null) {
         response = await _handleParsedCommand(command);
       } else {
@@ -504,113 +502,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     final provider = _ai.lastProvider;
     if (provider == null || provider.isEmpty) return 'پاسخ آماده شد';
     return _ai.lastFallback ? 'پاسخ از $provider (مسیر پشتیبان)' : 'پاسخ از $provider';
-  }
-
-  bool get _footballerPluginEnabled => _pluginsReady &&
-      _pluginPlatform.plugins.any((plugin) =>
-          plugin.manifest.id == 'org.michael.plugins.footballer' &&
-          plugin.enabled);
-
-  String _normalizeFootballReply(String value) =>
-      MichaelPersianSpeech.normalize(value)
-          .replaceAll(RegExp(r'[،.!؟?]+'), ' ')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
-
-  Future<String?> _handleFootballMatchMessage(String input) async {
-    final text = _normalizeFootballReply(input);
-    if (!_footballerPluginEnabled) return null;
-
-    if (_footballMatchStage == 0) {
-      if (!RegExp(r'^(شروع مسابقه|مسابقه را شروع کن|بازی را شروع کن)$')
-          .hasMatch(text)) return null;
-      _footballMatchSetup.clear();
-      _footballMatchStage = 1;
-      return 'منظورت این است که مسابقه فوتبال شروع می‌شود؟';
-    }
-
-    final yes = RegExp(r'^(بله|آره|اره|درسته|تایید|تأیید|شروع کن|بزن بریم)$')
-        .hasMatch(text);
-    final no = RegExp(r'^(نه|خیر|لغو|منظورم این نبود|نه فعلا)$')
-        .hasMatch(text);
-
-    if (_footballMatchStage == 1) {
-      if (no) {
-        _footballMatchStage = 0;
-        _footballMatchSetup.clear();
-        return 'باشه؛ مسابقه‌ای شروع نمی‌کنم. هر وقت آماده بودی بگو چه کاری انجام بدهم.';
-      }
-      if (!yes) return 'برای اطمینان، لطفاً بگو بله مسابقه فوتبال شروع می‌شود یا نه.';
-      _footballMatchStage = 2;
-      return 'بسیار خوب. نام تیم خودت چیست؟';
-    }
-
-    if (no && _footballMatchStage > 1) {
-      _footballMatchStage = 0;
-      _footballMatchSetup.clear();
-      return 'تنظیم مسابقه لغو شد. هر زمان خواستی دوباره «شروع مسابقه» را بنویس.';
-    }
-
-    switch (_footballMatchStage) {
-      case 2:
-        _footballMatchSetup['teamName'] = input.trim();
-        _footballMatchStage = 3;
-        return 'رنگ پیراهن تیم خودت چیست؟';
-      case 3:
-        _footballMatchSetup['teamJersey'] = input.trim();
-        _footballMatchStage = 4;
-        return 'رنگ شورت ورزشی تیم خودت چیست؟';
-      case 4:
-        _footballMatchSetup['teamShorts'] = input.trim();
-        _footballMatchStage = 5;
-        return 'نام تیم حریف چیست؟';
-      case 5:
-        _footballMatchSetup['opponentName'] = input.trim();
-        _footballMatchStage = 6;
-        return 'رنگ پیراهن تیم حریف چیست؟';
-      case 6:
-        _footballMatchSetup['opponentJersey'] = input.trim();
-        _footballMatchStage = 7;
-        return 'رنگ شورت تیم حریف چیست؟';
-      case 7:
-        _footballMatchSetup['opponentShorts'] = input.trim();
-        _footballMatchStage = 8;
-        return 'مدت مسابقه چند دقیقه است؟';
-      case 8:
-        final digits = input.replaceAll('۰','0').replaceAll('۱','1')
-            .replaceAll('۲','2').replaceAll('۳','3').replaceAll('۴','4')
-            .replaceAll('۵','5').replaceAll('۶','6').replaceAll('۷','7')
-            .replaceAll('۸','8').replaceAll('۹','9');
-        final match = RegExp(r'\d{1,3}').firstMatch(digits);
-        final minutes = match == null ? null : int.tryParse(match.group(0)!);
-        if (minutes == null || minutes < 5 || minutes > 180) {
-          return 'مدت مسابقه را به عددی بین ۵ تا ۱۸۰ دقیقه بگو.';
-        }
-        _footballMatchSetup['durationMinutes'] = '$minutes';
-        _footballMatchStage = 9;
-        return 'تنظیمات مسابقه آماده است:\n'
-            'تیم شما: ' + _footballMatchSetup['teamName']! +
-            '، پیراهن ' + _footballMatchSetup['teamJersey']! +
-            '، شورت ' + _footballMatchSetup['teamShorts']! + '\n'
-            'حریف: ' + _footballMatchSetup['opponentName']! +
-            '، پیراهن ' + _footballMatchSetup['opponentJersey']! +
-            '، شورت ' + _footballMatchSetup['opponentShorts']! + '\n'
-            'مدت: ' + '$minutes' + ' دقیقه\n'
-            'آیا این تنظیمات را تأیید می‌کنی تا مرحله آماده‌سازی و اتصال دوربین مسابقه را انجام بدهم؟';
-      case 9:
-        if (!yes) return 'برای ادامه، بگو «تأیید» یا «لغو».';
-        _footballMatchStage = 0;
-        final summary = Map<String, String>.from(_footballMatchSetup);
-        _footballMatchSetup.clear();
-        return 'تنظیمات مسابقه تأیید شد. تیم ' + summary['teamName']! +
-            ' با لباس ' + summary['teamJersey']! + ' و شورت ' +
-            summary['teamShorts']! + '؛ حریف ' + summary['opponentName']! +
-            ' با لباس ' + summary['opponentJersey']! + ' و شورت ' +
-            summary['opponentShorts']! + '؛ مدت ' +
-            summary['durationMinutes']! + ' دقیقه.\n'
-            'مرحله بعد باید سرویس زنده دوربین، تشخیص بازیکنان و توپ و تحلیل جریان مسابقه را فعال کند. در نسخه فعلی این اتصال زنده هنوز تکمیل نشده؛ بنابراین مسابقه را به‌اشتباه فعال‌شده اعلام نمی‌کنم.';
-    }
-    return null;
   }
 
   Future<String> _handleParsedCommand(MichaelCommand command) async {
