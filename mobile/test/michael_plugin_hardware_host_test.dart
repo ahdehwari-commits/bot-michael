@@ -24,7 +24,7 @@ const _manifestJson = '''
     }
   },
   "entrypoint": "main.js",
-  "permissions": [],
+  "permissions": ["camera.frames.read", "bluetooth.scan", "bluetooth.connect", "robot.motion.request"],
   "contributions": {}
 }
 ''';
@@ -171,6 +171,21 @@ void main() {
       ],
     );
     expect(results.single['error'], 'user_denied');
+    expect(camera.invokeCount, 0);
+  });
+
+  test('rejects a declared hardware capability without its matching manifest permission', () async {
+    final noCameraPermission = MichaelPluginManifest.decode(
+      _manifestJson.replaceAll('"camera.frames.read", ', ''),
+    );
+    final results = await host.executeRequests(
+      manifest: noCameraPermission,
+      requests: const [
+        {'capability': 'camera.capture', 'operation': 'capture'}
+      ],
+    );
+    expect(results.single['error'], 'permission_not_declared');
+    expect(consentPrompts, 0);
     expect(camera.invokeCount, 0);
   });
 
