@@ -48,6 +48,8 @@ class MichaelVoiceService {
   Future<void> initialize() => _initialization ??= _configureSpeech();
 
   Future<void> _configureSpeech() async {
+    // Load the user's persisted local voice before the first fallback decision.
+    await _localVoices.initialize();
     try {
       if (Platform.isAndroid) {
         await _tts.awaitSpeakCompletion(false);
@@ -175,6 +177,16 @@ class MichaelVoiceService {
     await completed;
   }
 
+  static bool isUnsupportedLanguageResult(Object? result) {
+    if (result is num) return result < 0;
+    if (result is bool) return !result;
+    final normalized = result?.toString().trim().toLowerCase();
+    return normalized == '-1' ||
+        normalized == 'false' ||
+        normalized == 'unsupported' ||
+        normalized == 'not supported';
+  }
+
   /// Offline Ganji/Amir is primary. If it fails, explicitly switch to
   /// Google's on-device Android TTS engine; do not silently use cloud speech.
   Future<bool> _speakWithGoogleTts(String text) async {
@@ -207,7 +219,8 @@ class MichaelVoiceService {
       final language = await _tts.setLanguage('fa-IR');
       _languageResult =
           'Google TTS؛ isLanguageAvailable=$languageAvailability ؛ setLanguage=$language';
-      if (languageAvailability < 0 || language < 0) {
+      if (isUnsupportedLanguageResult(languageAvailability) ||
+          isUnsupportedLanguageResult(language)) {
         throw Exception('زبان فارسی در موتور Google TTS آماده یا پشتیبانی نمی‌شود: $_languageResult');
       }
       await _tts.setSpeechRate(0.46);
