@@ -175,32 +175,44 @@ class MichaelPluginPlatform {
       },
     );
 
-    final runtime = MichaelPluginJsRuntime();
+    final wasEnabled = previous?.enabled ?? true;
+    final runtime = wasEnabled ? MichaelPluginJsRuntime() : null;
     final previousRuntime = _runtimes[manifest.id];
+    final enabledStorageKey = _enabledStorageId(manifest.id);
+    final previousEnabledStorageValue = await _secureStorage.read(key: enabledStorageKey);
     var registrySwitched = false;
     var previousUnregistered = false;
     try {
-      await runtime.load(
-        manifest: installed.manifest,
-        packageDirectory: installed.directory,
-      );
-      await _restorePluginSettings(installed.manifest, runtime);
+      if (runtime != null) {
+        await runtime.load(
+          manifest: installed.manifest,
+          packageDirectory: installed.directory,
+        );
+      }
       if (previous != null) {
+        // Stop old code from holding hardware while the new signed version
+        // takes over. A fresh version must request consent again.
+        await hardwareHost?.releasePluginResources(manifest.id);
+        await hardwareHost?.revokePluginGrants(manifest.id);
         registry.unregister(manifest.id);
         previousUnregistered = true;
       }
-      registry.register(installed.manifest, enabled: true);
+      registry.register(installed.manifest, enabled: wasEnabled);
       registrySwitched = true;
-      _runtimes[manifest.id] = runtime;
+      if (runtime == null) {
+        _runtimes.remove(manifest.id);
+      } else {
+        _runtimes[manifest.id] = runtime;
+      }
       final managed = MichaelManagedPlugin(
         manifest: installed.manifest,
         directory: installed.directory,
-        enabled: true,
+        enabled: wasEnabled,
       );
       _installed[manifest.id] = managed;
       await _secureStorage.write(
-        key: _enabledStorageId(manifest.id),
-        value: 'true',
+        key: enabledStorageKey,
+        value: wasEnabled ? 'true' : 'false',
       );
       if (pinnedPublisherKey == null) {
         await _secureStorage.write(
@@ -208,21 +220,18 @@ class MichaelPluginPlatform {
           value: base64.encode(keyBytes),
         );
       }
-      if (previous != null) {
-        // A new signed version starts with a clean hardware session and fresh
-        // capability consent, because its declared use cases may have changed.
-        await hardwareHost?.releasePluginResources(manifest.id);
-        await hardwareHost?.revokePluginGrants(manifest.id);
+
+      // Keep the previous signed version on disk as a recovery point. The
+      // active registry points only at the new version; user settings remain
+      // keyed by stable plugin ID and survive this replacement.
+      try {
+        await previousRuntime?.dispose();
+      } catch (_) {
+        // A stale interpreter must not roll back an already committed package.
       }
-      if (previous != null && previous.manifest.version != manifest.version) {
-        await _installer.uninstall(manifest.id, previous.manifest.version);
-      }
-      // Dispose the previous interpreter only after all rollback-sensitive
-      // filesystem and secure-storage operations have succeeded.
-      await previousRuntime?.dispose();
       return managed;
     } catch (_) {
-      await runtime.dispose();
+      await runtime?.dispose();
       if (registrySwitched) registry.unregister(manifest.id);
       if (previous != null) {
         if (previousUnregistered || registrySwitched) {
@@ -237,6 +246,17 @@ class MichaelPluginPlatform {
       } else {
         _installed.remove(manifest.id);
         _runtimes.remove(manifest.id);
+      }
+      if (previousEnabledStorageValue == null) {
+        await _secureStorage.delete(key: enabledStorageKey);
+      } else {
+        await _secureStorage.write(
+          key: enabledStorageKey,
+          value: previousEnabledStorageValue,
+        );
+      }
+      if (pinnedPublisherKey == null) {
+        await _secureStorage.delete(key: publisherStorageKey);
       }
       await _installer.uninstall(manifest.id, manifest.version);
       rethrow;
