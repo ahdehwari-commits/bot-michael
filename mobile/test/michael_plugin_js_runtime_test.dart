@@ -179,7 +179,7 @@ void main() {
     await writeScript('''
       globalThis.MichaelPlugin = {
         onHomeAction(input) {
-          return {message: input.contributionId + '|' + input.source};
+          return {message: input.contributionId + '|' + input.source + '|' + input.actionId};
         }
       };
     ''');
@@ -187,10 +187,11 @@ void main() {
     final result = runtime.invokeHomeAction(
       contributionId: 'training.summary',
       source: 'footballer.training.summary',
+      actionId: 'training.summary.refresh',
     );
     expect(
       result?['message'],
-      'training.summary|footballer.training.summary',
+      'training.summary|footballer.training.summary|training.summary.refresh',
     );
   }, skip: mobileRuntimeOnly);
 
