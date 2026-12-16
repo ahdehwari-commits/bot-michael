@@ -369,6 +369,32 @@ class MichaelPluginPlatform {
     }
   }
 
+  /// Collects bounded domain knowledge from enabled plugins for the main AI.
+  Future<String> buildContextForMessage(String message) async {
+    _ensureInitialized();
+    final contributions = <String>[];
+    var remaining = 8000;
+    for (final plugin in _installed.values) {
+      if (!plugin.enabled || plugin.manifest.contextContributions.isEmpty) continue;
+      final runtime = _runtimes[plugin.manifest.id];
+      if (runtime == null) continue;
+      final normalized = message.toLowerCase();
+      final relevant = plugin.manifest.contextContributions.any((item) => item.topics.any((topic) => normalized.contains(topic.toLowerCase())));
+      if (!relevant) continue;
+      try {
+        final result = runtime.invokeContext(message);
+        final context = result?['context'];
+        if (context is! String || context.trim().isEmpty) continue;
+        final safe = context.trim();
+        final item = '- ${plugin.manifest.name}: ${safe.length > 4000 ? safe.substring(0, 4000) : safe}';
+        if (item.length > remaining) break;
+        contributions.add(item);
+        remaining -= item.length;
+      } catch (_) { continue; }
+    }
+    return contributions.join('\\n');
+  }
+
   Future<void> _persistConversationResult(String pluginId, Map<String, dynamic>? result) async {
     if (result == null || !result.containsKey('conversation')) return;
     final raw = result['conversation'];
@@ -398,8 +424,17 @@ class MichaelPluginPlatform {
       }
       final result = runtime.invokeConversationMessage(message, Map<String, dynamic>.from(decoded['state'] as Map));
       if (result == null) return null;
-      await _persistConversationResult(pluginId, result);
-      final response = result['message'];
+      var finalResult = result;
+      final rawRequests = result['hardwareRequests'];
+      if (rawRequests != null) {
+        if (rawRequests is! List) throw const FormatException('Plugin conversation hardware requests must be a list.');
+        final host = hardwareHost;
+        if (host == null) throw StateError('Plugin hardware host is unavailable.');
+        final hardwareResults = await host.executeRequests(manifest: plugin.manifest, requests: rawRequests);
+        finalResult = runtime.invokeHardwareResult(hardwareResults) ?? result;
+      }
+      await _persistConversationResult(pluginId, finalResult);
+      final response = finalResult['message'] ?? result['message'];
       if (response is! String || response.trim().isEmpty) return 'افزونه ${plugin.manifest.name} پیام را دریافت کرد، اما پاسخ مکالمه‌ای معتبر نداد.';
       final safe = response.trim(); return safe.length > 4000 ? safe.substring(0, 4000) : safe;
     } catch (error) {
