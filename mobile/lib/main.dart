@@ -1668,6 +1668,21 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                   _bleTransport.isConnected ? 'BLE متصل' : 'BLE قطع',
                   _bleTransport.isConnected ? const Color(0xFF8EA8FF) : Colors.white70,
                 ),
+                _statusPill(
+                  Icons.dashboard_customize_rounded,
+                  '${_pluginPlatform.plugins.where((plugin) => plugin.enabled).fold<int>(0, (count, plugin) => count + plugin.manifest.homeContributions.length)} ابزار صفحه اصلی',
+                  const Color(0xFF62D7C4),
+                ),
+                _statusPill(
+                  Icons.bolt_rounded,
+                  '${_pluginPlatform.plugins.where((plugin) => plugin.enabled).fold<int>(0, (count, plugin) => count + plugin.manifest.commands.length)} فرمان افزونه',
+                  const Color(0xFF8EA8FF),
+                ),
+                _statusPill(
+                  Icons.tune_rounded,
+                  '${_pluginPlatform.plugins.where((plugin) => plugin.enabled).fold<int>(0, (count, plugin) => count + plugin.manifest.settingsContributions.length)} تنظیم افزونه',
+                  const Color(0xFF8EA8FF),
+                ),
               ],
             ),
             const SizedBox(height: 16),
