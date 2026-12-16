@@ -135,7 +135,7 @@ function getHomeSummary(settings = {}) {
 
 
 function normalizeJerseyColor(value) {
-  const color = String(value || "").toLocaleLowerCase().replace(/[\\s\\u200c\\u200f]/g, "");
+  const color = String(value || "").toLocaleLowerCase().replace(/[\s\u200c\u200f]/g, "");
   const aliases = {
     "سرخ": "قرمز", "red": "قرمز",
     "blue": "آبی",
