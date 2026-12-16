@@ -406,6 +406,125 @@ class MichaelPluginPlatform {
     }
   }
 
+  /// Returns only declared settings. Values are persisted by plugin ID so
+  /// signed plugin updates can refresh the UI without losing user preferences.
+  Future<Map<String, Map<String, dynamic>>> loadPluginSettings() async {
+    _ensureInitialized();
+    final result = <String, Map<String, dynamic>>{};
+    for (final plugin in _installed.values.where((item) => item.enabled)) {
+      if (plugin.manifest.settingsContributions.isEmpty ||
+          !plugin.manifest.permissions.contains('settings.registerField')) {
+        continue;
+      }
+      final raw = await _secureStorage.read(
+        key: _settingsStorageId(plugin.manifest.id),
+      );
+      Map<String, dynamic> saved = <String, dynamic>{};
+      if (raw != null) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) saved = Map<String, dynamic>.from(decoded);
+        } catch (_) {
+          await _secureStorage.delete(key: _settingsStorageId(plugin.manifest.id));
+        }
+      }
+      final values = <String, dynamic>{};
+      for (final field in plugin.manifest.settingsContributions) {
+        final value = saved[field.id];
+        values[field.id] = _isValidSettingValue(field, value)
+            ? value
+            : _settingDefault(field);
+      }
+      result[plugin.manifest.id] = values;
+    }
+    return result;
+  }
+
+  Future<String?> updatePluginSetting({
+    required String pluginId,
+    required String settingId,
+    required Object? value,
+  }) async {
+    _ensureInitialized();
+    final plugin = _installed[pluginId];
+    if (plugin == null || !plugin.enabled) {
+      throw StateError('افزونه برای تغییر تنظیمات فعال نیست.');
+    }
+    if (!plugin.manifest.permissions.contains('settings.registerField')) {
+      throw StateError('افزونه مجوز settings.registerField را اعلام نکرده است.');
+    }
+    final fields = plugin.manifest.settingsContributions
+        .where((item) => item.id == settingId)
+        .toList(growable: false);
+    if (fields.length != 1) {
+      throw StateError('فیلد تنظیمات در manifest افزونه پیدا نشد یا تکراری است.');
+    }
+    final field = fields.single;
+    if (!_isValidSettingValue(field, value)) {
+      throw FormatException('مقدار تنظیم ${field.label} با نوع تعریف‌شده سازگار نیست.');
+    }
+    final key = _settingsStorageId(pluginId);
+    final previousEncoded = await _secureStorage.read(key: key);
+    final settings = <String, dynamic>{};
+    if (previousEncoded != null) {
+      try {
+        final decoded = jsonDecode(previousEncoded);
+        if (decoded is Map) settings.addAll(Map<String, dynamic>.from(decoded));
+      } catch (_) {
+        // Corrupt values are discarded; the current valid setting is retained.
+      }
+    }
+    settings[settingId] = value;
+    final encoded = jsonEncode(settings);
+    if (utf8.encode(encoded).length > 16 * 1024) {
+      throw const FormatException('حجم تنظیمات افزونه از ۱۶ کیلوبایت بیشتر است.');
+    }
+    await _secureStorage.write(key: key, value: encoded);
+    try {
+      final response = _runtimes[pluginId]?.invokeSettingChanged(
+        settingId: settingId,
+        value: value,
+        settings: settings,
+      );
+      final message = response?['message'];
+      return message is String && message.trim().isNotEmpty
+          ? (message.length > 1000 ? message.substring(0, 1000) : message.trim())
+          : null;
+    } catch (_) {
+      if (previousEncoded == null) {
+        await _secureStorage.delete(key: key);
+      } else {
+        await _secureStorage.write(key: key, value: previousEncoded);
+      }
+      rethrow;
+    }
+  }
+
+  bool _isValidSettingValue(
+    MichaelPluginSettingContribution field,
+    Object? value,
+  ) {
+    if (value == null) return false;
+    return switch (field.kind) {
+      'toggle' => value is bool,
+      'text' => value is String && value.length <= 500,
+      'number' => value is num && value.isFinite,
+      'select' => value is String && field.options.contains(value),
+      _ => false,
+    };
+  }
+
+  Object? _settingDefault(MichaelPluginSettingContribution field) {
+    if (field.defaultValue != null) return field.defaultValue;
+    return switch (field.kind) {
+      'toggle' => false,
+      'text' => '',
+      'number' => 0,
+      'select' => field.options.isEmpty ? null : field.options.first,
+      _ => null,
+    };
+  }
+
   /// Collects bounded domain knowledge from enabled plugins for the main AI.
   Future<String> buildContextForMessage(String message) async {
     _ensureInitialized();
@@ -608,6 +727,8 @@ class MichaelPluginPlatform {
     if (bPre == null) return -1;
     return aPre.compareTo(bPre);
   }
+
+  String _settingsStorageId(String pluginId) => 'michael.plugin.settings.$pluginId';
 
   String _enabledStorageId(String pluginId) => 'michael.plugin.enabled.$pluginId';
 
