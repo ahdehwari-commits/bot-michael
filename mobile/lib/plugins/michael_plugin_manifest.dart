@@ -104,22 +104,27 @@ class MichaelPluginHomeComponent {
         if (text == null || text.trim().isEmpty) {
           throw FormatException('$type components require text.');
         }
+        break;
       case 'metric':
         if (label == null || label.isEmpty || value == null) {
           throw const FormatException('Metric components require label and value.');
         }
+        break;
       case 'progress':
         if (label == null || value == null || maxValue == null) {
           throw const FormatException('Progress components require label, value and maxValue.');
         }
+        break;
       case 'list':
         if (items.isEmpty) {
           throw const FormatException('List components require at least one item.');
         }
+        break;
       case 'button':
         if (label == null || label.isEmpty || actionId == null || actionId.isEmpty) {
           throw const FormatException('Button components require label and actionId.');
         }
+        break;
       case 'divider':
         break;
     }
