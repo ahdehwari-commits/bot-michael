@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.smoketest",
+  "name": "افزونه آزمایش مایکل",
+  "version": "1.0.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "smoke-test-ci"
+  },
+  "host": {
+    "minVersion": "0.3.0"
+  },
+  "api": {
+    "min": "1.0.0"
+  },
+  "entrypoint": "main.js",
+  "permissions": [
+    "voice.registerCommand"
+  ],
+  "platforms": {
+    "android": { "support": "full" },
+    "web": { "support": "partial" },
+    "ios": { "support": "partial" }
+  },
+  "hardware": {
+    "required": [],
+    "optional": [],
+    "useCases": {}
+  },
+  "contributions": {
+    "commands": [
+      {
+        "id": "test.hello",
+        "skill": "smoketest.hello",
+        "phrases": [
+          "آزمایش افزونه مایکل",
+          "سلام افزونه آزمایشی"
+        ]
+      },
+      {
+        "id": "test.counter",
+        "skill": "smoketest.counter",
+        "phrases": [
+          "شمارنده افزونه را نشان بده"
+        ]
+      },
+      {
+        "id": "test.echo",
+        "skill": "smoketest.echo",
+        "phrases": [
+          "آزمایش پاسخ افزونه"
+        ]
+      }
+    ],
+    "home": [],
+    "settings": []
+  }
+}

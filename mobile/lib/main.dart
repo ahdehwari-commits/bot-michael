@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'services/michael_ai_client.dart';
 import 'services/michael_memory_service.dart';
@@ -17,6 +20,7 @@ import 'michael_robot_skills_page.dart';
 import 'plugins/michael_plugin_platform.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
+import 'michael_aura_eyes.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -92,6 +96,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     ),
   );
   bool _pluginsReady = false;
+  int _footballMatchStage = 0;
+  final Map<String, String> _footballMatchSetup = <String, String>{};
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
   final TextEditingController _message = TextEditingController();
   final TextEditingController _memoryKey = TextEditingController();
@@ -103,6 +109,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   bool _voiceRepliesEnabled = true;
   bool _listeningEnabled = true;
   bool _testingVoice = false;
+  bool _speaking = false;
+  bool _auraEyesEnabled = true;
   bool _continuousEnabled = false;
   bool _wakeArmed = false;
   bool _ignoreWakeEcho = false;
@@ -131,12 +139,48 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   Future<void> _speakAnswer(String text) async {
     if (!_voiceRepliesEnabled) return;
-    final played = await _voice.speakWithFallback(text);
-    if (!mounted) return;
-    setState(() {
-      _voiceDiagnostic = _voice.ttsStatus;
-      if (!played) _status = 'صدا پخش نشد؛ پاسخ متنی حفظ شد و مکالمه ادامه می‌یابد';
-    });
+    if (mounted) setState(() => _speaking = true);
+    try {
+      final played = await _voice.speakWithFallback(text);
+      if (!mounted) return;
+      setState(() {
+        _voiceDiagnostic = _voice.ttsStatus;
+        if (!played) _status = 'صدا پخش نشد؛ پاسخ متنی حفظ شد و مکالمه ادامه می‌یابد';
+      });
+    } finally {
+      if (mounted) setState(() => _speaking = false);
+    }
+  }
+
+  Future<void> _loadAuraEyeSetting() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(() => _auraEyesEnabled =
+            preferences.getBool('michael_aura_eyes_enabled') ?? true);
+      }
+    } catch (_) {
+      // Visual animation is optional; a settings-storage failure must not
+      // affect voice, wake-word, or conversation behavior.
+    }
+  }
+
+  Future<void> _setAuraEyesEnabled(bool enabled) async {
+    setState(() => _auraEyesEnabled = enabled);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setBool('michael_aura_eyes_enabled', enabled);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _status = 'چشم‌ها برای این نشست تغییر کردند؛ ذخیره تنظیمات ناموفق بود.');
+    }
+  }
+
+  MichaelAuraEyeMood get _auraEyeMood {
+    if (_speaking) return MichaelAuraEyeMood.speaking;
+    if (_busy) return MichaelAuraEyeMood.thinking;
+    if (_recording || _continuousEnabled) return MichaelAuraEyeMood.listening;
+    return MichaelAuraEyeMood.idle;
   }
 
   String _normalizeWakeText(String value) => MichaelPersianSpeech.normalize(value);
@@ -160,6 +204,16 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       return;
     }
     try {
+      if (Platform.isAndroid) {
+        final microphone = await Permission.microphone.request();
+        if (!microphone.isGranted) {
+          throw Exception('برای آماده‌باش صفحه‌خاموش، اجازه میکروفون لازم است.');
+        }
+        final notifications = await Permission.notification.request();
+        if (!notifications.isGranted) {
+          throw Exception('برای نمایش اعلان دائمی و شفافیت شنود، اجازه اعلان مایکل را فعال کن.');
+        }
+      }
       final available = await _continuousVoice.initialize(
         onStatus: _onContinuousStatus,
         onError: _onContinuousError,
@@ -183,7 +237,16 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   void _onContinuousStatus(String status) {
-    if (!mounted || !_continuousEnabled || _busy) return;
+    if (!mounted) return;
+    if (Platform.isAndroid && status == 'userStopped') {
+      setState(() {
+        _continuousEnabled = false;
+        _wakeArmed = false;
+        _status = 'شنود از اعلان اندروید متوقف شد';
+      });
+      return;
+    }
+    if (!_continuousEnabled || _busy) return;
     if (status == 'notListening' || status == 'done') {
       _scheduleContinuousRestart();
     }
@@ -192,7 +255,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   void _onContinuousError(String error) {
     if (!mounted || !_continuousEnabled) return;
     setState(() => _status = 'اختلال شنیدن؛ تلاش برای اتصال مجدد: $error');
-    _scheduleContinuousRestart(delay: const Duration(seconds: 1));
+    // The native Android foreground service owns its recognition retry loop.
+    // Dart restarts only the legacy speech_to_text path on other platforms.
+    if (!Platform.isAndroid) {
+      _scheduleContinuousRestart(delay: const Duration(seconds: 1));
+    }
   }
 
   void _scheduleContinuousRestart({Duration delay = const Duration(milliseconds: 650)}) {
@@ -268,9 +335,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _status = 'فرمان دریافت شد؛ مایکل در حال فکرکردن است...';
     });
     try {
-      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
+      final footballResponse = await _handleFootballMatchMessage(text);
+      final command = footballResponse == null
+          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+          : null;
       String response;
-      if (command != null) {
+      if (footballResponse != null) {
+        response = footballResponse;
+      } else if (command != null) {
         response = await _handleParsedCommand(command);
       } else {
         response = await _askMichael(text);
@@ -308,6 +380,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     _initializeVoice();
     _initializeMemory();
     _loadWakeProfile();
+    _loadAuraEyeSetting();
     _initializePlugins();
   }
 
@@ -431,6 +504,113 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     final provider = _ai.lastProvider;
     if (provider == null || provider.isEmpty) return 'پاسخ آماده شد';
     return _ai.lastFallback ? 'پاسخ از $provider (مسیر پشتیبان)' : 'پاسخ از $provider';
+  }
+
+  bool get _footballerPluginEnabled => _pluginsReady &&
+      _pluginPlatform.plugins.any((plugin) =>
+          plugin.manifest.id == 'org.michael.plugins.footballer' &&
+          plugin.enabled);
+
+  String _normalizeFootballReply(String value) =>
+      MichaelPersianSpeech.normalize(value)
+          .replaceAll(RegExp(r'[،.!؟?]+'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+
+  Future<String?> _handleFootballMatchMessage(String input) async {
+    final text = _normalizeFootballReply(input);
+    if (!_footballerPluginEnabled) return null;
+
+    if (_footballMatchStage == 0) {
+      if (!RegExp(r'^(شروع مسابقه|مسابقه را شروع کن|بازی را شروع کن)$')
+          .hasMatch(text)) return null;
+      _footballMatchSetup.clear();
+      _footballMatchStage = 1;
+      return 'منظورت این است که مسابقه فوتبال شروع می‌شود؟';
+    }
+
+    final yes = RegExp(r'^(بله|آره|اره|درسته|تایید|تأیید|شروع کن|بزن بریم)$')
+        .hasMatch(text);
+    final no = RegExp(r'^(نه|خیر|لغو|منظورم این نبود|نه فعلا)$')
+        .hasMatch(text);
+
+    if (_footballMatchStage == 1) {
+      if (no) {
+        _footballMatchStage = 0;
+        _footballMatchSetup.clear();
+        return 'باشه؛ مسابقه‌ای شروع نمی‌کنم. هر وقت آماده بودی بگو چه کاری انجام بدهم.';
+      }
+      if (!yes) return 'برای اطمینان، لطفاً بگو بله مسابقه فوتبال شروع می‌شود یا نه.';
+      _footballMatchStage = 2;
+      return 'بسیار خوب. نام تیم خودت چیست؟';
+    }
+
+    if (no && _footballMatchStage > 1) {
+      _footballMatchStage = 0;
+      _footballMatchSetup.clear();
+      return 'تنظیم مسابقه لغو شد. هر زمان خواستی دوباره «شروع مسابقه» را بنویس.';
+    }
+
+    switch (_footballMatchStage) {
+      case 2:
+        _footballMatchSetup['teamName'] = input.trim();
+        _footballMatchStage = 3;
+        return 'رنگ پیراهن تیم خودت چیست؟';
+      case 3:
+        _footballMatchSetup['teamJersey'] = input.trim();
+        _footballMatchStage = 4;
+        return 'رنگ شورت ورزشی تیم خودت چیست؟';
+      case 4:
+        _footballMatchSetup['teamShorts'] = input.trim();
+        _footballMatchStage = 5;
+        return 'نام تیم حریف چیست؟';
+      case 5:
+        _footballMatchSetup['opponentName'] = input.trim();
+        _footballMatchStage = 6;
+        return 'رنگ پیراهن تیم حریف چیست؟';
+      case 6:
+        _footballMatchSetup['opponentJersey'] = input.trim();
+        _footballMatchStage = 7;
+        return 'رنگ شورت تیم حریف چیست؟';
+      case 7:
+        _footballMatchSetup['opponentShorts'] = input.trim();
+        _footballMatchStage = 8;
+        return 'مدت مسابقه چند دقیقه است؟';
+      case 8:
+        final digits = input.replaceAll('۰','0').replaceAll('۱','1')
+            .replaceAll('۲','2').replaceAll('۳','3').replaceAll('۴','4')
+            .replaceAll('۵','5').replaceAll('۶','6').replaceAll('۷','7')
+            .replaceAll('۸','8').replaceAll('۹','9');
+        final match = RegExp(r'\d{1,3}').firstMatch(digits);
+        final minutes = match == null ? null : int.tryParse(match.group(0)!);
+        if (minutes == null || minutes < 5 || minutes > 180) {
+          return 'مدت مسابقه را به عددی بین ۵ تا ۱۸۰ دقیقه بگو.';
+        }
+        _footballMatchSetup['durationMinutes'] = '$minutes';
+        _footballMatchStage = 9;
+        return 'تنظیمات مسابقه آماده است:\n'
+            'تیم شما: ' + _footballMatchSetup['teamName']! +
+            '، پیراهن ' + _footballMatchSetup['teamJersey']! +
+            '، شورت ' + _footballMatchSetup['teamShorts']! + '\n'
+            'حریف: ' + _footballMatchSetup['opponentName']! +
+            '، پیراهن ' + _footballMatchSetup['opponentJersey']! +
+            '، شورت ' + _footballMatchSetup['opponentShorts']! + '\n'
+            'مدت: ' + '$minutes' + ' دقیقه\n'
+            'آیا این تنظیمات را تأیید می‌کنی تا مرحله آماده‌سازی و اتصال دوربین مسابقه را انجام بدهم؟';
+      case 9:
+        if (!yes) return 'برای ادامه، بگو «تأیید» یا «لغو».';
+        _footballMatchStage = 0;
+        final summary = Map<String, String>.from(_footballMatchSetup);
+        _footballMatchSetup.clear();
+        return 'تنظیمات مسابقه تأیید شد. تیم ' + summary['teamName']! +
+            ' با لباس ' + summary['teamJersey']! + ' و شورت ' +
+            summary['teamShorts']! + '؛ حریف ' + summary['opponentName']! +
+            ' با لباس ' + summary['opponentJersey']! + ' و شورت ' +
+            summary['opponentShorts']! + '؛ مدت ' +
+            summary['durationMinutes']! + ' دقیقه.\n'
+            'مرحله بعد باید سرویس زنده دوربین، تشخیص بازیکنان و توپ و تحلیل جریان مسابقه را فعال کند. در نسخه فعلی این اتصال زنده هنوز تکمیل نشده؛ بنابراین مسابقه را به‌اشتباه فعال‌شده اعلام نمی‌کنم.';
+    }
+    return null;
   }
 
   Future<String> _handleParsedCommand(MichaelCommand command) async {
@@ -652,8 +832,18 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         setState(() => _status = 'صدایی تشخیص داده نشد');
         return;
       }
-      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
-      if (command != null) {
+      final footballResponse = await _handleFootballMatchMessage(text);
+      final command = footballResponse == null
+          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+          : null;
+      if (footballResponse != null) {
+        if (!mounted) return;
+        setState(() {
+          _answer = footballResponse;
+          _status = 'گفت‌وگوی مسابقه فوتبال';
+        });
+        await _speakAnswer(footballResponse);
+      } else if (command != null) {
         final response = await _handleParsedCommand(command);
         setState(() {
           _answer = response;
@@ -696,8 +886,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _transcript = text;
     });
     try {
-      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
-      final response = command == null ? await _askMichael(text) : await _handleParsedCommand(command);
+      final footballResponse = await _handleFootballMatchMessage(text);
+      final command = footballResponse == null
+          ? MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null)
+          : null;
+      final response = footballResponse ??
+          (command == null ? await _askMichael(text) : await _handleParsedCommand(command));
       if (!mounted) return;
       _conversationHistory.addAll([
         {'role': 'user', 'content': text},
@@ -852,10 +1046,24 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                       _continuousEnabled ? Icons.hearing : Icons.hearing_disabled,
                       color: _continuousEnabled ? Colors.greenAccent : Colors.orange,
                     ),
-                    title: const Text('فعال‌سازی دائمی مکالمه'),
+                    title: const Text('بیدارباش مایکل حتی با صفحه خاموش'),
                     subtitle: Text(_continuousEnabled
-                        ? 'فعال؛ بگو «مایکل» و سپس فرمانت را بیان کن. پس از پاسخ دوباره گوش می‌دهم.'
-                        : 'با روشن‌کردن این گزینه، مایکل در پیش‌زمینهٔ برنامه منتظر نام خودش می‌ماند.'),
+                        ? 'سرویس پس‌زمینه و اعلان دائمی فعال است؛ بگو «مایکل».'
+                        : 'با فعال‌سازی، مایکل در پس‌زمینه و هنگام خاموشی صفحه منتظر نام خودش می‌ماند.'),
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _auraEyesEnabled,
+                    onChanged: _setAuraEyesEnabled,
+                    secondary: Icon(
+                      _auraEyesEnabled ? Icons.remove_red_eye_outlined : Icons.visibility_off_outlined,
+                      color: const Color(0xFF62D7C4),
+                    ),
+                    title: const Text('انیمیشن چشم‌های Aura مایکل'),
+                    subtitle: Text(_auraEyesEnabled
+                        ? 'روشن؛ چشم‌ها هنگام شنیدن، فکرکردن و صحبت‌کردن واکنش نشان می‌دهند.'
+                        : 'خاموش؛ انیمیشن چشم‌ها نمایش داده نمی‌شود.'),
                   ),
                 ],
               ),
@@ -1136,17 +1344,24 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             Row(
               children: [
                 Container(
-                  width: 54,
-                  height: 54,
+                  width: 148,
+                  height: 104,
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF62D7C4).withOpacity(0.14),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFF62D7C4).withOpacity(0.45)),
+                    color: const Color(0xFF020A12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFF00DFF5).withOpacity(0.62)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x4400DFF5),
+                        blurRadius: 18,
+                        spreadRadius: 1,
+                      ),
+                    ],
                   ),
-                  child: const Icon(
-                    Icons.smart_toy_rounded,
-                    color: Color(0xFF62D7C4),
-                    size: 29,
+                  child: MichaelAuraEyes(
+                    enabled: _auraEyesEnabled,
+                    mood: _auraEyeMood,
                   ),
                 ),
                 const SizedBox(width: 13),

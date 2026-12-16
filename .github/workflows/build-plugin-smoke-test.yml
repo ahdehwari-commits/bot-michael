@@ -1,0 +1,76 @@
+name: Build Michael plugin smoke test
+
+on:
+  push:
+    branches: [michael-plugin-smoke-test-20261215]
+    paths:
+      - "examples/plugins/smoke-test/**"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/build-plugin-smoke-test.yml"
+  pull_request:
+    branches: [michael-integrated-plugin-platform-20261214]
+    paths:
+      - "examples/plugins/smoke-test/**"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/build-plugin-smoke-test.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate manifest and source
+        run: |
+          node tools/package-mplugin.mjs --check examples/plugins/smoke-test
+          node --check --input-type=module < examples/plugins/smoke-test/main.js
+
+      - name: Test plugin command runtime with Node
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const context = vm.createContext({ console });
+          vm.runInContext(fs.readFileSync('examples/plugins/smoke-test/main.js', 'utf8'), context);
+          const plugin = context.MichaelPlugin;
+          assert.equal(typeof plugin.onCommand, 'function');
+          const hello = plugin.onCommand({ commandId: 'test.hello', context: { source: 'test' } });
+          assert.equal(hello.ok, true);
+          assert.match(hello.message, /با موفقیت اجرا شد/);
+          const first = plugin.onCommand({ commandId: 'test.counter' });
+          const second = plugin.onCommand({ commandId: 'test.counter' });
+          assert.equal(first.count, 1);
+          assert.equal(second.count, 2);
+          const echo = plugin.onCommand({ commandId: 'test.echo', context: { source: 'michael.voice' } });
+          assert.equal(echo.source, 'michael.voice');
+          assert.equal(plugin.onCommand({ commandId: 'not-found' }).ok, false);
+          console.log('PASS: hello, command dispatch, persistent state, response roundtrip, unknown command');
+          NODE
+
+      - name: Build signed development package
+        run: |
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/smoketest-private.pem" | tee "$RUNNER_TEMP/key-info.txt"
+          tail -n 1 "$RUNNER_TEMP/key-info.txt" > "$RUNNER_TEMP/smoketest-public-key.hex"
+          node tools/package-mplugin.mjs examples/plugins/smoke-test "$RUNNER_TEMP/michael-plugin-smoketest.mplugin" "$RUNNER_TEMP/smoketest-private.pem"
+          unzip -t "$RUNNER_TEMP/michael-plugin-smoketest.mplugin"
+
+      - name: Publish test package and matching public key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "michael-plugin-smoketest-${GITHUB_RUN_ID}" \
+            "$RUNNER_TEMP/michael-plugin-smoketest.mplugin" \
+            "$RUNNER_TEMP/smoketest-public-key.hex" \
+            --prerelease \
+            --title "Michael Plugin Smoke Test ${GITHUB_RUN_NUMBER}" \
+            --notes "Development-only smoke-test plugin and matching ephemeral Ed25519 public key. Download both files from this release. The private signing key is never published."
