@@ -147,6 +147,32 @@ void main() {
     expect(result?['context'], 'راهنمای فوتبال: تمرین فوتبال');
   }, skip: mobileRuntimeOnly);
 
+  test('invokes plugin-owned settings callback with validated JSON value', () async {
+    await writeScript('''
+      globalThis.MichaelPlugin = {
+        onSettingsChanged(input) {
+          if (input.settingId !== 'training.level' ||
+              !['مبتدی', 'متوسط', 'پیشرفته'].includes(input.value)) {
+            return {accepted: false, message: 'invalid setting'};
+          }
+          return {accepted: true, value: input.value, message: 'saved'};
+        }
+      };
+    ''');
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    final accepted = runtime.invokeSettingChanged(
+      settingId: 'training.level',
+      value: 'پیشرفته',
+    );
+    expect(accepted?['accepted'], isTrue);
+    expect(accepted?['value'], 'پیشرفته');
+    final rejected = runtime.invokeSettingChanged(
+      settingId: 'training.level',
+      value: 'unknown',
+    );
+    expect(rejected?['accepted'], isFalse);
+  }, skip: mobileRuntimeOnly);
+
   test('invokes declared home contribution callback through the host', () async {
     await writeScript('''
       globalThis.MichaelPlugin = {
