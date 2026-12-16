@@ -331,39 +331,50 @@ jobs:
               if root_gradle.suffix == ".kts":
                   block = """
           // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
-          // Configure Android library compileSdk as soon as the Android plugin
-          // is applied. projectsEvaluated is too late: AGP locks compileSdk.
+          // Configure Android library compileSdk as soon as the Android plugin is applied.
           rootProject.subprojects {
               plugins.withId("com.android.library") {
                   val androidExtension = extensions.findByName("android")
-                  if (androidExtension != null) {
-                      val setter = androidExtension.javaClass.methods.firstOrNull {
-                          (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
-                          it.parameterCount == 1 &&
-                          (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
-                           it.parameterTypes[0] == Int::class.javaObjectType)
-                      }
-                      setter?.invoke(androidExtension, 36)
-                  }
+                      ?: throw GradleException("Android library extension missing for $name")
+                  val numeric = arrayOf(Int::class.javaPrimitiveType, Int::class.javaObjectType)
+                  val setter = androidExtension.javaClass.methods.firstOrNull {
+                      (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
+                      it.parameterCount == 1 && numeric.contains(it.parameterTypes[0])
+                  } ?: androidExtension.javaClass.methods.firstOrNull {
+                      it.name == "compileSdkVersion" && it.parameterCount == 1 &&
+                      numeric.contains(it.parameterTypes[0])
+                  } ?: throw GradleException("No compileSdk setter found for Android library $name")
+                  setter.invoke(androidExtension, 36)
+                  println("MICHAEL_COMPILE_SDK_36: $name configured")
               }
           }
           """
               else:
                   block = """
           // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
-          // Configure Android library compileSdk immediately when AGP is applied;
-          // projectsEvaluated is too late because AGP has locked compileSdk.
+          // Configure Android library compileSdk as soon as the Android plugin is applied.
           rootProject.subprojects { pluginProject ->
               pluginProject.plugins.withId("com.android.library") {
                   def androidExtension = pluginProject.extensions.findByName("android")
-                  if (androidExtension != null) {
-                      def setter = androidExtension.class.methods.find {
-                          (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
-                          it.parameterCount == 1 &&
-                          (it.parameterTypes[0] == Integer.TYPE || it.parameterTypes[0] == Integer.class)
-                      }
-                      if (setter != null) setter.invoke(androidExtension, 36)
+                  if (androidExtension == null) {
+                      throw new GradleException("Android library extension missing for ${pluginProject.name}")
                   }
+                  def numeric = [Integer.TYPE, Integer.class]
+                  def setter = androidExtension.class.methods.find {
+                      (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
+                      it.parameterCount == 1 && numeric.contains(it.parameterTypes[0])
+                  }
+                  if (setter == null) {
+                      setter = androidExtension.class.methods.find {
+                          it.name == "compileSdkVersion" && it.parameterCount == 1 &&
+                          numeric.contains(it.parameterTypes[0])
+                      }
+                  }
+                  if (setter == null) {
+                      throw new GradleException("No compileSdk setter found for Android library ${pluginProject.name}")
+                  }
+                  setter.invoke(androidExtension, 36)
+                  println("MICHAEL_COMPILE_SDK_36: ${pluginProject.name} configured")
               }
           }
           """
