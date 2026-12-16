@@ -17,6 +17,7 @@ import 'michael_robot_skills_page.dart';
 import 'plugins/michael_plugin_platform.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
+import 'michael_plugin_settings_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -824,6 +825,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                   _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه نصب‌شده';
                 });
               },
+            ),
+            IconButton(
+              tooltip: 'تنظیمات افزونه‌ها',
+              icon: const Icon(Icons.tune),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => MichaelPluginSettingsPage(platform: _pluginPlatform),
+              )),
             ),
             IconButton(
               tooltip: 'آزمایشگاه شبیه‌سازی ربات',
