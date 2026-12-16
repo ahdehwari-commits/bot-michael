@@ -114,7 +114,7 @@ class MichaelPluginJsRuntime {
     required Object value,
     Map<String, dynamic> settings = const <String, dynamic>{},
   }) =>
-      _invoke('onSettingChanged', {
+      _invoke('onSettingsChanged', {
         'settingId': settingId,
         'value': value,
         'settings': settings,
