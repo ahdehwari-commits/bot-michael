@@ -675,9 +675,22 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         setState(() => _status = 'صدایی تشخیص داده نشد');
         return;
       }
-      final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
+      // Keep spoken replies in an active plugin workflow on the same route
+      // as typed chat; core safety commands still take precedence.
+      final coreCommand = MichaelCommandParser.parse(text);
+      final pluginConversationResponse = coreCommand == null && _pluginsReady
+          ? await _pluginPlatform.handleConversationMessage(text)
+          : null;
+      final command = coreCommand ?? (pluginConversationResponse == null
+          ? MichaelCommandParser.parse(
+              text,
+              pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null,
+            )
+          : null);
       late final String response;
-      if (command != null) {
+      if (pluginConversationResponse != null) {
+        response = pluginConversationResponse;
+      } else if (command != null) {
         response = await _handleParsedCommand(command);
       } else {
         setState(() => _status = 'در حال پرسیدن از هوش مصنوعی...');
