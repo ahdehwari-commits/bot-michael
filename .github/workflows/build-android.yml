@@ -298,6 +298,36 @@ jobs:
           grep -q "robot.motion.request" mobile/lib/plugins/michael_plugin_manifest.dart
           grep -q "onHardwareResult" mobile/lib/plugins/michael_plugin_js_runtime.dart
 
+      - name: Validate declarative plugin UI contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("examples/plugins/footballer/manifest.json").read_text())
+          permissions = set(manifest.get("permissions", []))
+          contributions = manifest.get("contributions", {})
+          assert "home.registerWidget" in permissions
+          assert "settings.registerField" in permissions
+          assert "voice.registerCommand" in permissions
+          settings = {item["id"] for item in contributions.get("settings", [])}
+          supported = {"text", "metric", "badge", "progress", "list", "button", "divider"}
+          for card in contributions.get("home", []):
+              components = card.get("components", [])
+              assert len(components) <= 24
+              for component in components:
+                  assert component["type"] in supported
+                  if "settingId" in component:
+                      assert component["settingId"] in settings
+                  if component["type"] == "button":
+                      assert component.get("actionId")
+          print("Validated signed plugin dashboard, action IDs, setting bindings and permissions.")
+          PY
+          grep -q "class MichaelPluginHomeCard" mobile/lib/plugins/michael_plugin_home_card.dart
+          grep -q "onSettingChanged" mobile/lib/plugins/michael_plugin_js_runtime.dart
+          grep -q "activateHomeContribution" mobile/lib/plugins/michael_plugin_platform.dart
+
       - name: Run Flutter unit tests
         working-directory: mobile
         run: flutter test
