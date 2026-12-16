@@ -5,6 +5,7 @@ import 'package:flutter_js_runtime/flutter_js_runtime.dart';
 
 import 'michael_plugin_manifest.dart';
 
+/// Host API 1.1.0: optional AI context providers and stateful chat workflows.
 /// Executes a trusted, already-verified plugin entrypoint in a per-plugin
 /// JavaScript interpreter. No fetch/XHR or native channel is exposed here.
 ///
