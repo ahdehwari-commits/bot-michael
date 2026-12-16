@@ -676,23 +676,30 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         return;
       }
       final command = MichaelCommandParser.parse(text, pluginRegistry: _pluginsReady ? _pluginPlatform.registry : null);
+      late final String response;
       if (command != null) {
-        final response = await _handleParsedCommand(command);
-        setState(() {
-          _answer = response;
-          _status = command.type == MichaelCommandType.pluginSkill ? 'فرمان افزونه اجرا شد' : 'فرمان محلی شناسایی شد';
-        });
-        await _speakAnswer(response);
+        response = await _handleParsedCommand(command);
       } else {
         setState(() => _status = 'در حال پرسیدن از هوش مصنوعی...');
-        final response = await _askMichael(text);
-        if (!mounted) return;
-        setState(() {
-          _answer = response;
-          _status = _providerStatus();
-        });
-        await _speakAnswer(response);
+        response = await _askMichael(text);
       }
+      if (!mounted) return;
+      _conversationHistory.addAll([
+        {'role': 'user', 'content': text},
+        {'role': 'assistant', 'content': response},
+      ]);
+      if (_conversationHistory.length > 12) {
+        _conversationHistory.removeRange(0, _conversationHistory.length - 12);
+      }
+      setState(() {
+        _answer = response;
+        _status = command == null
+            ? _providerStatus()
+            : command.type == MichaelCommandType.pluginSkill
+                ? 'فرمان افزونه اجرا شد'
+                : 'فرمان محلی شناسایی شد';
+      });
+      await _speakAnswer(response);
     } catch (error) {
       if (!mounted) return;
       setState(() => _status = 'خطا: $error');
@@ -1384,7 +1391,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             _panel(
               'گفت‌وگوی متنی با هوش',
               Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  _conversationBubbles(),
+                  const SizedBox(height: 12),
                   if (_pluginsReady && _pluginPlatform.plugins.any((plugin) =>
                       plugin.enabled && plugin.manifest.commands.isNotEmpty)) ...[
                     Align(
@@ -1446,6 +1456,79 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
           ],
         ),
       ),
+    );
+  }
+
+  void _clearConversation() {
+    setState(() {
+      _conversationHistory.clear();
+      _answer = '';
+      _transcript = '';
+      _status = 'گفت‌وگو پاک شد؛ مایکل آماده است';
+    });
+  }
+
+  Widget _conversationBubbles() {
+    if (_conversationHistory.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0B1523),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF26364B)),
+        ),
+        child: const Text(
+          'گفت‌وگو را از همین‌جا شروع کن. فرمان‌های افزونه پس از نصب در همین پنل ظاهر می‌شوند.',
+          style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.45),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text('مکالمه اخیر', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+            ),
+            TextButton.icon(
+              onPressed: _clearConversation,
+              icon: const Icon(Icons.delete_outline, size: 16),
+              label: const Text('پاک‌کردن'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        ..._conversationHistory.map((message) {
+          final isUser = message['role'] == 'user';
+          return Align(
+            alignment: isUser ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+            child: Container(
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+              decoration: BoxDecoration(
+                color: isUser ? const Color(0xFF173B4A) : const Color(0xFF172235),
+                borderRadius: BorderRadiusDirectional.only(
+                  topStart: const Radius.circular(15),
+                  topEnd: const Radius.circular(15),
+                  bottomStart: Radius.circular(isUser ? 4 : 15),
+                  bottomEnd: Radius.circular(isUser ? 15 : 4),
+                ),
+                border: Border.all(
+                  color: isUser ? const Color(0xFF2B7180) : const Color(0xFF2B3B52),
+                ),
+              ),
+              child: Text(
+                message['content'] ?? '',
+                textDirection: TextDirection.rtl,
+                style: const TextStyle(color: Colors.white, height: 1.45),
+              ),
+            ),
+          );
+        }),
+      ],
     );
   }
 
