@@ -211,6 +211,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   Future<void> _listenContinuously() async {
     if (!_continuousEnabled || _busy || _recording || _continuousVoice.isListening) return;
     try {
+      final activePluginId = await _pluginPlatform.activeConversationPluginId();
+      if (activePluginId == 'org.michael.plugins.languagecoach') {
+        setState(() {
+          _continuousEnabled = false;
+          _wakeArmed = false;
+          _ignoreWakeEcho = false;
+          _status = 'برای حفظ حالت آفلاین آموزش بلوچی، شنود دائمی متوقف شد؛ از دکمه میکروفون استفاده کن.';
+        });
+        await _continuousVoice.stop();
+        return;
+      }
       await _continuousVoice.listen(onResult: _onContinuousResult);
       if (mounted && _continuousEnabled && !_busy) {
         setState(() => _status = _wakeArmed
@@ -636,10 +647,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<void> _startRecording() async {
-    if (_continuousEnabled) {
-      setState(() => _status = 'مکالمهٔ دائمی فعال است؛ برای صحبت، نام «مایکل» را صدا بزن.');
-      return;
-    }
     _continuousRestartTimer?.cancel();
     if (!_listeningEnabled) {
       setState(() => _status = 'ابتدا اجازه شنیدن را روشن کن');
@@ -648,6 +655,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     try {
       final activePluginId = await _pluginPlatform.activeConversationPluginId();
       if (activePluginId == 'org.michael.plugins.languagecoach') {
+        if (_continuousEnabled) {
+          setState(() {
+            _continuousEnabled = false;
+            _wakeArmed = false;
+            _ignoreWakeEcho = false;
+          });
+          await _continuousVoice.stop();
+        }
         final available = await _continuousVoice.initialize(
           onStatus: _onContinuousStatus,
           onError: _onContinuousError,
@@ -672,6 +687,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
           _status = 'تشخیص آفلاین فعال است ($localeId)؛ صحبت کن';
           _transcript = '';
         });
+        return;
+      }
+      if (_continuousEnabled) {
+        setState(() => _status = 'مکالمهٔ دائمی فعال است؛ برای صحبت، نام «مایکل» را صدا بزن.');
         return;
       }
       await _voice.initialize();
