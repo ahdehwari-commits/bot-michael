@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:michael_mobile/ai_models/michael_model_catalog.dart';
@@ -45,4 +47,36 @@ void main() {
     final models = await MichaelModelCatalog().scan(root);
     expect(models.single.readiness, MichaelModelReadiness.needsConversion);
   });
+  test('reads architecture metadata from a GGUF header', () async {
+    final file = File('${root.path}/tiny.gguf');
+    final bytes = BytesBuilder();
+    bytes.add(ascii.encode('GGUF'));
+    void u32(int value) {
+      final data = ByteData(4)..setUint32(0, value, Endian.little);
+      bytes.add(data.buffer.asUint8List());
+    }
+    void u64(int value) {
+      final data = ByteData(8)..setUint64(0, value, Endian.little);
+      bytes.add(data.buffer.asUint8List());
+    }
+    void string(String value) {
+      final data = utf8.encode(value);
+      u64(data.length);
+      bytes.add(data);
+    }
+    u32(3); // GGUF v3
+    u64(0); // tensor count
+    u64(1); // metadata key count
+    string('general.architecture');
+    u32(8); // string value
+    string('llama');
+    await file.writeAsBytes(bytes.takeBytes());
+
+    final models = await MichaelModelCatalog().scan(root);
+    expect(models, hasLength(1));
+    expect(models.single.modelType, 'llama');
+    expect(models.single.task, MichaelModelTask.causalLanguageModel);
+    expect(models.single.backend, MichaelModelBackend.llamaCpp);
+  });
+
 }
