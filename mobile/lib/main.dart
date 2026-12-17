@@ -270,9 +270,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         return;
       }
       final speechPolicy = await MichaelRuntimePolicyStore().load();
+      final androidAsrPosition = speechPolicy.asrPriority.indexOf('android');
+      final cloudAsrPosition = speechPolicy.asrPriority.indexOf('cloud');
+      final preferOnDeviceAsr = speechPolicy.strictOffline ||
+          !speechPolicy.allowCloud ||
+          (androidAsrPosition >= 0 &&
+              (cloudAsrPosition < 0 || androidAsrPosition < cloudAsrPosition));
       await _continuousVoice.listen(
         onResult: _onContinuousResult,
-        onDevice: speechPolicy.strictOffline || !speechPolicy.allowCloud,
+        onDevice: preferOnDeviceAsr,
       );
       if (mounted && _continuousEnabled && !_busy) {
         setState(() => _status = _wakeArmed
