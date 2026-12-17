@@ -41,8 +41,10 @@ result = send("مشکی");
 assert.match(result.message, /مدت مسابقه/);
 result = send("۹۰ دقیقه");
 assert.match(result.message, /تأیید می‌کنی/);
+assert.equal(result.hardwareRequests, undefined, "no hardware request before final match approval");
 result = send("تأیید");
 assert.equal(result.hardwareRequests.length, 2);
+assert.ok(result.hardwareRequests.every(request => request.capability === "bluetooth.connect"));
 assert.equal(result.conversation.state.stage, "connecting");
 
 const safeResults = [
