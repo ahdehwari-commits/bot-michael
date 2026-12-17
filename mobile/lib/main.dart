@@ -551,10 +551,19 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     try {
       await _voice.initializeLocalVoices();
       final selected = _voice.selectedLocalVoiceId;
-      final installed = <String>{};
-      for (final option in _voice.localVoices) {
-        if (await _voice.isLocalVoiceInstalled(option.id)) installed.add(option.id);
-      }
+      final installedChecks = await Future.wait(
+        _voice.localVoices.map((option) async {
+          try {
+            return await _voice.isLocalVoiceInstalled(option.id);
+          } catch (_) {
+            return false;
+          }
+        }),
+      );
+      final installed = <String>{
+        for (var i = 0; i < installedChecks.length; i++)
+          if (installedChecks[i]) _voice.localVoices[i].id,
+      };
       await _voice.initialize();
       if (mounted) {
         setState(() {
@@ -576,8 +585,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     setState(() {
       _selectedLocalVoice = id;
       _status = _installedLocalVoices.contains(id)
-          ? 'صدای انتخاب‌شده آماده است؛ از این پس گفتار آفلاین با همین صدا پخش می‌شود.'
-          : 'صدای انتخاب‌شده هنوز نصب نیست؛ آن را از همین بخش دانلود کن.';
+          ? 'این مدل نصب است؛ اولویت پخش خودکار همچنان گنجی، امیر، گیرو و سپس گوگل است.'
+          : 'این مدل هنوز نصب نیست؛ با دانلود آن به زنجیرهٔ پشتیبان خودکار اضافه می‌شود.';
     });
   }
 
@@ -599,8 +608,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       setState(() {
         _installedLocalVoices.add(_selectedLocalVoice);
         _voiceDownloadProgress = 1;
-        _status = 'مدل دانلود و صحت‌سنجی شد؛ صدای آفلاین آمادهٔ استفاده است.';
-        _voiceDiagnostic = 'صدای آفلاین ${_voice.selectedLocalVoiceId} نصب شد؛ گفتار بعدی به‌صورت محلی تولید می‌شود.';
+        _status = 'مدل دانلود و صحت‌سنجی شد؛ در اولویت خودکار Ganji → Amir → Gyro قرار می‌گیرد.';
+        _voiceDiagnostic = 'مدل آفلاین ${_selectedLocalVoice} نصب شد و در زنجیرهٔ خودکار گفتار قابل استفاده است.';
       });
     } catch (error) {
       if (mounted) {
@@ -1297,7 +1306,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                     style: const TextStyle(color: Colors.white70),
                   ),
                   const SizedBox(height: 12),
-                  const Text('انتخاب صدای آفلاین فارسی'),
+                  const Text('انتخاب مدل گفتار برای دانلود'),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     value: _selectedLocalVoice,
@@ -1347,13 +1356,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                             )
                           : const Icon(Icons.download),
                       label: Text(_installedLocalVoices.contains(_selectedLocalVoice)
-                          ? 'صدای انتخاب‌شده نصب است'
-                          : 'دانلود صدای انتخاب‌شده در مایکل'),
+                          ? 'مدل انتخاب‌شده نصب است'
+                          : 'دانلود مدل انتخاب‌شده در مایکل'),
                     ),
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'هر صدا جداگانه و فقط با درخواست تو دانلود می‌شود. پس از نصب، گفتار آن صدا بدون اینترنت کار می‌کند.',
+                    'هر مدل جداگانه و فقط با درخواست تو دانلود می‌شود. مایکل به‌صورت خودکار گنجی، امیر، گیرو و در آخر Google TTS را امتحان می‌کند؛ مدل‌های محلی پس از نصب بدون اینترنت کار می‌کنند.',
                     style: TextStyle(color: Colors.white60, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
