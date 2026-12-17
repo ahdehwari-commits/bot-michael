@@ -256,6 +256,7 @@ class MichaelPluginPlatform {
         enabled: wasEnabled,
       );
       _installed[manifest.id] = managed;
+      await _registerPluginHardwareProfile(managed);
       await _secureStorage.write(
         key: enabledStorageKey,
         value: wasEnabled ? 'true' : 'false',
@@ -954,11 +955,17 @@ class MichaelPluginPlatform {
         await previousRuntime?.dispose();
       }
 
-      _installed[pluginId] = MichaelManagedPlugin(
+      final updated = MichaelManagedPlugin(
         manifest: plugin.manifest,
         directory: plugin.directory,
         enabled: enabled,
       );
+      _installed[pluginId] = updated;
+      if (enabled) {
+        await _registerPluginHardwareProfile(updated);
+      } else {
+        await _unregisterPluginHardwareProfile(updated);
+      }
     } catch (_) {
       // Restore persisted state if the registry/runtime transition failed.
       if (previousStored == null) {
@@ -982,6 +989,7 @@ class MichaelPluginPlatform {
     try {
       await hardwareHost?.releasePluginResources(pluginId);
       await hardwareHost?.revokePluginGrants(pluginId);
+      await _unregisterPluginHardwareProfile(plugin);
     } catch (_) {
       // Continue cleanup; individual host drivers must also observe app lifecycle.
     }
