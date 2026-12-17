@@ -142,21 +142,34 @@ function teacherPrompt(state) {
   return "واژه‌های آغازین تمام شد. حالا یک واژه یا عبارت فارسی تازه بنویس تا معادل بلوچی مکرانی‌اش را از تو یاد بگیرم. برای خروجی گرفتن بنویس «خروجی دانش بلوچی».";
 }
 function teacherExport(state) {
+  const entries = Array.isArray(state.entries) ? state.entries : [];
+  let offset = Number.isInteger(state.exportOffset) && state.exportOffset >= 0 ? state.exportOffset : 0;
+  if (offset >= entries.length && entries.length > 0) offset = 0;
+  const pageSize = 5;
+  const page = entries.slice(offset, offset + pageSize);
   const payload = {
     schema:"michael.balochi-makran.lexicon.v1",
     language:"بلوچی مکرانی",
     source:"learner-confirmed",
-    entries:state.entries || []
+    part:Math.floor(offset/pageSize)+1,
+    totalParts:Math.max(1,Math.ceil(entries.length/pageSize)),
+    entries:page
   };
-  const json = JSON.stringify(payload,null,2);
-  return "خروجی واژگان تأییدشده (" + payload.entries.length + " مدخل):\n" + json;
+  const nextState = {...state,exportOffset:offset+page.length};
+  return {
+    state:nextState,
+    message:"بخش " + payload.part + " از " + payload.totalParts + "؛ " + entries.length + " مدخل تأییدشده. هر بخش یک JSON مستقل و معتبر است؛ برای بخش بعدی دوباره «خروجی دانش بلوچی» را بفرست.\n" + JSON.stringify(payload,null,2)
+  };
 }
 function handleBalochiTeacher(state,message) {
   const current = state && typeof state === "object" ? {...state,entries:Array.isArray(state.entries)?state.entries.slice(0,BALOCHI_ENTRY_LIMIT):[],queue:Array.isArray(state.queue)?state.queue.slice(0,40):[]} : null;
   const text = String(message||"").trim();
   if (!current || current.kind!=="balochi-teacher") return {message:"نشست آموزش بلوچی معتبر نیست؛ دوباره «آموزش بلوچی به مایکل» را اجرا کن.",conversation:{active:false}};
   if (!text || text.length>300) return {message:"لطفاً پاسخ را کوتاه‌تر و روشن‌تر وارد کن.",conversation:{active:true,state:current}};
-  if (/^(خروجی دانش بلوچی|خروجی|export)$/i.test(text)) return {message:teacherExport(current),conversation:{active:true,state:current}};
+  if (/^(خروجی دانش بلوچی|خروجی|export)$/i.test(text)) {
+    const exported=teacherExport(current);
+    return {message:exported.message,conversation:{active:true,state:exported.state}};
+  }
   if (/^(توقف موقت|مکث)$/i.test(text)) { current.stage="paused"; return {message:"آموزش مکث شد. داده‌های همین نشست در حافظه امن مایکل باقی می‌ماند. برای ادامه بنویس «ادامه».",conversation:{active:true,state:current}}; }
   if (current.stage==="paused") {
     if (/^(ادامه|ادامه آموزش)$/i.test(text)) { current.stage=current.pending?"confirm":"translation"; return {message:current.pending?"آخرین واژه ناتمام است. آیا «"+current.pending.term+"» برای «"+current.pending.meaning+"» درست است؟ بله یا خیر.":teacherPrompt(current),conversation:{active:true,state:current}}; }
@@ -299,7 +312,9 @@ function onUpgrade(input) {
   for (const key of Object.keys(DEFAULTS)) {
     if (Object.prototype.hasOwnProperty.call(old,key)) migrated[key]=old[key];
   }
-  return {settings:migrated,conversationState:null};
+  const oldState=input?.conversationState;
+  const preservedState=oldState&&oldState.kind==="balochi-teacher"?oldState:null;
+  return {settings:migrated,conversationState:preservedState};
 }
 globalThis.MichaelPlugin=Object.freeze({
   onCommand,onConversationMessage,onSettingChanged,onHomeAction,onContext,onUpgrade,
