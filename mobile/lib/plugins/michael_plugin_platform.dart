@@ -408,6 +408,12 @@ class MichaelPluginPlatform {
           packageDirectory: plugin.directory,
         );
         await _restorePluginSettings(plugin.manifest, runtime);
+        final current = _installed[plugin.manifest.id];
+        if (current == null ||
+            !current.enabled ||
+            current.directory.path != plugin.directory.path) {
+          throw StateError('افزونه هنگام بارگذاری غیرفعال یا جایگزین شد.');
+        }
         _runtimes[plugin.manifest.id] = runtime;
         return runtime;
       } catch (_) {
