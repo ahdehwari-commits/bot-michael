@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.balochibrain",
+  "name": "مغز مستقل بلوچی مکرانی",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "local-dev-2026"
+  },
+  "host": {
+    "minVersion": "0.1.0"
+  },
+  "api": {
+    "min": "1.2.0"
+  },
+  "entrypoint": "main.js",
+  "permissions": [
+    "voice.registerCommand",
+    "home.registerWidget",
+    "settings.registerField"
+  ],
+  "platforms": {
+    "android": { "support": "partial" },
+    "web": { "support": "partial" },
+    "ios": { "support": "partial" }
+  },
+  "hardware": {
+    "required": [],
+    "optional": [],
+    "useCases": {}
+  },
+  "contributions": {
+    "commands": [
+      {
+        "id": "balochi.brain.start",
+        "skill": "language.balochi.brain.start",
+        "phrases": [
+          "مغز بلوچی را فعال کن",
+          "با من بلوچی مکرانی صحبت کن",
+          "مایکل به بلوچی جواب بده",
+          "شروع مکالمه بلوچی"
+        ]
+      },
+      {
+        "id": "balochi.brain.status",
+        "skill": "language.balochi.brain.status",
+        "phrases": [
+          "وضعیت مغز بلوچی",
+          "مدل بلوچی نصب است؟"
+        ]
+      }
+    ],
+    "home": [
+      {
+        "id": "balochi-brain.dashboard",
+        "kind": "status",
+        "title": "مغز بلوچی مکرانی",
+        "description": "موتور زبانی محلی مستقل، دانش تأییدشده آموزگار و مکالمه در چت اصلی مایکل.",
+        "icon": "brain",
+        "actionLabel": "شروع مکالمه بلوچی",
+        "source": "balochi.brain.start",
+        "components": [
+          { "type": "badge", "text": "حالت محلی؛ بدون API" },
+          {
+            "type": "list",
+            "items": [
+              "گفت‌وگوی بلوچی مکرانی در چت اصلی",
+              "واژگان و جمله‌های تأییدشده توسط آموزگار",
+              "حفظ اصلاحات و ترجیحات گویش",
+              "عدم ارسال خودکار داده به سرویس ابری",
+              "مدل زبانی و مدل‌های صوتی به‌صورت بسته‌های جداگانه و اختیاری"
+            ]
+          }
+        ]
+      }
+    ],
+    "settings": [
+      {
+        "id": "balochi.dialect",
+        "kind": "select",
+        "label": "گویش بلوچی",
+        "defaultValue": "مکرانی",
+        "options": ["مکرانی", "سرحدی", "عمومی"]
+      },
+      {
+        "id": "balochi.script",
+        "kind": "select",
+        "label": "خط نوشتار",
+        "defaultValue": "عربی-فارسی",
+        "options": ["عربی-فارسی", "لاتین"]
+      },
+      {
+        "id": "balochi.requireConfirmation",
+        "kind": "boolean",
+        "label": "تأیید آموزگار پیش از ذخیره دانش",
+        "defaultValue": true
+      }
+    ],
+    "context": [
+      {
+        "id": "balochi-brain.local-policy",
+        "topics": [
+          "بلوچی", "بلوچی مکرانی", "مکرانی", "مغز بلوچی",
+          "زبان بلوچی", "مکالمه بلوچی", "یادگیری بلوچی"
+        ],
+        "description": "سیاست مکالمه بلوچی مکرانی. هیچ واژه یا جمله‌ای بدون تأیید آموزگار به دانش پایدار افزوده نمی‌شود. مدل زبانی مستقل فقط از مسیر موتور محلی میزبان قابل فراخوانی است."
+      }
+    ]
+  }
+}
