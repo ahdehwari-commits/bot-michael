@@ -1275,11 +1275,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: const Column(
+          title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('', style: TextStyle(fontWeight: FontWeight.bold)),
-              Text('', style: TextStyle(fontSize: 12)),
+              Text(_identityProfile.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(_identityProfile.role, style: const TextStyle(fontSize: 12)),
             ],
           ),
           actions: [
@@ -1881,7 +1881,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                   ),
                 ),
                 const SizedBox(width: 13),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
