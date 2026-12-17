@@ -58,3 +58,10 @@ The compact Balochi Brain model uses a local text-generation / text-to-text runt
 - No Makrani TTS weights, phoneme map, training corpus, trained voice, or model pack has been created or downloaded.
 - The profile is **planned / not ready** until real model assets exist and pass Sherpa runtime and native-speaker tests.
 - The existing Persian phonemizer must not be reused as a substitute for Makrani G2P.
+
+## Technical references
+
+- Sherpa-ONNX offline TTS API and model-family configuration: https://k2-fsa.github.io/sherpa/onnx/c-api/html/tts.html
+- Sherpa-ONNX C API definitions for VITS and pre-phonemized generation input: https://github.com/k2-fsa/sherpa-onnx/blob/master/sherpa-onnx/c-api/c-api.h
+
+These references describe engine capabilities; they do not establish that a Makrani model or phonemizer already exists.
