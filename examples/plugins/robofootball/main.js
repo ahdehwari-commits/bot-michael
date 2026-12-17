@@ -270,7 +270,8 @@ function advanceSimulation(s) {
     movePlayer(chaser, b, 1.15);
     const keeper = t.players.find(p => p.role === "goalkeeper");
     movePlayer(keeper, { x: t.id === "home" ? 7 : 93, y: clamp(b.y, 8, 52) }, 0.55);
-    const support = fielders.find(p => p !== chaser);\n    if (support) movePlayer(support, { x: clamp(b.x-t.direction*10,12,88), y: clamp(b.y+(t.id==="home"?8:-8),6,54) }, 0.7);
+    const support = fielders.find(p => p !== chaser);
+    if (support) movePlayer(support, { x: clamp(b.x-t.direction*10,12,88), y: clamp(b.y+(t.id==="home"?8:-8),6,54) }, 0.7);
     if (Math.hypot(chaser.x-b.x,chaser.y-b.y) < 2.2 && Math.hypot(b.vx,b.vy) < 2.5) {
       b.vx = t.direction * 3.1; b.vy = (30-b.y)*0.06;
       s.events.push({ type: "shot", team: t.id, at: s.elapsedSeconds });
