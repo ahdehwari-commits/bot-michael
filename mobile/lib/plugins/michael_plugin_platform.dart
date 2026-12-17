@@ -14,6 +14,7 @@ import 'michael_plugin_js_runtime.dart';
 import 'michael_plugin_manifest.dart';
 import 'michael_plugin_registry.dart';
 import 'michael_plugin_zip_guard.dart';
+import 'michael_hardware_profile.dart';
 
 class MichaelManagedPlugin {
   const MichaelManagedPlugin({
@@ -328,6 +329,54 @@ class MichaelPluginPlatform {
     }
   }
 
+
+  Future<void> _registerPluginHardwareProfile(MichaelManagedPlugin plugin) async {
+    if (!plugin.enabled || hardwareHost == null) return;
+    final profileFile = File('\${plugin.directory.path}/hardware-profile.json');
+    if (!await profileFile.exists()) return;
+    if (await profileFile.length() > 64 * 1024) {
+      throw const FormatException('Hardware profile افزونه بیش از حد بزرگ است.');
+    }
+    final checksumsFile = File('\${plugin.directory.path}/checksums.json');
+    if (!await checksumsFile.exists()) {
+      throw const FormatException('فهرست checksum افزونه وجود ندارد.');
+    }
+    final checksums = jsonDecode(await checksumsFile.readAsString());
+    if (checksums is! Map<String, dynamic> ||
+        !checksums.containsKey('hardware-profile.json')) {
+      throw const FormatException('Hardware profile در امضای بسته افزونه ثبت نشده است.');
+    }
+    final profile = MichaelHardwareProfile.decode(await profileFile.readAsString());
+    final declared = <String>{
+      ...plugin.manifest.hardware.requiredCapabilities,
+      ...plugin.manifest.hardware.optionalCapabilities,
+    };
+    if (!profile.capabilities.every(declared.contains)) {
+      throw const FormatException('Hardware profile قابلیتی خارج از manifest افزونه اعلام کرده است.');
+    }
+    final result = hardwareHost!.registerHardwareProfile(
+      await profileFile.readAsString(),
+    );
+    if (result['ok'] != true) {
+      throw FormatException(
+        'Hardware profile افزونه قابل فعال‌سازی نیست: ' +
+            (result['message']?.toString() ?? result['error']?.toString() ?? 'unknown'),
+      );
+    }
+  }
+
+  Future<void> _unregisterPluginHardwareProfile(MichaelManagedPlugin plugin) async {
+    if (hardwareHost == null) return;
+    final profileFile = File('\${plugin.directory.path}/hardware-profile.json');
+    if (!await profileFile.exists() || await profileFile.length() > 64 * 1024) return;
+    try {
+      final profile = MichaelHardwareProfile.decode(await profileFile.readAsString());
+      hardwareHost!.unregisterHardwareProfile(profile.id);
+    } catch (_) {
+      // Invalid profile is never registered; continue plugin lifecycle cleanup.
+    }
+  }
+
   Future<void> _loadInstalledDirectory(Directory directory) async {
     final manifestFile = File('${directory.path}/manifest.json');
     final checksumsFile = File('${directory.path}/checksums.json');
@@ -380,11 +429,13 @@ class MichaelPluginPlatform {
     // not allocate a JavaScript VM for every enabled plugin. The VM is created
     // only when the user invokes that plugin.
     registry.register(manifest, enabled: enabled);
-    _installed[manifest.id] = MichaelManagedPlugin(
+    final managed = MichaelManagedPlugin(
       manifest: manifest,
       directory: directory,
       enabled: enabled,
     );
+    _installed[manifest.id] = managed;
+    await _registerPluginHardwareProfile(managed);
   }
 
   Future<MichaelPluginJsRuntime> _ensureRuntime(
