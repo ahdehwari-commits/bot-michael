@@ -55,9 +55,11 @@ An example for the existing Michael ESP32 BLE protocol is in
 examples/hardware/esp32-michael-robot.v1.json. A complete example plugin is
 provided in examples/plugins/esp32-hardware; it includes manifest.json,
 main.js and the signed-package input file hardware-profile.json. The plugin
-can connect, query telemetry and send STOP through the existing BLE host.
-The host exposes STOP as a bounded operation and still enforces firmware
-telemetry gates for drive/arm commands.
+can connect, query telemetry, send bounded low-speed drive/arm commands, and
+send STOP or a latched emergency-stop through the existing BLE host. The host
+still enforces firmware telemetry, mapping verification, E-stop and speed
+limits before drive/arm commands. This example has not been tested on a real
+ESP32 or motor assembly.
 
 A plugin can carry a profile and request the capabilities already exposed by
 the host. A new hardware type that needs an unknown transport, native driver,
