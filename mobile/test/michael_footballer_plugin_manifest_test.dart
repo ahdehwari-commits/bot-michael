@@ -31,17 +31,40 @@ void main() {
   });
 
   testWidgets('renders plugin-defined dashboard and routes declared UI actions', (tester) async {
-    final manifestFile = File('../examples/plugins/footballer/manifest.json');
-    final manifest = MichaelPluginManifest.decode(
-      await manifestFile.readAsString(),
+    // Keep file I/O and manifest parsing in the non-widget tests above/below.
+    // The widget test uses an equivalent in-memory contribution so Flutter's
+    // fake-async widget binding never waits on dart:io.
+    const contribution = MichaelPluginHomeContribution(
+      id: 'training.summary',
+      kind: 'summary',
+      title: 'تمرین فوتبال',
+      source: 'org.michael.plugins.footballer',
+      description: 'قابل شخصی‌سازی',
+      icon: 'sports_soccer',
+      actionLabel: 'اجرا در مایکل',
+      components: <MichaelPluginHomeComponent>[
+        MichaelPluginHomeComponent(
+          type: 'badge',
+          settingId: 'training.level',
+        ),
+        MichaelPluginHomeComponent(
+          type: 'metric',
+          label: 'سطح تمرین',
+          settingId: 'training.level',
+        ),
+        MichaelPluginHomeComponent(
+          type: 'button',
+          label: 'به‌روزرسانی خلاصه',
+          actionId: 'training.summary.refresh',
+        ),
+      ],
     );
-    final contribution = manifest.homeContributions.single;
     String? selectedAction;
 
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: MichaelPluginHomeCard(
-          pluginName: manifest.name,
+          pluginName: 'مربی فوتبالیست',
           contribution: contribution,
           settings: const {'training.level': 'مبتدی'},
           onAction: (actionId) => selectedAction = actionId,
@@ -53,9 +76,6 @@ void main() {
     expect(find.text('قابل شخصی‌سازی'), findsOneWidget);
     expect(find.text('مبتدی'), findsNWidgets(2));
 
-    // Invoke the declarative button callback directly. This tests that the
-    // rendered plugin action is routed to the host without relying on pointer
-    // hit-testing, scroll-to-reveal, or animation settling in a headless CI.
     final button = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(button.onPressed, isNotNull);
     button.onPressed!.call();
