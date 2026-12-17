@@ -206,10 +206,11 @@ class MichaelPiperVoiceService {
     }
   }
 
-  Future<void> _ensureRuntime() async {
-    if (_loadedVoiceId == _selectedVoiceId && _tts != null) return;
-    if (!await isInstalled(_selectedVoiceId)) {
-      throw Exception('مدل صدای $selectedVoiceName هنوز دانلود نشده است.');
+  Future<void> _ensureRuntime(String voiceId) async {
+    voice(voiceId);
+    if (_loadedVoiceId == voiceId && _tts != null) return;
+    if (!await isInstalled(voiceId)) {
+      throw Exception('مدل صدای ${voice(voiceId).name} هنوز دانلود نشده است.');
     }
 
     sherpa.initBindings();
@@ -224,7 +225,7 @@ class MichaelPiperVoiceService {
     }
 
     _tts?.free();
-    final dir = await _voiceDirectory(_selectedVoiceId);
+    final dir = await _voiceDirectory(voiceId);
     final config = sherpa.OfflineTtsConfig(
       model: sherpa.OfflineTtsModelConfig(
         vits: sherpa.OfflineTtsVitsModelConfig(
@@ -238,12 +239,16 @@ class MichaelPiperVoiceService {
       maxNumSentences: 1,
     );
     _tts = sherpa.OfflineTts(config);
-    _loadedVoiceId = _selectedVoiceId;
+    _loadedVoiceId = voiceId;
   }
 
-  Future<void> speak(String text) async {
+  Future<void> speak(String text) => speakWithVoice(_selectedVoiceId, text);
+
+  /// Speaks with a specific installed voice without changing the user's
+  /// saved preference. This allows deterministic Ganji -> Amir -> Gyro fallback.
+  Future<void> speakWithVoice(String voiceId, String text) async {
     if (text.trim().isEmpty) return;
-    await _ensureRuntime();
+    await _ensureRuntime(voiceId);
     final phonemes = piper.PiperPhonemize.phonemize(text.trim(), voice: 'fa')
         .where((sentence) => sentence.isNotEmpty)
         .toList();
