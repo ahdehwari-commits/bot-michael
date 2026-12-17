@@ -136,7 +136,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   Future<void> _speakAnswer(String text) async {
     if (!_voiceRepliesEnabled) return;
-    final played = await _voice.speakWithFallback(text);
+    String? activePluginId;
+    try {
+      activePluginId = await _pluginPlatform.activeConversationPluginId();
+    } catch (_) {
+      // Plugin startup may still be in progress; preserve the regular local-first path.
+    }
+    final played = activePluginId == 'org.michael.plugins.languagecoach'
+        ? await _voice.speakOfflineOnly(text)
+        : await _voice.speakWithFallback(text);
     if (!mounted) return;
     setState(() {
       _voiceDiagnostic = _voice.ttsStatus;
