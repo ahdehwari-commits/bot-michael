@@ -1,53 +1,48 @@
-# Makrani Balochi Brain — first user-led test set
+# Makrani Balochi Brain — teacher-led evaluation plan
 
-Purpose: validate a compact, offline language-teaching model for Persian input, Makrani Balochi output, and Balochi learner replies. General assistant capabilities are out of scope.
+Purpose: validate a compact offline model that helps the user teach Makrani Balochi to Michael. The user is the teacher and Michael is the learner. This is not a student-facing language course.
 
-## How to use
+## Interaction tests
 
-For each row, the user supplies or approves the expected Makrani wording. The model output is compared against that approved reference. Keep the exact dialect, spelling and script preferences the user confirms.
+| ID | Teacher workflow | Expected Michael behavior | Teacher verdict |
+|---|---|---|---|
+| TCH-001 | Start a new teaching session | Ask what topic/word family the teacher wants to teach, or offer one identified knowledge gap | |
+| TCH-002 | Ask Michael to learn a new word | Ask for the Makrani equivalent of a clearly stated Persian meaning | |
+| TCH-003 | Teacher supplies a Balochi word | Repeat its interpretation and ask for confirmation if ambiguous | |
+| TCH-004 | Teacher supplies a phrase | Ask one focused context/usage question only if needed | |
+| TCH-005 | Teacher corrects Michael | Acknowledge the correction and preserve the corrected form | |
+| TCH-006 | Teacher confirms a record | Save it locally as confirmed and report what was stored | |
+| TCH-007 | Teacher gives two variants | Preserve both with context/region/register instead of overwriting | |
+| TCH-008 | Michael does not know a word | Ask the teacher; do not fabricate a Makrani answer | |
+| TCH-009 | Later ordinary conversation uses a taught word | Retrieve and use the confirmed knowledge appropriately | |
+| TCH-010 | App restarts | Confirmed knowledge remains available offline | |
+| TCH-011 | Teacher speaks an answer (future ASR phase) | Locally transcribe and request confirmation if recognition is uncertain | |
+| TCH-012 | Airplane mode | Complete the text learning workflow without network access | |
 
-| ID | Task | Prompt | User-approved Makrani reference | Model output | User verdict |
-|---|---|---|---|---|---|
-| MKN-001 | Persian to Makrani | سلام، حالت چطور است؟ | (user supplies) | (runtime fills) | |
-| MKN-002 | Persian to Makrani | امروز چه کار کردی؟ | (user supplies) | (runtime fills) | |
-| MKN-003 | Persian to Makrani | من خسته‌ام، کمی استراحت می‌کنم. | (user supplies) | (runtime fills) | |
-| MKN-004 | Persian to Makrani | فردا به بازار می‌رویم؛ تو هم می‌آیی؟ | (user supplies) | (runtime fills) | |
-| MKN-005 | Persian to Makrani | چرا دیر کردی؟ | (user supplies) | (runtime fills) | |
-| MKN-006 | Balochi reply | (user supplies a Makrani sentence) | (user supplies) | (runtime fills) | |
-| MKN-007 | Correction | (learner supplies an intentionally incorrect sentence) | (user supplies corrected form) | (runtime fills) | |
-| MKN-008 | Meaning in Persian | (user supplies a Makrani sentence) | (user supplies meaning) | (runtime fills) | |
-| MKN-009 | Multi-turn lesson | Continue naturally from the previous approved exchange. | (user supplies) | (runtime fills) | |
-| MKN-010 | Simpler wording | این جمله را با زبان ساده‌تر بگو. | (user supplies) | (runtime fills) | |
+## Teacher knowledge record
 
-## Correction record
+Store locally:
+- dialect/variety label: Makrani (teacher-confirmed);
+- script and spelling;
+- source Persian meaning or context;
+- teacher-supplied Balochi word/phrase;
+- Michael's interpretation;
+- optional pronunciation and usage notes;
+- approval status: pending / confirmed / corrected / superseded;
+- timestamp and provenance.
 
-Every correction must be stored locally with:
-- dialect label: Makrani (user-confirmed);
-- task type;
-- original prompt and any short conversation context;
-- model output;
-- corrected Makrani response or Persian explanation;
-- optional pronunciation/audio note;
-- approval timestamp and source (user);
-- status: pending / confirmed / superseded.
+Only confirmed entries enter trusted retrieval/training data. Preserve alternative forms and disagreement history.
 
-Only confirmed records may influence response retrieval or future training. Do not silently overwrite earlier variants; preserve them as alternatives with provenance.
+## Initial dataset
 
-## Initial dataset plan
+Start with 100–300 real teacher-approved interactions, not fabricated translations. Split by topic/sentence family for held-out testing. Measure whether Michael asks useful questions, correctly interprets teacher answers, handles ambiguity, requests confirmation, and reuses knowledge accurately.
 
-- Start with 100–300 user/native-approved examples, not fabricated translations.
-- Include both directions, common learner errors, question/answer turns, and simple lesson explanations.
-- Separate training, validation and held-out test examples by topic or sentence family to reduce memorization leakage.
-- Expand the dataset only where evaluation finds repeated errors.
-- A larger Windows-only teacher may help create draft candidates, but every Makrani reference must be reviewed and approved by the user/native speaker before training.
+## Acceptance checks
 
-## Minimum acceptance checks
-
-- Persian input is understood.
-- Output is natural Makrani, not Persian/Urdu paraphrase.
-- Script and orthography match the user's preference.
-- Learner's Balochi reply is understood and answered relevantly.
-- A 3-turn lesson remains coherent.
-- A correction is available after app restart.
-- Offline mode produces no outbound request.
-- Text generation passes native review before any ASR/TTS work begins.
+- Michael is the learner; the user is the teacher.
+- No student-facing lessons or quizzes are generated for the user.
+- Michael asks useful questions that make teaching him easier.
+- Teacher corrections are respected and saved only after confirmation.
+- Confirmed knowledge persists across restart.
+- Unknowns are surfaced instead of hallucinated.
+- All inference and storage work offline.
