@@ -9,7 +9,7 @@ SharedPreferences. It contains ordered preferences for:
 - TTS: Android Google, Ganji, Amir, Gyro, Makrani Sherpa, cloud, text
 - ASR: Android, Sherpa-ONNX, cloud, text
 - cloud permission and strict-offline mode
-- maximum simultaneous heavy engines (1 or 2)
+- preferred maximum simultaneous heavy engines (1 or 2; persisted but not yet enforced by a shared engine resource manager)
 
 The Control Center is reachable from the main app bar. It saves settings on
 this device without changing the APK. TTS playback in the main conversation
