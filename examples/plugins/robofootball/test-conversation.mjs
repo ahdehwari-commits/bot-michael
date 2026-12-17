@@ -1,0 +1,83 @@
+import fs from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const source = fs.readFileSync(new URL("./main.js", import.meta.url), "utf8");
+const context = vm.createContext({});
+vm.runInContext(source, context);
+const plugin = context.MichaelPlugin;
+assert.equal(typeof plugin.onCommand, "function");
+assert.equal(typeof plugin.onConversationMessage, "function");
+assert.equal(typeof plugin.onHardwareResult, "function");
+
+let result = plugin.onCommand({ commandId: "match.start" });
+assert.match(result.message, /مسابقه روبو فوتبال/);
+assert.equal(result.conversation.active, true);
+
+const send = message => {
+  result = plugin.onConversationMessage({ message, state: result.conversation.state });
+  return result;
+};
+result = send("بله");
+assert.match(result.message, /نام تیم شما/);
+for (const [answer, expected] of [
+  ["شاهین", /رنگ پیراهن تیم شما/],
+  ["قرمز", /رنگ شورت تیم شما/],
+  ["سفید", /نام تیم حریف/],
+  ["پرسپولیس", /رنگ پیراهن تیم حریف/]
+]) {
+  result = send(answer);
+  assert.match(result.message, expected);
+}
+result = send("سرخ");
+assert.match(result.message, /رنگ پیراهن دو تیم نباید یکسان باشد/);
+assert.equal(result.conversation.state.fieldIndex, 4);
+result = send("آبی");
+assert.match(result.message, /رنگ شورت تیم حریف/);
+result = send("مشکی");
+assert.match(result.message, /مدت مسابقه/);
+result = send("۹۰ دقیقه");
+assert.match(result.message, /تأیید می‌کنی/);
+result = send("تأیید");
+assert.equal(result.hardwareRequests.length, 2);
+assert.equal(result.conversation.state.stage, "connecting");
+
+const safeResults = [
+  { capability: "bluetooth.connect", ok: true, data: { connected: true } },
+  { capability: "bluetooth.connect", ok: true, data: {
+    available: true, linkConnected: true, heartbeatFresh: true,
+    hardwareMappingVerified: true, emergencyStopLatched: false
+  }}
+];
+const ready = plugin.onHardwareResult({
+  context: { hardwareResults: safeResults, workflowStage: "connecting", setup: { teamName: "شاهین" } }
+});
+assert.equal(ready.conversation.state.stage, "ready");
+assert.match(ready.message, /هیچ حرکتی خودکار/);
+
+const blocked = plugin.onHardwareResult({
+  context: { hardwareResults: safeResults.map(x => x.capability === "bluetooth.connect"
+    ? { ...x, data: { ...x.data, heartbeatFresh: false } } : x),
+    workflowStage: "connecting", setup: {} }
+});
+assert.equal(blocked.conversation.state.stage, "blocked");
+assert.match(blocked.message, /موتور را فعال نکردم/);
+
+result = plugin.onConversationMessage({
+  message: "حرکت به جلو",
+  state: { stage: "ready", setup: {} }
+});
+assert.equal(result.conversation.state.stage, "motion-confirm");
+assert.equal(result.hardwareRequests, undefined);
+result = plugin.onConversationMessage({
+  message: "تأیید حرکت",
+  state: result.conversation.state
+});
+assert.equal(result.hardwareRequests[0].capability, "robot.motion.request");
+assert.deepEqual(JSON.parse(JSON.stringify(result.hardwareRequests[0].arguments)), { left: 18, right: 18 });
+
+const cancelled = plugin.onConversationMessage({
+  message: "لغو", state: { stage: "ready", setup: {} }
+});
+assert.equal(cancelled.conversation.active, false);
+console.log("PASS: main-chat match setup, Persian numbers, jersey conflict, BLE safety gate, blocked state, explicit motion confirmation and cancellation");
