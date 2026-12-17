@@ -382,10 +382,10 @@ jobs:
               raise SystemExit("Generated Android app Gradle file was not found")
           app_content = app_gradle.read_text()
           if app_gradle.suffix == ".kts":
-              if not re.search(r'compileSdk\\s*=\\s*36', app_content):
+              if not re.search(r'compileSdk\s*=\s*36', app_content):
                   app_content = re.sub(r'compileSdk\s*=\s*flutter\.compileSdkVersion', 'compileSdk = 36', app_content)
           else:
-              if not re.search(r'compileSdkVersion\\s+36', app_content):
+              if not re.search(r'compileSdkVersion\s+36', app_content):
                   app_content = re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion', 'compileSdkVersion 36', app_content)
           app_gradle.write_text(app_content)
           print("Aligned resolved Android plugin scripts before project evaluation:")
