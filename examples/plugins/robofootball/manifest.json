@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "org.michael.plugins.robofootball",
   "name": "روبو فوتبال",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": {
     "id": "org.michael.examples",
     "keyId": "robofootball-dev-2026"
@@ -18,13 +18,19 @@
     "voice.registerCommand",
     "bluetooth.scan",
     "bluetooth.connect",
-    "robot.intent.request",
-    "camera.frames.read"
+    "camera.frames.read",
+    "robot.motion.request"
   ],
   "platforms": {
-    "android": { "support": "full" },
-    "web": { "support": "unsupported" },
-    "ios": { "support": "unsupported" }
+    "android": {
+      "support": "full"
+    },
+    "web": {
+      "support": "unsupported"
+    },
+    "ios": {
+      "support": "unsupported"
+    }
   },
   "hardware": {
     "required": [],
@@ -68,7 +74,13 @@
     "context": [
       {
         "id": "robofootball.context",
-        "topics": ["روبو فوتبال", "ربات فوتبال", "مسابقه ربات", "تیم حریف", "زمین فوتبال"],
+        "topics": [
+          "روبو فوتبال",
+          "ربات فوتبال",
+          "مسابقه ربات",
+          "تیم حریف",
+          "زمین فوتبال"
+        ],
         "description": "راهنمای تنظیم مسابقه و کنترل ایمن ربات فوتبال"
       }
     ]
