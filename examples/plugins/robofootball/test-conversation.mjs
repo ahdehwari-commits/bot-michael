@@ -103,3 +103,19 @@ const cancelled = plugin.onConversationMessage({
 });
 assert.equal(cancelled.conversation.active, false);
 console.log("PASS: main-chat match setup, Persian numbers, jersey conflict, BLE safety gate, blocked state, explicit motion confirmation and cancellation");
+
+const simStart = plugin.onCommand({ commandId: "simulation.start", options: { durationMinutes: 1, homeName: "شاهین", awayName: "عقاب" } });
+assert.equal(simStart.conversation.state.stage, "simulation");
+assert.equal(simStart.conversation.state.simulation.teams[0].players.length, 3);
+assert.equal(simStart.conversation.state.simulation.teams[1].players.length, 3);
+assert.equal(simStart.conversation.state.simulation.field.width, 100);
+let simState = simStart.conversation.state;
+const simStep = plugin.onConversationMessage({ message: "گام بعدی", state: simState });
+simState = simStep.conversation.state;
+assert.equal(simState.simulation.elapsedSeconds, 1);
+assert.match(simStep.message, /نتیجه:/);
+const simPause = plugin.onConversationMessage({ message: "توقف شبیه‌سازی", state: simState });
+assert.equal(simPause.conversation.state.simulation.status, "paused");
+const pausedStep = plugin.onConversationMessage({ message: "گام بعدی", state: simPause.conversation.state });
+assert.equal(pausedStep.conversation.state.simulation.elapsedSeconds, 1);
+console.log("PASS: offline match simulation, 2 teams, 6 virtual players, deterministic time-step, pause and score state");
