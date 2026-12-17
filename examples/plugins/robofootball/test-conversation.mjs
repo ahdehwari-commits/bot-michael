@@ -13,6 +13,17 @@ assert.equal(typeof plugin.onCommand, "function");
 assert.equal(typeof plugin.onConversationMessage, "function");
 assert.equal(typeof plugin.onHardwareResult, "function");
 
+const statusRequest = plugin.onCommand({ commandId: "robot.status" });
+assert.equal(statusRequest.hardwareRequests.length, 2);
+const statusReply = plugin.onHardwareResult({ context: { hardwareResults: [
+  { capability: "bluetooth.connect", ok: true, data: { connected: true } },
+  { capability: "bluetooth.connect", ok: true, data: {
+    available: true, linkConnected: true, heartbeatFresh: true,
+    hardwareMappingVerified: true, emergencyStopLatched: false
+  }}
+] } });
+assert.match(statusReply.message, /BLE متصل است/);
+
 let result = plugin.onCommand({ commandId: "match.start" });
 assert.match(result.message, /مسابقه روبو فوتبال/);
 assert.equal(result.conversation.active, true);
