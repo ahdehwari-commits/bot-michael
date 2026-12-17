@@ -93,12 +93,305 @@ class MichaelHardwareProfile {
       throw FormatException('Transport ناشناخته است: $transport');
     }
     final capabilities = stringList('capabilities');
+    final id = required('id');
+    if (!RegExp(r'^[a-zA-Z0-9._-]{3,128}
+      displayName: required('displayName', max: 120),
+      vendor: required('vendor'),
+      model: required('model'),
+      revision: required('revision'),
+      transport: transport,
+      driverId: driverId,
+      protocolId: required('protocolId'),
+      protocolVersion: integer('protocolVersion', 1),
+      minimumHostApi: integer('minimumHostApi', 1),
+      capabilities: capabilities,
+      actuators: List.unmodifiable(actuators),
+    );
+  }
+}
+
+class MichaelActuatorProfile {
+  const MichaelActuatorProfile({
+    required this.id,
+    required this.kind,
+    required this.unit,
+    required this.minimum,
+    required this.maximum,
+    required this.command,
+  });
+
+  final String id;
+  final String kind;
+  final String unit;
+  final num minimum;
+  final num maximum;
+  final String command;
+
+  factory MichaelActuatorProfile.fromJson(Map<String, dynamic> json) {
+    String read(String key, {int max = 80}) {
+      final value = json[key];
+      if (value is! String || value.trim().isEmpty || value.length > max) {
+        throw FormatException('مشخصه عملگر $key معتبر نیست.');
+      }
+      return value;
+    }
+
+    final minimum = json['minimum'];
+    final maximum = json['maximum'];
+    if (minimum is! num || maximum is! num ||
+        !minimum.isFinite || !maximum.isFinite || minimum >= maximum ||
+        minimum < -1000000 || maximum > 1000000) {
+      throw const FormatException('محدوده عملگر معتبر نیست.');
+    }
+    const kinds = {'dc_motor', 'servo', 'stepper', 'linear_actuator', 'gripper'};
+    final kind = read('kind');
+    if (!kinds.contains(kind)) throw FormatException('نوع عملگر پشتیبانی نمی‌شود: $kind');
+    return MichaelActuatorProfile(
+      id: read('id'),
+      kind: kind,
+      unit: read('unit', max: 24),
+      minimum: minimum,
+      maximum: maximum,
+      command: read('command'),
+    );
+  }
+}
+
+/// Resolves declarative profiles only against trusted, host-registered
+/// drivers. A profile cannot inject code or dynamically load a native library.
+class MichaelHardwareDriverRegistry {
+  MichaelHardwareDriverRegistry({this.hostApiVersion = 1});
+
+  final int hostApiVersion;
+  final Map<String, int> _drivers = <String, int>{};
+
+  void registerDriver(String driverId, {required int protocolVersion}) {
+    if (!RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(driverId) ||
+        protocolVersion < 1) {
+      throw ArgumentError('Driver registration is invalid.');
+    }
+    _drivers[driverId] = protocolVersion;
+  }
+
+  bool canResolve(MichaelHardwareProfile profile) {
+    final driverVersion = _drivers[profile.driverId];
+    return profile.minimumHostApi <= hostApiVersion &&
+        driverVersion != null &&
+        driverVersion == profile.protocolVersion;
+  }
+
+  String? missingReason(MichaelHardwareProfile profile) {
+    if (profile.minimumHostApi > hostApiVersion) {
+      return 'نسخه میزبان برای این پروفایل قدیمی است.';
+    }
+    final version = _drivers[profile.driverId];
+    if (version == null) return 'درایور ' + profile.driverId + ' در میزبان ثبت نشده است.';
+    if (version != profile.protocolVersion) return 'نسخه پروتکل درایور با پروفایل سازگار نیست.';
+    return null;
+  }
+}
+).hasMatch(id) ||
+        capabilities.any((item) => !RegExp(r'^[a-zA-Z0-9._-]{1,96}
+      displayName: required('displayName', max: 120),
+      vendor: required('vendor'),
+      model: required('model'),
+      revision: required('revision'),
+      transport: transport,
+      driverId: driverId,
+      protocolId: required('protocolId'),
+      protocolVersion: integer('protocolVersion', 1),
+      minimumHostApi: integer('minimumHostApi', 1),
+      capabilities: capabilities,
+      actuators: List.unmodifiable(actuators),
+    );
+  }
+}
+
+class MichaelActuatorProfile {
+  const MichaelActuatorProfile({
+    required this.id,
+    required this.kind,
+    required this.unit,
+    required this.minimum,
+    required this.maximum,
+    required this.command,
+  });
+
+  final String id;
+  final String kind;
+  final String unit;
+  final num minimum;
+  final num maximum;
+  final String command;
+
+  factory MichaelActuatorProfile.fromJson(Map<String, dynamic> json) {
+    String read(String key, {int max = 80}) {
+      final value = json[key];
+      if (value is! String || value.trim().isEmpty || value.length > max) {
+        throw FormatException('مشخصه عملگر $key معتبر نیست.');
+      }
+      return value;
+    }
+
+    final minimum = json['minimum'];
+    final maximum = json['maximum'];
+    if (minimum is! num || maximum is! num ||
+        !minimum.isFinite || !maximum.isFinite || minimum >= maximum ||
+        minimum < -1000000 || maximum > 1000000) {
+      throw const FormatException('محدوده عملگر معتبر نیست.');
+    }
+    const kinds = {'dc_motor', 'servo', 'stepper', 'linear_actuator', 'gripper'};
+    final kind = read('kind');
+    if (!kinds.contains(kind)) throw FormatException('نوع عملگر پشتیبانی نمی‌شود: $kind');
+    return MichaelActuatorProfile(
+      id: read('id'),
+      kind: kind,
+      unit: read('unit', max: 24),
+      minimum: minimum,
+      maximum: maximum,
+      command: read('command'),
+    );
+  }
+}
+
+/// Resolves declarative profiles only against trusted, host-registered
+/// drivers. A profile cannot inject code or dynamically load a native library.
+class MichaelHardwareDriverRegistry {
+  MichaelHardwareDriverRegistry({this.hostApiVersion = 1});
+
+  final int hostApiVersion;
+  final Map<String, int> _drivers = <String, int>{};
+
+  void registerDriver(String driverId, {required int protocolVersion}) {
+    if (!RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(driverId) ||
+        protocolVersion < 1) {
+      throw ArgumentError('Driver registration is invalid.');
+    }
+    _drivers[driverId] = protocolVersion;
+  }
+
+  bool canResolve(MichaelHardwareProfile profile) {
+    final driverVersion = _drivers[profile.driverId];
+    return profile.minimumHostApi <= hostApiVersion &&
+        driverVersion != null &&
+        driverVersion == profile.protocolVersion;
+  }
+
+  String? missingReason(MichaelHardwareProfile profile) {
+    if (profile.minimumHostApi > hostApiVersion) {
+      return 'نسخه میزبان برای این پروفایل قدیمی است.';
+    }
+    final version = _drivers[profile.driverId];
+    if (version == null) return 'درایور ' + profile.driverId + ' در میزبان ثبت نشده است.';
+    if (version != profile.protocolVersion) return 'نسخه پروتکل درایور با پروفایل سازگار نیست.';
+    return null;
+  }
+}
+).hasMatch(item))) {
+      throw const FormatException('شناسه پروفایل یا capability نامعتبر است.');
+    }
     final driverId = required('driverId');
-    if (!RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(driverId)) {
+    if (!RegExp(r'^[a-zA-Z0-9._-]+
+      displayName: required('displayName', max: 120),
+      vendor: required('vendor'),
+      model: required('model'),
+      revision: required('revision'),
+      transport: transport,
+      driverId: driverId,
+      protocolId: required('protocolId'),
+      protocolVersion: integer('protocolVersion', 1),
+      minimumHostApi: integer('minimumHostApi', 1),
+      capabilities: capabilities,
+      actuators: List.unmodifiable(actuators),
+    );
+  }
+}
+
+class MichaelActuatorProfile {
+  const MichaelActuatorProfile({
+    required this.id,
+    required this.kind,
+    required this.unit,
+    required this.minimum,
+    required this.maximum,
+    required this.command,
+  });
+
+  final String id;
+  final String kind;
+  final String unit;
+  final num minimum;
+  final num maximum;
+  final String command;
+
+  factory MichaelActuatorProfile.fromJson(Map<String, dynamic> json) {
+    String read(String key, {int max = 80}) {
+      final value = json[key];
+      if (value is! String || value.trim().isEmpty || value.length > max) {
+        throw FormatException('مشخصه عملگر $key معتبر نیست.');
+      }
+      return value;
+    }
+
+    final minimum = json['minimum'];
+    final maximum = json['maximum'];
+    if (minimum is! num || maximum is! num ||
+        !minimum.isFinite || !maximum.isFinite || minimum >= maximum ||
+        minimum < -1000000 || maximum > 1000000) {
+      throw const FormatException('محدوده عملگر معتبر نیست.');
+    }
+    const kinds = {'dc_motor', 'servo', 'stepper', 'linear_actuator', 'gripper'};
+    final kind = read('kind');
+    if (!kinds.contains(kind)) throw FormatException('نوع عملگر پشتیبانی نمی‌شود: $kind');
+    return MichaelActuatorProfile(
+      id: read('id'),
+      kind: kind,
+      unit: read('unit', max: 24),
+      minimum: minimum,
+      maximum: maximum,
+      command: read('command'),
+    );
+  }
+}
+
+/// Resolves declarative profiles only against trusted, host-registered
+/// drivers. A profile cannot inject code or dynamically load a native library.
+class MichaelHardwareDriverRegistry {
+  MichaelHardwareDriverRegistry({this.hostApiVersion = 1});
+
+  final int hostApiVersion;
+  final Map<String, int> _drivers = <String, int>{};
+
+  void registerDriver(String driverId, {required int protocolVersion}) {
+    if (!RegExp(r'^[a-zA-Z0-9._-]+$').hasMatch(driverId) ||
+        protocolVersion < 1) {
+      throw ArgumentError('Driver registration is invalid.');
+    }
+    _drivers[driverId] = protocolVersion;
+  }
+
+  bool canResolve(MichaelHardwareProfile profile) {
+    final driverVersion = _drivers[profile.driverId];
+    return profile.minimumHostApi <= hostApiVersion &&
+        driverVersion != null &&
+        driverVersion == profile.protocolVersion;
+  }
+
+  String? missingReason(MichaelHardwareProfile profile) {
+    if (profile.minimumHostApi > hostApiVersion) {
+      return 'نسخه میزبان برای این پروفایل قدیمی است.';
+    }
+    final version = _drivers[profile.driverId];
+    if (version == null) return 'درایور ' + profile.driverId + ' در میزبان ثبت نشده است.';
+    if (version != profile.protocolVersion) return 'نسخه پروتکل درایور با پروفایل سازگار نیست.';
+    return null;
+  }
+}
+).hasMatch(driverId)) {
       throw const FormatException('شناسه driver نامعتبر است.');
     }
     return MichaelHardwareProfile(
-      id: required('id'),
+      id: id,
       displayName: required('displayName', max: 120),
       vendor: required('vendor'),
       model: required('model'),
