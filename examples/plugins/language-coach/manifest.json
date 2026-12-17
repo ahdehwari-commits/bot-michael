@@ -21,7 +21,7 @@
   ],
   "platforms": {
     "android": {
-      "support": "offline-input-when-device-language-pack-is-available"
+      "support": "partial"
     },
     "web": {
       "support": "partial"
