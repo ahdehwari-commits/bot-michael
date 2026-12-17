@@ -1,0 +1,78 @@
+name: Validate and package Michael RoboFootball plugin
+
+on:
+  push:
+    branches:
+      - michael-universal-android-runtime-20261217
+    paths:
+      - "examples/plugins/robofootball/**"
+      - "tools/package-mplugin.mjs"
+      - "docs/ROBOFOOTBALL_PLUGIN.md"
+      - ".github/workflows/robofootball-plugin.yml"
+  pull_request:
+    paths:
+      - "examples/plugins/robofootball/**"
+      - "tools/package-mplugin.mjs"
+      - "docs/ROBOFOOTBALL_PLUGIN.md"
+      - ".github/workflows/robofootball-plugin.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate manifest and package contract
+        run: |
+          node --check --input-type=module < examples/plugins/robofootball/main.js
+          node tools/package-mplugin.mjs --check examples/plugins/robofootball
+
+      - name: Test main-chat workflow and hardware safety gates
+        run: node examples/plugins/robofootball/test-conversation.mjs
+
+      - name: Build signed package with an ephemeral Ed25519 key
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/robofootball-ci-private.pem" > "$RUNNER_TEMP/robofootball-key-output.txt"
+          awk '/Public key hex/{getline; print; exit}' "$RUNNER_TEMP/robofootball-key-output.txt" > "$RUNNER_TEMP/robofootball-public-key.hex"
+          test "$(wc -c < "$RUNNER_TEMP/robofootball-public-key.hex")" -ge 64
+          node tools/package-mplugin.mjs examples/plugins/robofootball "$RUNNER_TEMP/robofootball.mplugin" "$RUNNER_TEMP/robofootball-ci-private.pem"
+          unzip -t "$RUNNER_TEMP/robofootball.mplugin"
+
+      - name: Upload signed RoboFootball plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-robofootball-plugin-dev
+          path: |
+            ${{ runner.temp }}/robofootball.mplugin
+            ${{ runner.temp }}/robofootball-public-key.hex
+          retention-days: 14
+          compression-level: 0
+
+      - name: Publish package and matching public key
+        if: github.event_name == 'push' && github.ref == 'refs/heads/michael-universal-android-runtime-20261217'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="michael-robofootball-plugin-${GITHUB_RUN_ID}"
+          gh release create "$TAG" \
+            "$RUNNER_TEMP/robofootball.mplugin#Michael RoboFootball signed plugin" \
+            "$RUNNER_TEMP/robofootball-public-key.hex#Matching publisher public key (hex)" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Michael RoboFootball Plugin Dev ${GITHUB_RUN_NUMBER}" \
+            --notes "Development-only signed .mplugin package and matching ephemeral Ed25519 public key. Download both files from this exact release. The private signing key is never published. CI software tests only; no physical robot or A55 BLE test is implied." \
+            --prerelease
