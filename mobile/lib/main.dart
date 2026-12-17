@@ -103,6 +103,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   String _memoryStatus = 'حافظه هنوز متصل نشده است';
 
   bool _recording = false;
+  bool _offlineBalochiRecording = false;
   bool _busy = false;
   bool _voiceRepliesEnabled = true;
   bool _listeningEnabled = true;
@@ -616,7 +617,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     setState(() => _listeningEnabled = enabled);
     if (!enabled && _continuousEnabled) await _setContinuousEnabled(false);
     if (!enabled && _recording) {
-      await _voice.cancelListening();
+      if (_offlineBalochiRecording) {
+        await _continuousVoice.cancelOfflineBalochiListening();
+        _offlineBalochiRecording = false;
+      } else {
+        await _voice.cancelListening();
+      }
       if (!mounted) return;
       setState(() {
         _recording = false;
@@ -640,16 +646,46 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       return;
     }
     try {
+      final activePluginId = await _pluginPlatform.activeConversationPluginId();
+      if (activePluginId == 'org.michael.plugins.languagecoach') {
+        final available = await _continuousVoice.initialize(
+          onStatus: _onContinuousStatus,
+          onError: _onContinuousError,
+        );
+        if (!available) throw StateError('سرویس گفتار دستگاه در دسترس نیست.');
+        await _speakAnswer('بله، گوش می‌کنم. فقط تشخیص آفلاین بلوچی را امتحان می‌کنم.');
+        final localeId = await _continuousVoice.startOfflineBalochiListening(
+          onResult: (words, isFinal) {
+            if (!mounted) return;
+            setState(() {
+              _transcript = words;
+              _status = isFinal
+                  ? 'تشخیص آفلاین تمام شد؛ پاسخ را بررسی و تأیید کن'
+                  : 'در حال تشخیص آفلاین بلوچی؛ اینترنت استفاده نمی‌شود';
+            });
+          },
+        );
+        if (!mounted) return;
+        setState(() {
+          _recording = true;
+          _offlineBalochiRecording = true;
+          _status = 'تشخیص آفلاین فعال است ($localeId)؛ صحبت کن';
+          _transcript = '';
+        });
+        return;
+      }
       await _voice.initialize();
       await _speakAnswer('بله، گوش می‌کنم');
       await _voice.startListening();
       if (!mounted) return;
       setState(() {
         _recording = true;
+        _offlineBalochiRecording = false;
         _status = 'در حال گوش دادن؛ صحبت کن';
         _transcript = '';
       });
     } catch (error) {
+      _offlineBalochiRecording = false;
       if (!mounted) return;
       setState(() => _status = 'خطا در میکروفون: $error');
     }
@@ -662,11 +698,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _status = 'در حال تبدیل صدا به متن...';
     });
     try {
-      final text = await _voice.stopAndTranscribe();
+      final offlineBalochi = _offlineBalochiRecording;
+      final text = offlineBalochi
+          ? await _continuousVoice.stopOfflineBalochiListening()
+          : await _voice.stopAndTranscribe();
+      _offlineBalochiRecording = false;
       if (!mounted) return;
       setState(() => _transcript = text);
       if (text.isEmpty) {
-        setState(() => _status = 'صدایی تشخیص داده نشد');
+        setState(() => _status = offlineBalochi
+            ? 'متنی از تشخیص آفلاین دریافت نشد؛ اینترنت استفاده نشد. دوباره تلاش کن یا تایپ کن.'
+            : 'صدایی تشخیص داده نشد');
         return;
       }
       // Keep spoken replies in an active plugin workflow on the same route
