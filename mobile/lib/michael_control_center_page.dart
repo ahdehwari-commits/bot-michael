@@ -60,6 +60,7 @@ class _MichaelControlCenterPageState extends State<MichaelControlCenterPage> {
   }
 
   Future<void> _save(MichaelRuntimePolicy next) async {
+    final previous = _policy;
     setState(() {
       _saving = true;
       _policy = next;
@@ -69,7 +70,10 @@ class _MichaelControlCenterPageState extends State<MichaelControlCenterPage> {
       await _store.save(next);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'ذخیره تنظیمات ناموفق بود: $error');
+      setState(() {
+        _policy = previous;
+        _error = 'ذخیره تنظیمات ناموفق بود: $error';
+      });
     } finally {
       if (mounted) setState(() => _saving = false);
     }
