@@ -124,21 +124,33 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
     final bytes = _packageBytes;
     if (bytes == null || _busy) return;
 
-    try {
-      _decodePublicKey(_publicKey.text);
-    } catch (error) {
-      setState(() => _status = 'کلید عمومی معتبر نیست: $error');
+    final manifest = widget.platform.inspectPackage(bytes);
+    final suppliedKey = _publicKey.text.trim();
+    final alreadyTrusted = widget.platform.plugins.any((installed) =>
+        installed.manifest.id == manifest.id &&
+        installed.manifest.publisherId == manifest.publisherId &&
+        installed.manifest.publisherKeyId == manifest.publisherKeyId);
+    if (suppliedKey.isEmpty && !alreadyTrusted) {
+      setState(() => _status = 'برای اولین نصب این ناشر، کلید عمومی لازم است.');
       return;
+    }
+    if (suppliedKey.isNotEmpty) {
+      try {
+        _decodePublicKey(suppliedKey);
+      } catch (error) {
+        setState(() => _status = 'کلید عمومی معتبر نیست: $error');
+        return;
+      }
     }
 
     setState(() {
       _busy = true;
-      _status = 'در حال بررسی امضا و نصب افزونه...';
+      _status = 'در حال بررسی امضای ناشر و نصب/به‌روزرسانی افزونه...';
     });
     try {
       final plugin = await widget.platform.installPackage(
         bytes,
-        publisherPublicKeyBase64: _publicKey.text,
+        publisherPublicKeyBase64: suppliedKey.isEmpty ? null : suppliedKey,
       );
       if (!mounted) return;
       setState(() {
@@ -147,7 +159,7 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
         _keyFileName = null;
         _publicKey.clear();
         _publisherFingerprint = '';
-        _status = 'افزونه ${plugin.manifest.name} نصب و فعال شد.';
+        _status = 'افزونه ${plugin.manifest.name} نسخه ${plugin.manifest.version} نصب/به‌روزرسانی شد؛ وضعیت فعال‌سازی قبلی حفظ شد.';
       });
     } catch (error) {
       if (mounted) setState(() => _status = 'نصب افزونه انجام نشد: $error');
@@ -186,6 +198,14 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
                         'برای تأیید ناشر، کلید عمومی همان ناشر لازم است. '
                         'در اولین اعتماد، اثر انگشت SHA-256 را از یک منبع مستقل '
                         'تطبیق بده؛ کلید خصوصی را هرگز وارد یا منتشر نکن.',
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'به‌روزرسانی امضاشده افزونه می‌تواند کارت‌های داشبورد، '
+                        'فرمان‌های چت، تنظیمات و دانش تخصصی را در خود مایکل اضافه یا اصلاح کند؛ '
+                        'بدون نیاز به انتشار APK تازه برای هر قابلیت. رابط افزونه‌ای از اجزای '
+                        'محدود و امن میزبان ساخته می‌شود و اجازه اجرای کد بومی دلخواه ندارد.',
+                        style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.45),
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
@@ -247,9 +267,45 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
                 Card(
                   child: ListTile(
                     title: Text(plugin.manifest.name),
-                    subtitle: Text(
-                      '${plugin.manifest.id}\nنسخه ${plugin.manifest.version} · '
-                      '${plugin.enabled ? 'فعال' : 'غیرفعال'}',
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${plugin.manifest.id}\nنسخه ${plugin.manifest.version} · '
+                          '${plugin.enabled ? 'فعال' : 'غیرفعال'}',
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 4,
+                          children: [
+                            if (plugin.manifest.homeContributions.isNotEmpty)
+                              Chip(
+                                avatar: const Icon(Icons.dashboard_customize, size: 14),
+                                label: Text('${plugin.manifest.homeContributions.length} کارت'),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            if (plugin.manifest.commands.isNotEmpty)
+                              Chip(
+                                avatar: const Icon(Icons.bolt, size: 14),
+                                label: Text('${plugin.manifest.commands.length} فرمان'),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            if (plugin.manifest.settingsContributions.isNotEmpty)
+                              Chip(
+                                avatar: const Icon(Icons.tune, size: 14),
+                                label: Text('${plugin.manifest.settingsContributions.length} تنظیم'),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            if (plugin.manifest.contextContributions.isNotEmpty)
+                              Chip(
+                                avatar: const Icon(Icons.psychology_alt_outlined, size: 14),
+                                label: Text('${plugin.manifest.contextContributions.length} دانش تخصصی'),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
                     isThreeLine: true,
                     leading: const Icon(Icons.extension),

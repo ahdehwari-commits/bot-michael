@@ -3,17 +3,21 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214]
+    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216]
     paths:
       - "mobile/**"
+      - "examples/plugins/**"
+      - "docs/PLUGIN_HOST_API_1.1.md"
       - ".github/workflows/build-android.yml"
   pull_request:
-    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213]
+    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214]
     paths:
       - "mobile/**"
+      - "examples/plugins/**"
+      - "docs/PLUGIN_HOST_API_1.1.md"
       - ".github/workflows/build-android.yml"
 concurrency:
-  group: michael-android-${{ github.event.pull_request.number || github.ref }}
+  group: michael-android-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -28,6 +32,16 @@ jobs:
     steps:
       - name: Checkout private repository
         uses: actions/checkout@v4
+
+      - name: Set up Node for plugin workflow tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate football plugin conversation workflow
+        run: |
+          node --check --input-type=module < examples/plugins/footballer/main.js
+          node examples/plugins/footballer/test-conversation.mjs
 
       - name: Set up Java 17 for Android Gradle builds
         uses: actions/setup-java@v4
@@ -284,6 +298,36 @@ jobs:
           grep -q "robot.motion.request" mobile/lib/plugins/michael_plugin_manifest.dart
           grep -q "onHardwareResult" mobile/lib/plugins/michael_plugin_js_runtime.dart
 
+      - name: Validate declarative plugin UI contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("examples/plugins/footballer/manifest.json").read_text())
+          permissions = set(manifest.get("permissions", []))
+          contributions = manifest.get("contributions", {})
+          assert "home.registerWidget" in permissions
+          assert "settings.registerField" in permissions
+          assert "voice.registerCommand" in permissions
+          settings = {item["id"] for item in contributions.get("settings", [])}
+          supported = {"text", "metric", "badge", "progress", "list", "button", "divider"}
+          for card in contributions.get("home", []):
+              components = card.get("components", [])
+              assert len(components) <= 24
+              for component in components:
+                  assert component["type"] in supported
+                  if "settingId" in component:
+                      assert component["settingId"] in settings
+                  if component["type"] == "button":
+                      assert component.get("actionId")
+          print("Validated signed plugin dashboard, action IDs, setting bindings and permissions.")
+          PY
+          grep -q "class MichaelPluginHomeCard" mobile/lib/plugins/michael_plugin_home_card.dart
+          grep -q "onSettingChanged" mobile/lib/plugins/michael_plugin_js_runtime.dart
+          grep -q "activateHomeContribution" mobile/lib/plugins/michael_plugin_platform.dart
+
       - name: Run Flutter unit tests
         working-directory: mobile
         run: flutter test
@@ -321,19 +365,24 @@ jobs:
               if root_gradle.suffix == ".kts":
                   block = """
           // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
-          // Configure Android library compileSdk as soon as the Android plugin
-          // is applied. projectsEvaluated is too late: AGP locks compileSdk.
+          // Apply after each Flutter plugin's own build script, otherwise its
+          // android { compileSdk = 34 } block can overwrite an early callback.
           rootProject.subprojects {
-              plugins.withId("com.android.library") {
-                  val androidExtension = extensions.findByName("android")
-                  if (androidExtension != null) {
+              val pluginProject = this
+              pluginProject.plugins.withId("com.android.library") {
+                  pluginProject.afterEvaluate {
+                      val androidExtension = pluginProject.extensions.findByName("android")
+                          ?: throw GradleException("Android library extension missing for ${pluginProject.name}")
+                      val numericTypes = arrayOf(Int::class.javaPrimitiveType, Int::class.javaObjectType)
                       val setter = androidExtension.javaClass.methods.firstOrNull {
                           (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
-                          it.parameterCount == 1 &&
-                          (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
-                           it.parameterTypes[0] == Int::class.javaObjectType)
-                      }
-                      setter?.invoke(androidExtension, 36)
+                          it.parameterCount == 1 && numericTypes.contains(it.parameterTypes[0])
+                      } ?: androidExtension.javaClass.methods.firstOrNull {
+                          it.name == "compileSdkVersion" && it.parameterCount == 1 &&
+                          numericTypes.contains(it.parameterTypes[0])
+                      } ?: throw GradleException("No compileSdk setter found for Android library ${pluginProject.name}")
+                      setter.invoke(androidExtension, 36)
+                      println("MICHAEL_COMPILE_SDK_36: ${pluginProject.name} configured after evaluation")
                   }
               }
           }
@@ -341,24 +390,57 @@ jobs:
               else:
                   block = """
           // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
-          // Configure Android library compileSdk immediately when AGP is applied;
-          // projectsEvaluated is too late because AGP has locked compileSdk.
+          // Apply after each Flutter plugin's own build script, otherwise its
+          // android { compileSdk = 34 } block can overwrite an early callback.
           rootProject.subprojects { pluginProject ->
               pluginProject.plugins.withId("com.android.library") {
-                  def androidExtension = pluginProject.extensions.findByName("android")
-                  if (androidExtension != null) {
+                  pluginProject.afterEvaluate {
+                      def androidExtension = pluginProject.extensions.findByName("android")
+                      if (androidExtension == null) {
+                          throw new GradleException("Android library extension missing for ${pluginProject.name}")
+                      }
+                      def numeric = [Integer.TYPE, Integer.class]
                       def setter = androidExtension.class.methods.find {
                           (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
-                          it.parameterCount == 1 &&
-                          (it.parameterTypes[0] == Integer.TYPE || it.parameterTypes[0] == Integer.class)
+                          it.parameterCount == 1 && numeric.contains(it.parameterTypes[0])
                       }
-                      if (setter != null) setter.invoke(androidExtension, 36)
+                      if (setter == null) {
+                          setter = androidExtension.class.methods.find {
+                              it.name == "compileSdkVersion" && it.parameterCount == 1 &&
+                              numeric.contains(it.parameterTypes[0])
+                          }
+                      }
+                      if (setter == null) {
+                          throw new GradleException("No compileSdk setter found for Android library ${pluginProject.name}")
+                      }
+                      setter.invoke(androidExtension, 36)
+                      println("MICHAEL_COMPILE_SDK_36: ${pluginProject.name} configured after evaluation")
                   }
               }
           }
           """
               root_gradle.write_text(content.rstrip() + "\n" + block)
           print(f"Aligned Android plugin compile SDK to API 36 in {root_gradle}")
+
+          # file_picker 8.x applies its own legacy Android Gradle plugin and
+          # does not receive the root plugins.withId override. Patch only the
+          # resolved package copy after pub get, before Gradle configures it.
+          pub_cache = Path.home() / ".pub-cache/hosted/pub.dev"
+          candidates = sorted(pub_cache.glob("file_picker-*/android/build.gradle"))
+          if not candidates:
+              raise SystemExit("Resolved file_picker Android Gradle script was not found")
+          for plugin_gradle in candidates:
+              plugin_content = plugin_gradle.read_text()
+              marker = "// MICHAEL_FILE_PICKER_COMPILE_SDK_36"
+              if marker not in plugin_content:
+                  plugin_content += """
+          // MICHAEL_FILE_PICKER_COMPILE_SDK_36
+          android {
+              compileSdkVersion 36
+          }
+          """
+                  plugin_gradle.write_text(plugin_content)
+              print(f"Aligned {plugin_gradle} to compileSdk 36")
           PY
 
       - name: Build compact ARM64 debug APK for Galaxy A55

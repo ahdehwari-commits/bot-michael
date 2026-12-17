@@ -26,46 +26,165 @@ class MichaelPluginCommand {
   }
 }
 
-class MichaelPluginHomeContribution {
-  const MichaelPluginHomeContribution({
-    required this.id,
-    required this.kind,
-    required this.title,
-    required this.source,
-  });
+class MichaelPluginContextContribution {
+  const MichaelPluginContextContribution({required this.id, required this.topics, required this.description});
+  final String id;
+  final List<String> topics;
+  final String description;
+  factory MichaelPluginContextContribution.fromJson(Map<String, dynamic> json) {
+    final topics = _stringSet(json['topics'], 'context topics').toList(growable: false);
+    if (topics.isEmpty) throw const FormatException('Context contribution must declare topics.');
+    return MichaelPluginContextContribution(id: _requiredString(json, 'id'), topics: List.unmodifiable(topics), description: _requiredString(json, 'description'));
+  }
+}
 
+class MichaelPluginHomeComponent {
+  const MichaelPluginHomeComponent({required this.type, this.text, this.label, this.value, this.actionId, this.settingId, this.maxValue, this.items = const <String>[]});
+  final String type;
+  final String? text;
+  final String? label;
+  final String? value;
+  final String? actionId;
+  final String? settingId;
+  final double? maxValue;
+  final List<String> items;
+
+  factory MichaelPluginHomeComponent.fromJson(Map<String, dynamic> json) {
+    final type = _requiredString(json, 'type');
+    const supported = <String>{'text', 'metric', 'badge', 'progress', 'list', 'button', 'divider'};
+    if (!supported.contains(type)) throw FormatException('Unsupported plugin home component: $type');
+    String? optionalText(String key, {int max = 500}) {
+      final raw = json[key];
+      if (raw == null) return null;
+      if (raw is! String || raw.length > max) throw FormatException('Invalid plugin home component field: $key');
+      return raw;
+    }
+    final rawItems = json['items'];
+    final items = <String>[];
+    if (rawItems != null) {
+      if (rawItems is! List<dynamic> || rawItems.length > 16) throw const FormatException('Plugin home list supports at most 16 items.');
+      for (final item in rawItems) {
+        if (item is! String || item.trim().isEmpty || item.length > 180) throw const FormatException('Invalid plugin home list item.');
+        items.add(item.trim());
+      }
+    }
+    final actionId = optionalText('actionId', max: 96);
+    final settingId = optionalText('settingId', max: 96);
+    if (settingId != null && !RegExp(r'^[a-zA-Z0-9._-]{1,96}$').hasMatch(settingId)) {
+      throw const FormatException('Invalid plugin home setting reference.');
+    }
+    final label = optionalText('label', max: 120);
+    final text = optionalText('text');
+    final value = optionalText('value', max: 120);
+    final rawMax = json['maxValue'];
+    double? maxValue;
+    if (rawMax != null) {
+      if (rawMax is! num || !rawMax.isFinite || rawMax <= 0) throw const FormatException('Plugin progress maxValue must be positive.');
+      maxValue = rawMax.toDouble();
+    }
+    switch (type) {
+      case 'text':
+      case 'badge':
+        if ((text == null || text.trim().isEmpty) && settingId == null) throw FormatException('$type components require text or settingId.');
+        break;
+      case 'metric':
+        if (label == null || label.isEmpty || (value == null && settingId == null)) throw const FormatException('Metric components require label and value or settingId.');
+        break;
+      case 'progress':
+        final progressValue = value == null ? null : double.tryParse(value);
+        if (label == null || (value == null && settingId == null) ||
+            (value != null && (progressValue == null || !progressValue.isFinite || progressValue < 0 || maxValue == null || progressValue > maxValue)) ||
+            maxValue == null) throw const FormatException('Progress components require a valid value or settingId and maxValue.');
+        break;
+      case 'list':
+        if (items.isEmpty) throw const FormatException('List components require at least one item.');
+        break;
+      case 'button':
+        if (label == null || label.isEmpty || actionId == null || actionId.isEmpty) throw const FormatException('Button components require label and actionId.');
+        break;
+      case 'divider':
+        break;
+    }
+    return MichaelPluginHomeComponent(type: type, text: text, label: label, value: value, actionId: actionId, settingId: settingId, maxValue: maxValue, items: List.unmodifiable(items));
+  }
+}
+
+class MichaelPluginHomeContribution {
+  const MichaelPluginHomeContribution({required this.id, required this.kind, required this.title, required this.source, required this.description, required this.icon, required this.actionLabel, this.components = const <MichaelPluginHomeComponent>[]});
   final String id;
   final String kind;
   final String title;
   final String source;
+  final String? description;
+  final String icon;
+  final String actionLabel;
+  final List<MichaelPluginHomeComponent> components;
 
   factory MichaelPluginHomeContribution.fromJson(Map<String, dynamic> json) {
-    return MichaelPluginHomeContribution(
-      id: _requiredString(json, 'id'),
-      kind: _requiredString(json, 'kind'),
-      title: _requiredString(json, 'title'),
-      source: _requiredString(json, 'source'),
-    );
+    const supportedKinds = <String>{'summary', 'action', 'status', 'tool'};
+    const supportedIcons = <String>{'extension', 'sports_soccer', 'fitness_center', 'insights', 'camera_alt', 'settings', 'robot', 'school'};
+    final kind = _requiredString(json, 'kind');
+    final icon = _optionalString(json, 'icon') ?? 'extension';
+    final description = _optionalString(json, 'description');
+    final actionLabel = _optionalString(json, 'actionLabel') ?? 'اجرا در مایکل';
+    if (!supportedKinds.contains(kind)) throw const FormatException('Unsupported home contribution kind.');
+    if (!supportedIcons.contains(icon)) throw const FormatException('Unsupported home contribution icon.');
+    if ((description?.length ?? 0) > 240 || actionLabel.length > 40) throw const FormatException('Home contribution display text is too long.');
+    final rawComponents = json['components'];
+    if (rawComponents != null && (rawComponents is! List<dynamic> || rawComponents.length > 24)) throw const FormatException('A plugin home card supports at most 24 components.');
+    final components = (rawComponents as List<dynamic>? ?? const <dynamic>[]).map((item) {
+      if (item is! Map<String, dynamic>) throw const FormatException('Invalid plugin home component.');
+      return MichaelPluginHomeComponent.fromJson(item);
+    }).toList(growable: false);
+    final actionComponents = components.where((item) => item.type == 'button').toList(growable: false);
+    final actionIds = actionComponents.map((item) => item.actionId).toSet();
+    if (actionIds.length != actionComponents.length) throw const FormatException('Plugin home action IDs must be unique within a card.');
+    return MichaelPluginHomeContribution(id: _requiredString(json, 'id'), kind: kind, title: _requiredString(json, 'title'), source: _requiredString(json, 'source'), description: description, icon: icon, actionLabel: actionLabel, components: List.unmodifiable(components));
   }
 }
 
 class MichaelPluginSettingContribution {
-  const MichaelPluginSettingContribution({
-    required this.id,
-    required this.kind,
-    required this.label,
-  });
-
+  const MichaelPluginSettingContribution({required this.id, required this.kind, required this.label, required this.options, this.description, this.defaultValue});
   final String id;
   final String kind;
   final String label;
+  final String? description;
+  final Object? defaultValue;
+  final List<String> options;
 
   factory MichaelPluginSettingContribution.fromJson(Map<String, dynamic> json) {
-    return MichaelPluginSettingContribution(
-      id: _requiredString(json, 'id'),
-      kind: _requiredString(json, 'kind'),
-      label: _requiredString(json, 'label'),
-    );
+    final kind = _requiredString(json, 'kind');
+    const supportedKinds = <String>{'toggle', 'text', 'number', 'select'};
+    if (!supportedKinds.contains(kind)) throw FormatException('Unsupported plugin setting kind: $kind');
+    final rawOptions = json['options'];
+    final options = <String>[];
+    if (rawOptions != null) {
+      if (rawOptions is! List<dynamic> || rawOptions.length > 64) throw const FormatException('Plugin setting options must be a list of at most 64 items.');
+      for (final option in rawOptions) {
+        if (option is! String || option.trim().isEmpty || option.length > 120) throw const FormatException('Plugin setting contains an invalid option.');
+        options.add(option.trim());
+      }
+    }
+    if (options.toSet().length != options.length) throw const FormatException('Plugin setting options must be unique.');
+    if (kind == 'select' && options.isEmpty) throw const FormatException('Select settings must declare at least one option.');
+    if (kind != 'select' && options.isNotEmpty) throw const FormatException('Only select settings may declare options.');
+    final declaredDefault = json['defaultValue'];
+    if (declaredDefault != null) {
+      final valid = switch (kind) {
+        'toggle' => declaredDefault is bool,
+        'text' => declaredDefault is String && declaredDefault.length <= 500,
+        'number' => declaredDefault is num && declaredDefault.isFinite,
+        'select' => declaredDefault is String && options.contains(declaredDefault),
+        _ => false,
+      };
+      if (!valid) throw const FormatException('Plugin setting defaultValue does not match its kind.');
+    }
+    final defaultValue = declaredDefault ?? switch (kind) {
+      'toggle' => false,
+      'select' => options.first,
+      _ => null,
+    };
+    return MichaelPluginSettingContribution(id: _requiredString(json, 'id'), kind: kind, label: _requiredString(json, 'label'), description: _optionalString(json, 'description'), defaultValue: defaultValue, options: List.unmodifiable(options));
   }
 }
 
@@ -178,6 +297,7 @@ class MichaelPluginManifest {
     required this.platforms,
     required this.hardware,
     required this.commands,
+    required this.contextContributions,
     required this.homeContributions,
     required this.settingsContributions,
   });
@@ -197,6 +317,7 @@ class MichaelPluginManifest {
   final Map<String, MichaelPluginPlatformSupport> platforms;
   final MichaelPluginHardwareDeclaration hardware;
   final List<MichaelPluginCommand> commands;
+  final List<MichaelPluginContextContribution> contextContributions;
   final List<MichaelPluginHomeContribution> homeContributions;
   final List<MichaelPluginSettingContribution> settingsContributions;
 
@@ -344,6 +465,7 @@ class MichaelPluginManifest {
     }
     const allowedContributionTypes = <String>{
       'commands',
+      'context',
       'home',
       'settings',
     };
@@ -373,6 +495,10 @@ class MichaelPluginManifest {
       'commands',
       MichaelPluginCommand.fromJson,
     );
+    final contextContributions = parseList(
+      'context',
+      MichaelPluginContextContribution.fromJson,
+    );
     final homeContributions = parseList(
       'home',
       MichaelPluginHomeContribution.fromJson,
@@ -381,10 +507,36 @@ class MichaelPluginManifest {
       'settings',
       MichaelPluginSettingContribution.fromJson,
     );
+    if (commands.isNotEmpty && !permissions.contains('voice.registerCommand')) {
+      throw const FormatException('Command contributions require voice.registerCommand permission.');
+    }
+    if (homeContributions.isNotEmpty && !permissions.contains('home.registerWidget')) {
+      throw const FormatException('Home contributions require home.registerWidget permission.');
+    }
+    if (settingsContributions.isNotEmpty && !permissions.contains('settings.registerField')) {
+      throw const FormatException('Settings contributions require settings.registerField permission.');
+    }
+    final declaredSettings = <String, MichaelPluginSettingContribution>{
+      for (final setting in settingsContributions) setting.id: setting,
+    };
+    for (final card in homeContributions) {
+      for (final component in card.components) {
+        final settingId = component.settingId;
+        if (settingId == null) continue;
+        final setting = declaredSettings[settingId];
+        if (setting == null) {
+          throw FormatException('Home component references an undeclared setting: $settingId');
+        }
+        if (component.type == 'progress' && setting.kind != 'number') {
+          throw FormatException('Progress component requires a numeric setting: $settingId');
+        }
+      }
+    }
 
     final contributionIds = <String>{};
     for (final id in <String>[
       ...commands.map((item) => item.id),
+      ...contextContributions.map((item) => item.id),
       ...homeContributions.map((item) => item.id),
       ...settingsContributions.map((item) => item.id),
     ]) {
@@ -411,6 +563,7 @@ class MichaelPluginManifest {
       platforms: Map.unmodifiable(platforms),
       hardware: hardware,
       commands: List.unmodifiable(commands),
+      contextContributions: List.unmodifiable(contextContributions),
       homeContributions: List.unmodifiable(homeContributions),
       settingsContributions: List.unmodifiable(settingsContributions),
     );

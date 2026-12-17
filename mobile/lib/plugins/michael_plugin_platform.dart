@@ -41,6 +41,7 @@ class MichaelPluginPlatform {
   late Directory _root;
   late MichaelPluginInstaller _installer;
   bool _initialized = false;
+  static const String _conversationStorageKey = 'michael_plugin_conversation_v1';
 
   bool get isInitialized => _initialized;
   List<MichaelManagedPlugin> get plugins =>
@@ -121,22 +122,56 @@ class MichaelPluginPlatform {
 
   Future<MichaelManagedPlugin> installPackage(
     Uint8List packageBytes, {
-    required String publisherPublicKeyBase64,
+    String? publisherPublicKeyBase64,
   }) async {
     _ensureInitialized();
     final manifest = inspectPackage(packageBytes);
-    final keyBytes = _decodePublisherKey(publisherPublicKeyBase64);
-    if (keyBytes.length != 32) {
-      throw const FormatException('کلید عمومی Ed25519 باید دقیقاً ۳۲ بایت باشد.');
-    }
-    final publicKey = SimplePublicKey(keyBytes, type: KeyPairType.ed25519);
-    final algorithm = Ed25519();
     final previous = _installed[manifest.id];
+    final previousSettings = previous == null
+        ? <String, dynamic>{}
+        : await _pluginSettings(manifest.id);
+    final previousConversationEncoded =
+        await _secureStorage.read(key: _conversationStorageKey);
+    Map<String, dynamic>? previousConversationState;
+    if (previousConversationEncoded != null) {
+      try {
+        final decoded = jsonDecode(previousConversationEncoded);
+        if (decoded is Map<String, dynamic> &&
+            decoded['pluginId'] == manifest.id &&
+            decoded['state'] is Map<String, dynamic>) {
+          previousConversationState =
+              Map<String, dynamic>.from(decoded['state'] as Map);
+        }
+      } catch (_) {
+        // Invalid stale state is not passed into an upgrade callback.
+      }
+    }
+    final allSecureValuesBeforeUpgrade = await _secureStorage.readAll();
+    final previousSettingStorage = <String, String>{};
+    final previousSettingPrefix = 'michael.plugin.setting.${manifest.id}.';
+    for (final entry in allSecureValuesBeforeUpgrade.entries) {
+      if (entry.key.startsWith(previousSettingPrefix)) {
+        previousSettingStorage[entry.key] = entry.value;
+      }
+    }
     final publisherStorageKey = _publisherKeyStorageId(
       manifest.publisherId,
       manifest.publisherKeyId,
     );
     final pinnedPublisherKey = await _secureStorage.read(key: publisherStorageKey);
+    final suppliedKey = publisherPublicKeyBase64?.trim();
+    final trustedKey = suppliedKey != null && suppliedKey.isNotEmpty
+        ? suppliedKey
+        : pinnedPublisherKey;
+    if (trustedKey == null || trustedKey.isEmpty) {
+      throw const FormatException('برای اولین نصب این ناشر، کلید عمومی معتبر لازم است.');
+    }
+    final keyBytes = _decodePublisherKey(trustedKey);
+    if (keyBytes.length != 32) {
+      throw const FormatException('کلید عمومی Ed25519 باید دقیقاً ۳۲ بایت باشد.');
+    }
+    final publicKey = SimplePublicKey(keyBytes, type: KeyPairType.ed25519);
+    final algorithm = Ed25519();
     if (pinnedPublisherKey != null) {
       final pinnedBytes = _decodePublisherKey(pinnedPublisherKey);
       if (pinnedBytes.length != keyBytes.length ||
@@ -174,31 +209,54 @@ class MichaelPluginPlatform {
       },
     );
 
-    final runtime = MichaelPluginJsRuntime();
+    final wasEnabled = previous?.enabled ?? true;
+    final runtime = wasEnabled ? MichaelPluginJsRuntime() : null;
     final previousRuntime = _runtimes[manifest.id];
+    final enabledStorageKey = _enabledStorageId(manifest.id);
+    final previousEnabledStorageValue = await _secureStorage.read(key: enabledStorageKey);
     var registrySwitched = false;
     var previousUnregistered = false;
     try {
-      await runtime.load(
-        manifest: installed.manifest,
-        packageDirectory: installed.directory,
-      );
+      if (runtime != null) {
+        await runtime.load(
+          manifest: installed.manifest,
+          packageDirectory: installed.directory,
+        );
+        if (previous != null) {
+          await _migratePluginStateForUpgrade(
+            manifest: installed.manifest,
+            runtime: runtime,
+            fromVersion: previous.manifest.version,
+            oldSettings: previousSettings,
+            oldConversationState: previousConversationState,
+          );
+        }
+        await _restorePluginSettings(installed.manifest, runtime);
+      }
       if (previous != null) {
+        // Stop old code from holding hardware while the new signed version
+        // takes over. A fresh version must request consent again.
+        await hardwareHost?.releasePluginResources(manifest.id);
+        await hardwareHost?.revokePluginGrants(manifest.id);
         registry.unregister(manifest.id);
         previousUnregistered = true;
       }
-      registry.register(installed.manifest, enabled: true);
+      registry.register(installed.manifest, enabled: wasEnabled);
       registrySwitched = true;
-      _runtimes[manifest.id] = runtime;
+      if (runtime == null) {
+        _runtimes.remove(manifest.id);
+      } else {
+        _runtimes[manifest.id] = runtime;
+      }
       final managed = MichaelManagedPlugin(
         manifest: installed.manifest,
         directory: installed.directory,
-        enabled: true,
+        enabled: wasEnabled,
       );
       _installed[manifest.id] = managed;
       await _secureStorage.write(
-        key: _enabledStorageId(manifest.id),
-        value: 'true',
+        key: enabledStorageKey,
+        value: wasEnabled ? 'true' : 'false',
       );
       if (pinnedPublisherKey == null) {
         await _secureStorage.write(
@@ -206,21 +264,18 @@ class MichaelPluginPlatform {
           value: base64.encode(keyBytes),
         );
       }
-      if (previous != null) {
-        // A new signed version starts with a clean hardware session and fresh
-        // capability consent, because its declared use cases may have changed.
-        await hardwareHost?.releasePluginResources(manifest.id);
-        await hardwareHost?.revokePluginGrants(manifest.id);
+
+      // Keep the previous signed version on disk as a recovery point. The
+      // active registry points only at the new version; user settings remain
+      // keyed by stable plugin ID and survive this replacement.
+      try {
+        await previousRuntime?.dispose();
+      } catch (_) {
+        // A stale interpreter must not roll back an already committed package.
       }
-      if (previous != null && previous.manifest.version != manifest.version) {
-        await _installer.uninstall(manifest.id, previous.manifest.version);
-      }
-      // Dispose the previous interpreter only after all rollback-sensitive
-      // filesystem and secure-storage operations have succeeded.
-      await previousRuntime?.dispose();
       return managed;
     } catch (_) {
-      await runtime.dispose();
+      await runtime?.dispose();
       if (registrySwitched) registry.unregister(manifest.id);
       if (previous != null) {
         if (previousUnregistered || registrySwitched) {
@@ -235,6 +290,37 @@ class MichaelPluginPlatform {
       } else {
         _installed.remove(manifest.id);
         _runtimes.remove(manifest.id);
+      }
+      if (previousEnabledStorageValue == null) {
+        await _secureStorage.delete(key: enabledStorageKey);
+      } else {
+        await _secureStorage.write(
+          key: enabledStorageKey,
+          value: previousEnabledStorageValue,
+        );
+      }
+      if (pinnedPublisherKey == null) {
+        await _secureStorage.delete(key: publisherStorageKey);
+      }
+      // A rejected migration must leave the old plugin's settings and active
+      // conversation exactly as they were before the update attempt.
+      final currentSecureValues = await _secureStorage.readAll();
+      for (final key in currentSecureValues.keys) {
+        if (key.startsWith(previousSettingPrefix) &&
+            !previousSettingStorage.containsKey(key)) {
+          await _secureStorage.delete(key: key);
+        }
+      }
+      for (final entry in previousSettingStorage.entries) {
+        await _secureStorage.write(key: entry.key, value: entry.value);
+      }
+      if (previousConversationEncoded == null) {
+        await _secureStorage.delete(key: _conversationStorageKey);
+      } else {
+        await _secureStorage.write(
+          key: _conversationStorageKey,
+          value: previousConversationEncoded,
+        );
       }
       await _installer.uninstall(manifest.id, manifest.version);
       rethrow;
@@ -297,6 +383,7 @@ class MichaelPluginPlatform {
         // A broken newest version must not leave a ghost registration that
         // prevents the previous valid version from being considered.
         await runtime.load(manifest: manifest, packageDirectory: directory);
+        await _restorePluginSettings(manifest, runtime);
       } catch (_) {
         await runtime.dispose();
         rethrow;
@@ -327,10 +414,12 @@ class MichaelPluginPlatform {
       return 'این افزونه نصب یا فعال نیست.';
     }
     try {
-      final result = runtime.invokeCommand(commandId, const {
-        'source': 'michael.voice',
-        'locale': 'fa-IR',
-      });
+      final result = runtime.invokeCommand(
+        commandId,
+        const {'source': 'michael.voice', 'locale': 'fa-IR'},
+        settings: await _pluginSettings(pluginId),
+      );
+      await _persistConversationResult(pluginId, result);
       var finalResult = result;
       final rawRequests = result?['hardwareRequests'];
       if (rawRequests != null) {
@@ -367,6 +456,376 @@ class MichaelPluginPlatform {
     }
   }
 
+  /// Runs a declared home-card action inside the owning plugin and returns
+  /// its text to the existing main conversation. No plugin-specific logic lives
+  /// in the host UI.
+  Future<String?> activateHomeContribution({
+    required String pluginId,
+    required String contributionId,
+    String? actionId,
+  }) async {
+    _ensureInitialized();
+    final plugin = _installed[pluginId];
+    if (plugin == null || !plugin.enabled) return null;
+    final matches = plugin.manifest.homeContributions
+        .where((item) => item.id == contributionId)
+        .toList(growable: false);
+    if (matches.length != 1) return null;
+    if (!plugin.manifest.permissions.contains('home.registerWidget')) {
+      return 'افزونه مجوز home.registerWidget را اعلام نکرده است.';
+    }
+    final contribution = matches.single;
+    final selectedAction = actionId ?? contribution.id;
+    if (selectedAction != contribution.id &&
+        !contribution.components.any((component) =>
+            component.type == 'button' && component.actionId == selectedAction)) {
+      return 'این فرمان در رابط امضاشده افزونه تعریف نشده است.';
+    }
+    final runtime = _runtimes[plugin.manifest.id];
+    if (runtime == null) return 'موتور افزونه فعال نیست.';
+    try {
+      final result = runtime.invokeHomeAction(
+        contributionId: contribution.id,
+        source: contribution.source,
+        actionId: selectedAction,
+        settings: await _pluginSettings(plugin.manifest.id),
+      );
+      final message = result?['message'];
+      if (message is! String || message.trim().isEmpty) {
+        return 'ابزار ${contribution.title} پاسخ متنی معتبری نداد.';
+      }
+      final safe = message.trim();
+      return safe.length > 4000 ? safe.substring(0, 4000) : safe;
+    } catch (error) {
+      return 'اجرای ابزار ${contribution.title} ناموفق بود؛ مکالمه اصلی فعال می‌ماند. (${error.runtimeType})';
+    }
+  }
+
+  /// Returns the effective settings for all enabled plugins. Stored values
+  /// are JSON-validated again against the signed manifest on every read.
+  Future<Map<String, Object?>> loadPluginSettings() async {
+    _ensureInitialized();
+    final values = <String, Object?>{};
+    for (final plugin in _installed.values) {
+      if (!plugin.enabled) continue;
+      for (final setting in plugin.manifest.settingsContributions) {
+        final key = _settingStorageKey(plugin.manifest.id, setting.id);
+        final encoded = await _secureStorage.read(key: key);
+        Object? value = setting.defaultValue;
+        if (encoded != null) {
+          try {
+            final decoded = jsonDecode(encoded);
+            if (_isValidSettingValue(setting, decoded)) {
+              value = decoded;
+            } else {
+              await _secureStorage.delete(key: key);
+            }
+          } catch (_) {
+            await _secureStorage.delete(key: key);
+          }
+        }
+        values['${plugin.manifest.id}::${setting.id}'] = value;
+      }
+    }
+    return Map.unmodifiable(values);
+  }
+
+  /// Validates, asks the owning plugin to accept, then securely persists a
+  /// settings change. Plugin code never receives storage access.
+  Future<String> updatePluginSetting({
+    required String pluginId,
+    required String settingId,
+    required Object value,
+  }) async {
+    _ensureInitialized();
+    final plugin = _installed[pluginId];
+    if (plugin == null || !plugin.enabled) {
+      throw StateError('افزونه برای تغییر تنظیمات فعال نیست.');
+    }
+    if (!plugin.manifest.permissions.contains('settings.registerField')) {
+      throw StateError('افزونه مجوز ثبت تنظیمات را اعلام نکرده است.');
+    }
+    final matches = plugin.manifest.settingsContributions
+        .where((item) => item.id == settingId)
+        .toList(growable: false);
+    if (matches.length != 1) {
+      throw StateError('شناسه تنظیمات در manifest افزونه پیدا نشد یا تکراری است.');
+    }
+    final setting = matches.single;
+    if (!_isValidSettingValue(setting, value)) {
+      throw FormatException('مقدار تنظیم «${setting.label}» با نوع یا گزینه‌های مجاز سازگار نیست.');
+    }
+    final runtime = _runtimes[pluginId];
+    if (runtime == null) throw StateError('موتور افزونه فعال نیست.');
+    final currentSettings = await _pluginSettings(pluginId);
+    currentSettings[settingId] = value;
+    final result = runtime.invokeSettingChanged(
+      settingId: settingId,
+      value: value,
+      settings: currentSettings,
+    );
+    if (result != null && result['accepted'] == false) {
+      final reason = result['message'];
+      throw StateError(reason is String && reason.isNotEmpty
+          ? (reason.length > 500 ? reason.substring(0, 500) : reason)
+          : 'افزونه این تغییر را نپذیرفت.');
+    }
+    final effectiveValue = result != null && result.containsKey('value')
+        ? result['value']
+        : value;
+    if (!_isValidSettingValue(setting, effectiveValue)) {
+      throw const FormatException('افزونه مقدار تنظیم نامعتبر برگرداند؛ تغییر ذخیره نشد.');
+    }
+    final encoded = jsonEncode(effectiveValue);
+    if (utf8.encode(encoded).length > 2048) {
+      throw const FormatException('مقدار تنظیم بیش از حد مجاز است.');
+    }
+    await _secureStorage.write(
+      key: _settingStorageKey(pluginId, settingId),
+      value: encoded,
+    );
+    final message = result?['message'];
+    return message is String && message.trim().isNotEmpty
+        ? (message.trim().length > 500 ? message.trim().substring(0, 500) : message.trim())
+        : 'تنظیم «${setting.label}» ذخیره شد.';
+  }
+
+  Future<void> _migratePluginStateForUpgrade({
+    required MichaelPluginManifest manifest,
+    required MichaelPluginJsRuntime runtime,
+    required String fromVersion,
+    required Map<String, dynamic> oldSettings,
+    Map<String, dynamic>? oldConversationState,
+  }) async {
+    final result = runtime.invokeUpgrade(
+      fromVersion: fromVersion,
+      toVersion: manifest.version,
+      settings: oldSettings,
+      conversationState: oldConversationState,
+    );
+    final declaredSettings = <String, MichaelPluginSettingContribution>{
+      for (final setting in manifest.settingsContributions) setting.id: setting,
+    };
+    // Stable setting IDs are retained automatically. Removed settings are
+    // dropped unless the new plugin explicitly returns a migration snapshot.
+    final migratedSettings = <String, dynamic>{
+      for (final entry in oldSettings.entries)
+        if (declaredSettings.containsKey(entry.key)) entry.key: entry.value,
+    };
+    if (result != null && result.containsKey('settings')) {
+      final rawSettings = result['settings'];
+      if (rawSettings is! Map<String, dynamic>) {
+        throw const FormatException('Upgrade settings migration must return a JSON object.');
+      }
+      migratedSettings
+        ..clear()
+        ..addAll(rawSettings);
+    }
+    for (final entry in migratedSettings.entries) {
+      final setting = declaredSettings[entry.key];
+      if (setting == null) {
+        throw FormatException('Upgrade returned an undeclared setting: ${entry.key}');
+      }
+      if (!_isValidSettingValue(setting, entry.value)) {
+        throw FormatException('Upgrade returned an invalid value for setting: ${entry.key}');
+      }
+    }
+
+    // Remove retired setting IDs and persist only values declared by the new
+    // signed manifest. Stable IDs retain their values automatically.
+    final oldStored = await _secureStorage.readAll();
+    final prefix = 'michael.plugin.setting.${manifest.id}.';
+    for (final key in oldStored.keys) {
+      if (key.startsWith(prefix)) await _secureStorage.delete(key: key);
+    }
+    for (final setting in manifest.settingsContributions) {
+      final value = migratedSettings[setting.id];
+      if (value == null) continue;
+      await _secureStorage.write(
+        key: _settingStorageKey(manifest.id, setting.id),
+        value: jsonEncode(value),
+      );
+    }
+
+    if (result != null && result.containsKey('conversationState')) {
+      if (oldConversationState == null) {
+        throw const FormatException('Upgrade cannot create or replace a conversation that was not active for this plugin.');
+      }
+      final rawState = result['conversationState'];
+      if (rawState == null) {
+        await _secureStorage.delete(key: _conversationStorageKey);
+      } else {
+        if (rawState is! Map<String, dynamic>) {
+          throw const FormatException('Upgrade conversationState must be a JSON object or null.');
+        }
+        final encoded = jsonEncode({'pluginId': manifest.id, 'state': rawState});
+        if (utf8.encode(encoded).length > 16 * 1024) {
+          throw const FormatException('Migrated plugin conversation state exceeds 16 KB.');
+        }
+        await _secureStorage.write(key: _conversationStorageKey, value: encoded);
+      }
+    }
+  }
+
+  Future<Map<String, dynamic>> _pluginSettings(String pluginId) async {
+    final all = await loadPluginSettings();
+    final prefix = '$pluginId::';
+    return <String, dynamic>{
+      for (final entry in all.entries)
+        if (entry.key.startsWith(prefix))
+          entry.key.substring(prefix.length): entry.value,
+    };
+  }
+
+  bool _isValidSettingValue(
+    MichaelPluginSettingContribution setting,
+    Object? value,
+  ) => switch (setting.kind) {
+        'toggle' => value is bool,
+        'text' => value is String && value.length <= 500,
+        'number' => value is num && value.isFinite,
+        'select' => value is String && setting.options.contains(value),
+        _ => false,
+      };
+
+  Future<void> _restorePluginSettings(
+    MichaelPluginManifest manifest,
+    MichaelPluginJsRuntime runtime,
+  ) async {
+    final settings = <String, dynamic>{};
+    final storedKeys = <String, String?>{};
+    for (final setting in manifest.settingsContributions) {
+      final key = _settingStorageKey(manifest.id, setting.id);
+      final encoded = await _secureStorage.read(key: key);
+      storedKeys[setting.id] = encoded;
+      Object? value = setting.defaultValue;
+      if (encoded != null) {
+        try {
+          final decoded = jsonDecode(encoded);
+          if (_isValidSettingValue(setting, decoded)) {
+            value = decoded;
+          } else {
+            await _secureStorage.delete(key: key);
+            storedKeys[setting.id] = null;
+          }
+        } catch (_) {
+          await _secureStorage.delete(key: key);
+          storedKeys[setting.id] = null;
+        }
+      }
+      if (value != null) settings[setting.id] = value;
+    }
+
+    // Restore a complete settings snapshot so dependent plugin settings are
+    // deterministic regardless of the order in which fields were declared.
+    for (final setting in manifest.settingsContributions) {
+      final value = settings[setting.id];
+      if (value == null) continue;
+      final result = runtime.invokeSettingChanged(
+        settingId: setting.id,
+        value: value as Object,
+        settings: settings,
+      );
+      if (result != null && result['accepted'] == false &&
+          storedKeys[setting.id] != null) {
+        final key = _settingStorageKey(manifest.id, setting.id);
+        await _secureStorage.delete(key: key);
+        final fallback = setting.defaultValue;
+        if (fallback == null) {
+          settings.remove(setting.id);
+        } else {
+          settings[setting.id] = fallback;
+          runtime.invokeSettingChanged(
+            settingId: setting.id,
+            value: fallback,
+            settings: settings,
+          );
+        }
+      }
+    }
+  }
+
+  String _settingStorageKey(String pluginId, String settingId) =>
+      'michael.plugin.setting.$pluginId.$settingId';
+
+  /// Collects bounded domain knowledge from enabled plugins for the main AI.
+  Future<String> buildContextForMessage(String message) async {
+    _ensureInitialized();
+    final contributions = <String>[];
+    var remaining = 8000;
+    for (final plugin in _installed.values) {
+      if (!plugin.enabled || plugin.manifest.contextContributions.isEmpty) continue;
+      final runtime = _runtimes[plugin.manifest.id];
+      if (runtime == null) continue;
+      final normalized = message.toLowerCase();
+      final relevant = plugin.manifest.contextContributions.any((item) => item.topics.any((topic) => normalized.contains(topic.toLowerCase())));
+      if (!relevant) continue;
+      try {
+        final result = runtime.invokeContext(message);
+        final context = result?['context'];
+        if (context is! String || context.trim().isEmpty) continue;
+        final safe = context.trim();
+        final item = '- ${plugin.manifest.name}: ${safe.length > 4000 ? safe.substring(0, 4000) : safe}';
+        if (item.length > remaining) break;
+        contributions.add(item);
+        remaining -= item.length;
+      } catch (_) { continue; }
+    }
+    return contributions.join('\n');
+  }
+
+  Future<void> _persistConversationResult(String pluginId, Map<String, dynamic>? result) async {
+    if (result == null || !result.containsKey('conversation')) return;
+    final raw = result['conversation'];
+    if (raw is! Map<String, dynamic>) throw const FormatException('Plugin conversation response must be an object.');
+    if (raw['active'] != true) { await _secureStorage.delete(key: _conversationStorageKey); return; }
+    final state = raw['state'];
+    if (state is! Map<String, dynamic>) throw const FormatException('Active plugin conversation requires an object state.');
+    final encoded = jsonEncode({'pluginId': pluginId, 'state': state});
+    if (utf8.encode(encoded).length > 16 * 1024) throw const FormatException('Plugin conversation state exceeds 16 KB.');
+    await _secureStorage.write(key: _conversationStorageKey, value: encoded);
+  }
+
+  /// Routes the next message in the main chat to the plugin that owns the active conversation.
+  Future<String?> handleConversationMessage(String message) async {
+    _ensureInitialized();
+    final encoded = await _secureStorage.read(key: _conversationStorageKey);
+    if (encoded == null) return null;
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is! Map<String, dynamic> || decoded['pluginId'] is! String || decoded['state'] is! Map<String, dynamic>) {
+        await _secureStorage.delete(key: _conversationStorageKey); return null;
+      }
+      final pluginId = decoded['pluginId'] as String;
+      final plugin = _installed[pluginId]; final runtime = _runtimes[pluginId];
+      if (plugin == null || !plugin.enabled || runtime == null) {
+        await _secureStorage.delete(key: _conversationStorageKey); return null;
+      }
+      final result = runtime.invokeConversationMessage(
+        message,
+        Map<String, dynamic>.from(decoded['state'] as Map),
+        settings: await _pluginSettings(pluginId),
+      );
+      if (result == null) return null;
+      var finalResult = result;
+      final rawRequests = result['hardwareRequests'];
+      if (rawRequests != null) {
+        if (rawRequests is! List) throw const FormatException('Plugin conversation hardware requests must be a list.');
+        final host = hardwareHost;
+        if (host == null) throw StateError('Plugin hardware host is unavailable.');
+        final hardwareResults = await host.executeRequests(manifest: plugin.manifest, requests: rawRequests);
+        finalResult = runtime.invokeHardwareResult(hardwareResults) ?? result;
+      }
+      await _persistConversationResult(pluginId, finalResult);
+      final response = finalResult['message'] ?? result['message'];
+      if (response is! String || response.trim().isEmpty) return 'افزونه ${plugin.manifest.name} پیام را دریافت کرد، اما پاسخ مکالمه‌ای معتبر نداد.';
+      final safe = response.trim(); return safe.length > 4000 ? safe.substring(0, 4000) : safe;
+    } catch (error) {
+      await _secureStorage.delete(key: _conversationStorageKey);
+      return 'ادامه مکالمه افزونه با خطا متوقف شد؛ گفتگوی اصلی مایکل فعال است. (${error.runtimeType})';
+    }
+  }
+
   Future<void> setEnabled(String pluginId, bool enabled) async {
     _ensureInitialized();
     final plugin = _installed[pluginId];
@@ -382,6 +841,7 @@ class MichaelPluginPlatform {
           manifest: plugin.manifest,
           packageDirectory: plugin.directory,
         );
+        await _restorePluginSettings(plugin.manifest, candidate);
       }
 
       // Persist first. If storage fails, the in-memory registry/runtime remain
@@ -395,6 +855,10 @@ class MichaelPluginPlatform {
       if (enabled) {
         if (candidate != null) _runtimes[pluginId] = candidate;
       } else {
+        final activeConversation = await _secureStorage.read(key: _conversationStorageKey);
+        if (activeConversation != null && activeConversation.contains('"pluginId":"$pluginId"')) {
+          await _secureStorage.delete(key: _conversationStorageKey);
+        }
         // Release every resource acquired by this plugin before unloading JS.
         try {
           await hardwareHost?.releasePluginResources(pluginId);
@@ -438,11 +902,28 @@ class MichaelPluginPlatform {
     } catch (_) {
       // Continue cleanup; individual host drivers must also observe app lifecycle.
     }
+    final activeConversation = await _secureStorage.read(key: _conversationStorageKey);
+    if (activeConversation != null && activeConversation.contains('"pluginId":"$pluginId"')) {
+      await _secureStorage.delete(key: _conversationStorageKey);
+    }
     await _runtimes.remove(pluginId)?.dispose();
     registry.unregister(pluginId);
-    await _installer.uninstall(pluginId, plugin.manifest.version);
+    final pluginDirectory = Directory('${_root.path}/plugins/$pluginId');
+    if (await pluginDirectory.exists()) {
+      // Remove every retained version, including rollback packages, so an
+      // uninstall cannot silently resurrect an older release at next startup.
+      await pluginDirectory.delete(recursive: true);
+    }
     _installed.remove(pluginId);
     await _secureStorage.delete(key: _enabledStorageId(pluginId));
+    final storedValues = await _secureStorage.readAll();
+    final settingPrefix = 'michael.plugin.setting.$pluginId.';
+    for (final key in storedValues.keys) {
+      if (key.startsWith(settingPrefix) ||
+          key == 'michael.plugin.settings.$pluginId') {
+        await _secureStorage.delete(key: key);
+      }
+    }
     final stillUsesPublisherKey = _installed.values.any((other) =>
       other.manifest.publisherId == plugin.manifest.publisherId &&
       other.manifest.publisherKeyId == plugin.manifest.publisherKeyId);

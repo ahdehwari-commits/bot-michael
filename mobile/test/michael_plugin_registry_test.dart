@@ -25,8 +25,9 @@ const manifestJson = '''
     }
   },
   "entrypoint": "runtime/main.js",
-  "permissions": ["camera.frames.read", "robot.intent.request"],
+  "permissions": ["camera.frames.read", "robot.intent.request", "voice.registerCommand", "home.registerWidget", "settings.registerField"],
   "contributions": {
+    "context": [{"id":"soccer.expert-context","topics":["فوتبال","تمرین"],"description":"راهنمای تخصصی فوتبال"}],
     "commands": [{
       "id": "start-soccer",
       "phrases": ["فوتبالیست شو", "ربات فوتبالیست شو"],
@@ -40,7 +41,7 @@ const manifestJson = '''
     }],
     "settings": [{
       "id": "soccer.ball-color",
-      "kind": "color-sample",
+      "kind": "text",
       "label": "رنگ توپ"
     }]
   }
@@ -53,11 +54,30 @@ void main() {
       final manifest = MichaelPluginManifest.decode(manifestJson);
       expect(manifest.id, 'com.michael.skills.soccer');
       expect(manifest.commands.single.skill, 'soccer.start');
+      expect(manifest.contextContributions.single.topics, contains('فوتبال'));
       expect(manifest.homeContributions.single.title, 'وضعیت فوتبال');
       expect(manifest.settingsContributions.single.label, 'رنگ توپ');
       expect(manifest.platforms['web'], MichaelPluginPlatformSupport.partial);
       expect(manifest.hardware.requiredCapabilities, contains('camera.capture'));
       expect(manifest.hardware.optionalCapabilities, contains('sensors.gyroscope'));
+    });
+
+    test('requires explicit permissions for commands, home cards and settings', () {
+      final missingHomePermission = manifestJson.replaceFirst(', "home.registerWidget"', '');
+      expect(
+        () => MichaelPluginManifest.decode(missingHomePermission),
+        throwsFormatException,
+      );
+      final missingSettingsPermission = manifestJson.replaceFirst(', "settings.registerField"', '');
+      expect(
+        () => MichaelPluginManifest.decode(missingSettingsPermission),
+        throwsFormatException,
+      );
+      final missingCommandPermission = manifestJson.replaceFirst(', "voice.registerCommand"', '');
+      expect(
+        () => MichaelPluginManifest.decode(missingCommandPermission),
+        throwsFormatException,
+      );
     });
 
     test('rejects unsafe entrypoints', () {
@@ -110,6 +130,7 @@ void main() {
       registry.setEnabled(manifest.id, true);
       expect(registry.resolveCommand('لطفا فوتبالیست شو')?.skill, 'soccer.start');
       expect(registry.homeContributions.single.id, 'soccer.status');
+      expect(registry.contextContributions.single.id, 'soccer.expert-context');
     });
 
     test('rejects duplicate ids, incompatible versions, builds and platforms', () {

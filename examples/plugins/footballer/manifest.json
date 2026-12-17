@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "org.michael.plugins.footballer",
   "name": "مربی فوتبالیست",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "publisher": {
     "id": "org.michael.examples",
     "keyId": "local-dev-2026"
@@ -11,7 +11,7 @@
     "minVersion": "0.1.0"
   },
   "api": {
-    "min": "1.0.0"
+    "min": "1.1.0"
   },
   "entrypoint": "main.js",
   "permissions": [
@@ -22,9 +22,15 @@
     "sensors.motion.read"
   ],
   "platforms": {
-    "android": { "support": "partial" },
-    "web": { "support": "partial" },
-    "ios": { "support": "partial" }
+    "android": {
+      "support": "partial"
+    },
+    "web": {
+      "support": "partial"
+    },
+    "ios": {
+      "support": "partial"
+    }
   },
   "hardware": {
     "required": [],
@@ -39,6 +45,19 @@
   },
   "contributions": {
     "commands": [
+      {
+        "id": "match.start",
+        "skill": "footballer.match.start",
+        "phrases": [
+          "شروع مسابقه",
+          "مسابقه را شروع کن",
+          "بازی را شروع کن",
+          "فوتبالیست شو",
+          "ربات فوتبالیست شو",
+          "برو فوتبال بازی کن",
+          "حالت فوتبالیست را فعال کن"
+        ]
+      },
       {
         "id": "coach.start",
         "skill": "footballer.training.start",
@@ -63,7 +82,42 @@
         "id": "training.summary",
         "kind": "summary",
         "title": "تمرین فوتبال",
-        "source": "footballer.training.summary"
+        "description": "برنامه تمرینی شخصی‌سازی‌شده بر اساس سطح انتخابی در تنظیمات همین افزونه.",
+        "icon": "sports_soccer",
+        "actionLabel": "نمایش برنامه تمرین",
+        "source": "footballer.training.summary",
+        "components": [
+          {
+            "type": "badge",
+            "text": "قابل شخصی‌سازی"
+          },
+          {
+            "type": "badge",
+            "settingId": "training.level"
+          },
+          {
+            "type": "text",
+            "text": "برنامه تمرین، سطح و جزئیات جلسه را از تنظیمات همین افزونه می‌گیرد؛ نتیجه در همین صفحه اصلی نمایش داده می‌شود."
+          },
+          {
+            "type": "list",
+            "items": [
+              "برنامه گرم‌کردن و تمرین مهارتی",
+              "پیشنهادهای متناسب با سطح انتخابی",
+              "اجرای فرمان‌ها از همان گفت‌وگوی اصلی"
+            ]
+          },
+          {
+            "type": "metric",
+            "label": "سطح انتخابی",
+            "settingId": "training.level"
+          },
+          {
+            "type": "button",
+            "label": "به‌روزرسانی برنامه تمرین",
+            "actionId": "training.summary.refresh"
+          }
+        ]
       }
     ],
     "settings": [
@@ -71,12 +125,33 @@
         "id": "training.level",
         "kind": "select",
         "label": "سطح تمرین",
-        "options": ["مبتدی", "متوسط", "پیشرفته"]
+        "description": "سطح انتخابی، برنامه‌ای را که کارت تمرین در صفحه اصلی نشان می‌دهد تغییر می‌دهد.",
+        "defaultValue": "مبتدی",
+        "options": [
+          "مبتدی",
+          "متوسط",
+          "پیشرفته"
+        ]
       },
       {
         "id": "training.cameraConsent",
         "kind": "toggle",
-        "label": "اجازه استفاده از دوربین هنگام تحلیل تمرین"
+        "label": "ترجیح استفاده از دوربین هنگام تحلیل تمرین",
+        "description": "این گزینه فقط ترجیح افزونه است؛ مجوز Android و تأیید هر عملیات دوربین همچنان جداگانه درخواست می‌شود.",
+        "defaultValue": false
+      }
+    ],
+    "context": [
+      {
+        "id": "footballer.expert-context",
+        "topics": [
+          "فوتبال",
+          "فوتبالیست",
+          "تمرین فوتبال",
+          "توپ",
+          "مسابقه"
+        ],
+        "description": "راهنمای تمرین فوتبال و محدودیت‌های تحلیل تصویری/حسگری"
       }
     ]
   }

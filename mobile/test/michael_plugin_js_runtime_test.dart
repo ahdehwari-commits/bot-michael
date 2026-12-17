@@ -135,4 +135,104 @@ void main() {
     },
     skip: mobileRuntimeOnly,
   );
+  test('invokes optional plugin context callback', () async {
+    await writeScript('''
+      globalThis.MichaelPlugin = {
+        onCommand: () => ({message: 'ok'}),
+        onContext: input => ({context: 'راهنمای فوتبال: ' + input.message})
+      };
+    ''');
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    final result = runtime.invokeContext('تمرین فوتبال');
+    expect(result?['context'], 'راهنمای فوتبال: تمرین فوتبال');
+  }, skip: mobileRuntimeOnly);
+
+  test('invokes plugin-owned settings callback with validated JSON value', () async {
+    await writeScript('''
+      globalThis.MichaelPlugin = {
+        onSettingChanged(input) {
+          if (input.settingId !== 'training.level' ||
+              !['مبتدی', 'متوسط', 'پیشرفته'].includes(input.value)) {
+            return {accepted: false, message: 'invalid setting'};
+          }
+          return {accepted: true, value: input.value, message: 'saved'};
+        }
+      };
+    ''');
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    final accepted = runtime.invokeSettingChanged(
+      settingId: 'training.level',
+      value: 'پیشرفته',
+      settings: const {'training.level': 'پیشرفته', 'training.cameraConsent': true},
+    );
+    expect(accepted?['accepted'], isTrue);
+    expect(accepted?['value'], 'پیشرفته');
+    expect((accepted?['settings'] as Map)['training.cameraConsent'], isTrue);
+    final rejected = runtime.invokeSettingChanged(
+      settingId: 'training.level',
+      value: 'unknown',
+    );
+    expect(rejected?['accepted'], isFalse);
+  }, skip: mobileRuntimeOnly);
+
+  test('invokes declared home contribution callback through the host', () async {
+    await writeScript('''
+      globalThis.MichaelPlugin = {
+        onHomeAction(input) {
+          return {message: input.contributionId + '|' + input.source + '|' + input.actionId};
+        }
+      };
+    ''');
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    final result = runtime.invokeHomeAction(
+      contributionId: 'training.summary',
+      source: 'footballer.training.summary',
+      actionId: 'training.summary.refresh',
+    );
+    expect(
+      result?['message'],
+      'training.summary|footballer.training.summary|training.summary.refresh',
+    );
+  }, skip: mobileRuntimeOnly);
+
+  test('invokes signed plugin upgrade migration callback', () async {
+    await writeScript('''
+      globalThis.MichaelPlugin = {
+        onUpgrade(input) {
+          if (input.fromVersion !== '1.0.0' || input.toVersion !== '2.0.0') {
+            throw new Error('wrong version transition');
+          }
+          return {
+            settings: { 'training.level': 'پیشرفته' },
+            conversationState: { step: 'review', migrated: true }
+          };
+        }
+      };
+    ''');
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    final result = runtime.invokeUpgrade(
+      fromVersion: '1.0.0',
+      toVersion: '2.0.0',
+      settings: const {'training.level': 'متوسط'},
+      conversationState: const {'step': 'setup'},
+    );
+    expect((result?['settings'] as Map)['training.level'], 'پیشرفته');
+    expect((result?['conversationState'] as Map)['migrated'], isTrue);
+  }, skip: mobileRuntimeOnly);
+
+  test('invokes plugin-owned conversation callback with host state', () async {
+    await writeScript('''
+      globalThis.MichaelPlugin = {
+        onCommand: () => ({message: 'شروع', conversation: {active: true, state: {step: 1}}}),
+        onConversationMessage(input) {
+          return {message: input.message, conversation: {active: true, state: {step: input.state.step + 1}}};
+        }
+      };
+    ''');
+    await runtime.load(manifest: _manifest(), packageDirectory: root);
+    final result = runtime.invokeConversationMessage('تیم آبی', const {'step': 1});
+    expect(result?['message'], 'تیم آبی');
+    expect((result?['conversation'] as Map)['state']['step'], 2);
+  }, skip: mobileRuntimeOnly);
+
 }

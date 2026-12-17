@@ -5,6 +5,7 @@ import 'package:flutter_js_runtime/flutter_js_runtime.dart';
 
 import 'michael_plugin_manifest.dart';
 
+/// Host API 1.2.0: optional AI context providers and stateful chat workflows.
 /// Executes a trusted, already-verified plugin entrypoint in a per-plugin
 /// JavaScript interpreter. No fetch/XHR or native channel is exposed here.
 ///
@@ -44,7 +45,7 @@ class MichaelPluginJsRuntime {
       runtime.evaluate('''
         globalThis.MichaelPluginContext = Object.freeze({
           pluginId: ${jsonEncode(manifest.id)},
-          apiVersion: ${jsonEncode('1.0.0')}
+          apiVersion: ${jsonEncode('1.2.0')}
         });
       ''');
       runtime.evaluate(source);
@@ -73,11 +74,12 @@ class MichaelPluginJsRuntime {
 
   Map<String, dynamic>? invokeCommand(
     String commandId,
-    Map<String, dynamic> context,
-  ) =>
+    Map<String, dynamic> context, {
+    Map<String, dynamic> settings = const <String, dynamic>{},
+  }) =>
       _invoke('onCommand', {
         'commandId': commandId,
-        'context': context,
+        'context': {...context, 'settings': settings},
       });
 
   Map<String, dynamic>? tick(Map<String, dynamic> context) =>
@@ -85,6 +87,71 @@ class MichaelPluginJsRuntime {
 
   /// Delivers host-validated hardware results back to the plugin as JSON.
   /// This callback has no direct access to platform channels or device APIs.
+  /// Requests optional domain context from a plugin before the main AI call.
+  Map<String, dynamic>? invokeContext(String message) =>
+      _invoke('onContext', {
+        'message': message,
+        'context': {'locale': 'fa-IR', 'source': 'michael.ai'},
+      });
+
+  /// Invokes a manifest-declared home contribution without leaving the main chat.
+  Map<String, dynamic>? invokeHomeAction({
+    required String contributionId,
+    required String source,
+    String? actionId,
+    Map<String, dynamic> settings = const <String, dynamic>{},
+  }) =>
+      _invoke('onHomeAction', {
+        'contributionId': contributionId,
+        'source': source,
+        'actionId': actionId ?? contributionId,
+        'settings': settings,
+        'context': {'locale': 'fa-IR', 'source': 'michael.home'},
+      });
+
+  Map<String, dynamic>? invokeSettingChanged({
+    required String settingId,
+    required Object value,
+    Map<String, dynamic> settings = const <String, dynamic>{},
+  }) =>
+      _invoke('onSettingChanged', {
+        'settingId': settingId,
+        'value': value,
+        'settings': settings,
+        'context': {'locale': 'fa-IR', 'source': 'michael.settings'},
+      });
+
+  /// Lets a newly installed signed version migrate its own persisted
+  /// settings and active conversation state. The host validates every field
+  /// against the new manifest before committing the migration.
+  Map<String, dynamic>? invokeUpgrade({
+    required String fromVersion,
+    required String toVersion,
+    Map<String, dynamic> settings = const <String, dynamic>{},
+    Map<String, dynamic>? conversationState,
+  }) =>
+      _invoke('onUpgrade', {
+        'fromVersion': fromVersion,
+        'toVersion': toVersion,
+        'settings': settings,
+        if (conversationState != null) 'conversationState': conversationState,
+        'context': {'locale': 'fa-IR', 'source': 'michael.plugin.upgrade'},
+      });
+
+  /// Sends a user message to the plugin that owns the active host conversation.
+  /// The opaque state is host-persisted JSON; the plugin owns its schema.
+  Map<String, dynamic>? invokeConversationMessage(
+    String message,
+    Map<String, dynamic> state, {
+    Map<String, dynamic> settings = const <String, dynamic>{},
+  }) =>
+      _invoke('onConversationMessage', {
+        'message': message,
+        'state': state,
+        'settings': settings,
+        'context': {'locale': 'fa-IR', 'source': 'michael.chat'},
+      });
+
   Map<String, dynamic>? invokeHardwareResult(
     List<Map<String, dynamic>> results,
   ) =>

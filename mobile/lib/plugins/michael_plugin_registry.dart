@@ -19,7 +19,7 @@ class MichaelPluginCommandMatch {
 /// are deliberately separate layers; registering a manifest never executes code.
 class MichaelPluginRegistry {
   MichaelPluginRegistry({
-    this.hostApiVersion = '1.0.0',
+    this.hostApiVersion = '1.2.0',
     this.hostVersion = '0.3.0',
     this.hostBuild = 3,
     this.platform = 'android',
@@ -34,6 +34,11 @@ class MichaelPluginRegistry {
   List<MichaelPluginManifest> get enabledPlugins => _plugins.values
       .where((plugin) => plugin.enabled)
       .map((plugin) => plugin.manifest)
+      .toList(growable: false);
+
+  List<MichaelPluginContextContribution> get contextContributions => _plugins.values
+      .where((plugin) => plugin.enabled)
+      .expand((plugin) => plugin.manifest.contextContributions)
       .toList(growable: false);
 
   List<MichaelPluginHomeContribution> get homeContributions => _plugins.values
