@@ -76,6 +76,12 @@ result = plugin.onConversationMessage({
 assert.equal(result.hardwareRequests[0].capability, "robot.motion.request");
 assert.deepEqual(JSON.parse(JSON.stringify(result.hardwareRequests[0].arguments)), { left: 18, right: 18 });
 
+const stop = plugin.onConversationMessage({
+  message: "توقف", state: { stage: "ready", setup: {} }
+});
+assert.equal(stop.hardwareRequests[0].operation, "stop");
+assert.deepEqual(JSON.parse(JSON.stringify(stop.hardwareRequests[0].arguments)), {});
+
 const cancelled = plugin.onConversationMessage({
   message: "لغو", state: { stage: "ready", setup: {} }
 });
