@@ -4,8 +4,8 @@
  * for confirmation, and only then stores the pair in local plugin state.
  * It is a workflow/knowledge layer, not an LLM or an ASR/TTS model.
  */
-const MAX_ENTRIES = 120;
-const MAX_TEXT = 500;
+const MAX_ENTRIES = 24;
+const MAX_TEXT = 220;
 const QUESTIONS = [
   { persian:"آب", prompt:"برای واژه «آب» در بلوچی مکرانی چه می‌گویی؟" },
   { persian:"نان", prompt:"برای واژه «نان» در بلوچی مکرانی چه می‌گویی؟" },
@@ -38,7 +38,7 @@ function status(state) {
   return {message:"وضعیت مغز بلوچی: افزونه فعال؛ گویش "+state.dialect+"؛ دانش تأییدشده در وضعیت محلی این افزونه: "+state.knowledge.length+" نمونه؛ موتور مولد مستقل و مدل‌های صوتی هنوز به میزبان متصل نشده‌اند. هیچ API ابری جایگزین نمی‌شود.",conversation:{active:true,state}};
 }
 function handleMessage(input) {
-  const state=validState(input&&input.state), raw=clean(input&&input.message), text=normalize(raw);
+  const state=validState(input&&input.state), raw=clean(input&&input.message,160), text=normalize(raw);
   state.turns++;
   if (/^(پایان بلوچی|خروج از حالت بلوچی|برگرد به فارسی)$/.test(text)) return {message:"جلسه بلوچی پایان یافت؛ گفت‌وگوی عادی مایکل ادامه دارد.",conversation:{active:false}};
   if (/^(وضعیت مغز بلوچی|وضعیت افزونه|مدل بلوچی نصب است|چند واژه از من یاد گرفتی)$/.test(text)) return status(state);
