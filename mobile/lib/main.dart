@@ -165,13 +165,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     }
     final offlinePolicy = await _isOfflinePolicyEnabled();
     final runtimePolicy = await MichaelRuntimePolicyStore().load();
-    final played = forceOffline || offlinePolicy || activePluginId == 'org.michael.plugins.languagecoach'
-        ? await _voice.speakOfflineOnly(text)
-        : await _voice.speakWithPriorityPolicy(
-            text,
-            priority: runtimePolicy.ttsPriority,
-            allowCloud: runtimePolicy.allowCloud && !runtimePolicy.strictOffline,
-          );
+    final localOnly = forceOffline || offlinePolicy ||
+        activePluginId == 'org.michael.plugins.languagecoach' ||
+        runtimePolicy.strictOffline;
+    final played = await _voice.speakWithPriorityPolicy(
+      text,
+      priority: runtimePolicy.ttsPriority,
+      allowCloud: runtimePolicy.allowCloud && !runtimePolicy.strictOffline && !offlinePolicy,
+      localOnly: localOnly,
+    );
     if (!mounted) return;
     setState(() {
       _voiceDiagnostic = _voice.ttsStatus;
