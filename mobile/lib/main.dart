@@ -19,6 +19,7 @@ import 'plugins/michael_plugin_home_card.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
 import 'michael_plugin_settings_page.dart';
+import 'michael_control_center_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -909,6 +910,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     }
   }
 
+  Future<void> _openControlCenter() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => const MichaelControlCenterPage(),
+    ));
+  }
+
   Future<void> _openPluginSettings() async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => MichaelPluginSettingsPage(platform: _pluginPlatform),
@@ -1178,6 +1185,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               tooltip: 'مدیریت افزونه‌ها',
               icon: const Icon(Icons.extension_outlined),
               onPressed: _openPluginManager,
+            ),
+            IconButton(
+              tooltip: 'مرکز کنترل موتورهای مایکل',
+              icon: const Icon(Icons.settings_suggest_outlined),
+              onPressed: _openControlCenter,
             ),
             IconButton(
               tooltip: 'تنظیمات افزونه‌ها',
