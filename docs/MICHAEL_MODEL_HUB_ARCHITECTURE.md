@@ -38,3 +38,10 @@ Model Hub is a general local model manager, not a GGUF-only launcher. It identif
 - The catalog detects GGUF, ONNX, safetensors and PyTorch checkpoint extensions, reads bounded `config.json` metadata and classifies common causal vs encoder-decoder tasks.
 - Runtime adapters are interfaces only at this stage. No llama.cpp or ONNX native runtime is bundled or registered yet. Therefore models are detected and classified but not yet executable in this app.
 - Tests cover Qwen GGUF routing, mT5 classification and the distinction between raw checkpoints and runnable models.
+
+
+## Speech models are a separate Model Hub task family
+
+Do not classify TTS/ASR as causal chat models. Michael has a separate speech-model catalog for task-specific offline speech assets. The first planned speech profile is Makrani Balochi offline TTS (`bal` + dialect `makrani`) through Sherpa-ONNX OfflineTts. It is not a ready model: the ONNX graph, matching tokens and Makrani G2P frontend must be created, licensed and validated separately. The existing Persian VITS/Piper route is only a runtime reference; its Persian phonemizer cannot be reused for Balochi.
+
+See `docs/BALOCHI_LOCAL_MODEL_AND_TTS.md` for package structure, voice behavior, training and acceptance gates.
