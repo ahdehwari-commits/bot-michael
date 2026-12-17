@@ -353,50 +353,65 @@ jobs:
         working-directory: mobile
         shell: bash
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           import re
           from pathlib import Path
 
-          # AGP locks compileSdk once a library project has been evaluated.
-          # Therefore patch resolved plugin build scripts before Gradle starts,
-          # rather than changing Android extensions from afterEvaluate callbacks.
           pub_cache = Path.home() / ".pub-cache/hosted/pub.dev"
           scripts = sorted(pub_cache.glob("*/android/build.gradle")) + sorted(pub_cache.glob("*/android/build.gradle.kts"))
           if not scripts:
               raise SystemExit("No resolved Android plugin Gradle scripts were found")
 
+          # Cover Groovy and Kotlin DSL forms, including the bare Groovy
+          # "compileSdk 34" form used by older plugins such as file_picker.
+          patterns = [
+              (r'(\\bcompileSdkVersion\\s*=\\s*)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36'),
+              (r'(\\bcompileSdkVersion\\s+)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36'),
+              (r'(\\bcompileSdk\\s*=\\s*)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36'),
+              (r'(\\bcompileSdk\\s+)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36'),
+          ]
+
           changed = []
           for script in scripts:
-              content = script.read_text()
-              original = content
-              # Flutter plugins may inherit compileSdk from Flutter's
-              # Gradle extension instead of declaring a numeric API level.
-              # Replace inherited values as well as explicit numeric values.
-              content = re.sub(r'(\bcompileSdkVersion\s+)flutter\.compileSdkVersion\b', r'\g<1>36', content)
-              content = re.sub(r'(\bcompileSdk\s*=\s*)flutter\.compileSdkVersion\b', r'\g<1>36', content)
-              content = re.sub(r'(\bcompileSdkVersion\s+)\d+\b', r'\g<1>36', content)
-              content = re.sub(r'(\bcompileSdk\s*=\s*)\d+\b', r'\g<1>36', content)
-              if content != original:
-                  script.write_text(content)
+              original = script.read_text()
+              updated = original
+              for pattern, replacement in patterns:
+                  updated = re.sub(pattern, replacement, updated)
+              if updated != original:
+                  script.write_text(updated)
                   changed.append(str(script))
 
-          # Ensure the app itself also targets API 36.
+          # Pin and verify the exact package which previously selected API 34.
+          file_picker = next(pub_cache.glob("file_picker-*/android/build.gradle"), None)
+          if file_picker is None:
+              raise SystemExit("Resolved file_picker Android Gradle script was not found")
+          fp_text = file_picker.read_text()
+          for pattern, replacement in patterns:
+              fp_text = re.sub(pattern, replacement, fp_text)
+          file_picker.write_text(fp_text)
+          remaining = re.findall(r'(?m)^\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?([^\\s;]+)', fp_text)
+          if not remaining or any(value != "36" for value in remaining):
+              raise SystemExit(f"file_picker compileSdk was not safely aligned: {remaining!r}")
+
           app_candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
           app_gradle = next((p for p in app_candidates if p.exists()), None)
           if app_gradle is None:
               raise SystemExit("Generated Android app Gradle file was not found")
-          app_content = app_gradle.read_text()
-          if app_gradle.suffix == ".kts":
-              if not re.search(r'compileSdk\s*=\s*36', app_content):
-                  app_content = re.sub(r'compileSdk\s*=\s*flutter\.compileSdkVersion', 'compileSdk = 36', app_content)
-          else:
-              if not re.search(r'compileSdkVersion\s+36', app_content):
-                  app_content = re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion', 'compileSdkVersion 36', app_content)
-          app_gradle.write_text(app_content)
-          print("Aligned resolved Android plugin scripts before project evaluation:")
+          app_text = app_gradle.read_text()
+          app_text = re.sub(r'(\\bcompileSdkVersion\\s*=\\s*)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36', app_text)
+          app_text = re.sub(r'(\\bcompileSdkVersion\\s+)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36', app_text)
+          app_text = re.sub(r'(\\bcompileSdk\\s*=\\s*)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36', app_text)
+          app_text = re.sub(r'(\\bcompileSdk\\s+)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36', app_text)
+          if not re.search(r'(?m)^\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?36\\b', app_text):
+              raise SystemExit("App compileSdk API 36 could not be verified")
+          app_gradle.write_text(app_text)
+
+          print("Aligned Android plugin compile SDK declarations:")
           for item in changed:
               print(item)
-          print(f"App compile SDK configured in {app_gradle}")
+          print(f"Verified file_picker compileSdk=36 in {file_picker}")
+          print(f"Verified app compileSdk=36 in {app_gradle}")
           PY
 
       - name: Set Android minimum SDK to Android 8.0 (API 26)
