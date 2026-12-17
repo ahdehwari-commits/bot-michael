@@ -45,7 +45,12 @@ MichaelHardwareDriverRegistry resolves a profile only when the host has
 explicitly registered the matching driver ID and protocol version.
 
 An example for the existing Michael ESP32 BLE protocol is in
-examples/hardware/esp32-michael-robot.v1.json.
+examples/hardware/esp32-michael-robot.v1.json. A complete example plugin is
+provided in examples/plugins/esp32-hardware; it includes manifest.json,
+main.js and the signed-package input file hardware-profile.json. The plugin
+can connect, query telemetry and send STOP through the existing BLE host.
+The host exposes STOP as a bounded operation and still enforces firmware
+telemetry gates for drive/arm commands.
 
 A plugin can carry a profile and request the capabilities already exposed by
 the host. A new hardware type that needs an unknown transport, native driver,
