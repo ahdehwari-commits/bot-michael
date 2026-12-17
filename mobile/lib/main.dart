@@ -134,6 +134,22 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     );
   }
 
+  Future<bool> _isOfflinePolicyEnabled() async {
+    if (!_pluginsReady) return false;
+    final plugin = _pluginPlatform.plugins.where((item) => item.enabled && item.manifest.id == 'org.michael.plugins.offline').firstOrNull;
+    if (plugin == null) return false;
+    try {
+      final values = await _pluginPlatform.loadPluginSettings();
+      final configured = values['org.michael.plugins.offline::offline.globalLock'];
+      if (configured is bool) return configured;
+      final field = plugin.manifest.settingsContributions.where((item) => item.id == 'offline.globalLock').firstOrNull;
+      return field?.defaultValue == true;
+    } catch (_) {
+      // Fail closed once the offline policy plugin is installed and enabled.
+      return true;
+    }
+  }
+
   Future<void> _speakAnswer(String text, {bool forceOffline = false}) async {
     if (!_voiceRepliesEnabled) return;
     String? activePluginId;
@@ -142,7 +158,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     } catch (_) {
       // Plugin startup may still be in progress; preserve the regular local-first path.
     }
-    final played = forceOffline || activePluginId == 'org.michael.plugins.languagecoach'
+    final offlinePolicy = await _isOfflinePolicyEnabled();
+    final played = forceOffline || offlinePolicy || activePluginId == 'org.michael.plugins.languagecoach'
         ? await _voice.speakOfflineOnly(text)
         : await _voice.speakWithFallback(text);
     if (!mounted) return;
@@ -452,6 +469,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     _ai.lastProvider = null;
     _ai.lastFallback = false;
     _ai.lastFallbackReason = null;
+    if (await _isOfflinePolicyEnabled()) {
+      return 'قفل آفلاین فعال است؛ این پیام و حافظه به هیچ API یا سرور ابری ارسال نشد. برای پاسخ مولد عمومی، موتور محلی هنوز باید از طریق مرکز هوش به میزبان متصل شود. می‌توانی از فرمان‌ها و افزونه‌های محلی استفاده کنی.';
+    }
     final memoryItem = MichaelMemoryService.extractInstruction(text);
     if (memoryItem != null && memoryItem.isNotEmpty) {
       if (!_memory.isConnected) {
