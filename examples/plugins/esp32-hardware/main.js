@@ -29,6 +29,12 @@ function onCommand(input) {
       [{ capability: "robot.motion.request", operation: "stop", arguments: {} }]
     );
   }
+  if (id === "esp32.emergency-stop") {
+    return response(
+      "قفل توقف اضطراری فعال می‌شود؛ برای آزادسازی آن باید وضعیت فیزیکی ربات بررسی شود.",
+      [{ capability: "robot.motion.request", operation: "emergencyStop", arguments: {} }]
+    );
+  }
   return response("فرمان سخت‌افزاری شناخته نشد.", []);
 }
 
