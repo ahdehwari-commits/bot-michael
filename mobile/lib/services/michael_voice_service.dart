@@ -427,8 +427,6 @@ class MichaelVoiceService {
 
   /// Uses the user's live priority policy. Unsupported or missing engines are
   /// skipped; cloud speech is never attempted unless explicitly permitted.
-  /// Uses the user's live priority policy. Unsupported or missing engines are
-  /// skipped; cloud speech is never attempted unless explicitly permitted.
   Future<bool> speakWithPriorityPolicy(
     String text, {
     required List<String> priority,
