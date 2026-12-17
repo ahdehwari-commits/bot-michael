@@ -14,7 +14,7 @@ void main() {
         id: 'llm',
         estimatedMemoryMb: 400,
         heavy: true,
-        onLoad: () async => loads++,
+        onLoad: () async { loads++; },
         onUnload: () async {},
       ));
       manager.register(MichaelEngineSpec(
@@ -106,7 +106,7 @@ void main() {
         estimatedMemoryMb: 80,
         heavy: false,
         onLoad: () async {},
-        onUnload: () async => unloads++,
+        onUnload: () async { unloads++; },
       ));
       final lease = await manager.acquire('asr');
       await lease.release();
