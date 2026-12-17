@@ -88,6 +88,7 @@ class _MichaelIdentityManagerPageState
     });
     try {
       await widget.platform.resetIdentityProfile();
+      _store.invalidateCache();
       final profile = await _store.load();
       if (!mounted) return;
       setState(() {
