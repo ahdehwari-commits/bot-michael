@@ -387,6 +387,68 @@ class MichaelVoiceService {
     }
   }
 
+
+  /// Uses the user's live priority policy. Unsupported or missing engines are
+  /// skipped; cloud speech is never attempted unless explicitly permitted.
+  Future<bool> speakWithPriorityPolicy(
+    String text, {
+    required List<String> priority,
+    required bool allowCloud,
+  }) async {
+    if (text.trim().isEmpty) return true;
+    final previousVoice = _localVoices.selectedVoiceId;
+    final failures = <String>[];
+    for (final engine in priority) {
+      try {
+        switch (engine) {
+          case 'android_google':
+            await initialize();
+            await _speakWithGoogleTts(text);
+            _ttsStatus = 'گفتار با Google Android TTS موفق بود';
+            _lastEngineEvent = 'انتخاب موتور براساس اولویت تنظیم‌شده';
+            return true;
+          case 'ganji':
+          case 'amir':
+          case 'gyro':
+            if (!await _localVoices.isInstalled(engine)) {
+              throw StateError('مدل صدای ' + engine + ' نصب نیست.');
+            }
+            if (_localVoices.selectedVoiceId != engine) {
+              await _localVoices.selectVoice(engine);
+            }
+            _ttsStatus = 'گفتار آفلاین با صدای ' + engine + '؛ مطابق اولویت کاربر';
+            await _localVoices.speak(text);
+            _lastEngineEvent = 'پخش محلی Sherpa-ONNX با ' + engine + ' تأیید شد';
+            return true;
+          case 'balochi_sherpa':
+            // The Makrani voice profile exists, but no verified ONNX model,
+            // tokens or Makrani G2P package has been installed yet.
+            throw StateError('مدل گفتار مکرانی هنوز نصب و اعتبارسنجی نشده است.');
+          case 'cloud':
+            if (!allowCloud) {
+              throw StateError('موتور ابری طبق سیاست فعلی غیرفعال است.');
+            }
+            await _speakCloud(text);
+            _ttsStatus = 'گفتار ابری با اجازه تنظیمات فعال شد';
+            _lastEngineEvent = 'Cloud TTS صریحاً توسط کاربر مجاز شده بود';
+            return true;
+          case 'text':
+            _ttsStatus = 'موتور صوتی دیگری در دسترس نیست؛ پاسخ متنی حفظ شد.';
+            _lastEngineEvent = 'fallback نهایی فقط متن';
+            return false;
+          default:
+            failures.add(engine + ': موتور ناشناخته');
+        }
+      } catch (error) {
+        failures.add(engine + ': ' + error.toString());
+      }
+    }
+    _ttsStatus = 'هیچ موتور گفتار انتخاب‌شده‌ای در دسترس نبود؛ متن ادامه دارد. ' +
+        failures.join(' ؛ ');
+    _lastEngineEvent = 'تمام موتورهای اولویت‌بندی‌شده ناموفق بودند';
+    return false;
+  }
+
   Future<void> startListening() async {
     if (!await _recorder.hasPermission()) {
       throw Exception('اجازه دسترسی به میکروفون داده نشده است');
