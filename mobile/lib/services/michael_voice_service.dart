@@ -175,6 +175,19 @@ class MichaelVoiceService {
     await completed;
   }
 
+  /// flutter_tts/platform implementations may report language status as
+  /// either a numeric Android TextToSpeech status or a boolean. Avoid a
+  /// runtime bool-vs-int comparison while preserving the original semantics.
+  static bool _isUnsupportedLanguageResult(Object? result) {
+    if (result is num) return result < 0;
+    if (result is bool) return !result;
+    final value = result?.toString().trim().toLowerCase();
+    return value == '-1' ||
+        value == 'false' ||
+        value == 'unsupported' ||
+        value == 'not supported';
+  }
+
   /// Offline Ganji/Amir is primary. If it fails, explicitly switch to
   /// Google's on-device Android TTS engine; do not silently use cloud speech.
   Future<bool> _speakWithGoogleTts(String text) async {
@@ -207,7 +220,8 @@ class MichaelVoiceService {
       final language = await _tts.setLanguage('fa-IR');
       _languageResult =
           'Google TTS؛ isLanguageAvailable=$languageAvailability ؛ setLanguage=$language';
-      if (languageAvailability < 0 || language < 0) {
+      if (_isUnsupportedLanguageResult(languageAvailability) ||
+          _isUnsupportedLanguageResult(language)) {
         throw Exception('زبان فارسی در موتور Google TTS آماده یا پشتیبانی نمی‌شود: $_languageResult');
       }
       await _tts.setSpeechRate(0.46);
