@@ -7,6 +7,7 @@ import 'services/michael_ai_client.dart';
 import 'services/michael_memory_service.dart';
 import 'services/michael_continuous_voice_service.dart';
 import 'services/michael_voice_service.dart';
+import 'services/michael_android_compatibility.dart';
 import 'services/robot_command_parser.dart';
 import 'services/michael_persian_speech.dart';
 import 'services/michael_ble_transport.dart';
@@ -75,13 +76,15 @@ class MichaelHomePage extends StatefulWidget {
   State<MichaelHomePage> createState() => _MichaelHomePageState();
 }
 
-class _MichaelHomePageState extends State<MichaelHomePage> {
+class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingObserver {
   final MichaelVoiceService _voice = MichaelVoiceService();
   final MichaelContinuousVoiceService _continuousVoice = MichaelContinuousVoiceService();
   final MichaelAiClient _ai = MichaelAiClient();
   final MichaelMemoryService _memory = MichaelMemoryService();
   final MichaelWakePhraseProfile _wakeProfile = MichaelWakePhraseProfile();
   final MichaelBleTransport _bleTransport = MichaelBleTransport();
+  final MichaelAndroidDeviceProfileService _deviceProfileService = MichaelAndroidDeviceProfileService();
+  MichaelAndroidDeviceProfile? _deviceProfile;
   late final MichaelPluginPlatform _pluginPlatform = MichaelPluginPlatform(
     hardwareHost: MichaelPluginHardwareHost(
       adapters: <MichaelPluginHardwareAdapter>[
@@ -320,10 +323,32 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_refreshDeviceProfile());
     _initializeVoice();
     _initializeMemory();
     _loadWakeProfile();
     _initializePlugins();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Android permissions can be changed outside Michael in system Settings.
+      // Refresh the profile whenever the app returns to the foreground.
+      unawaited(_refreshDeviceProfile());
+    }
+  }
+
+  Future<void> _refreshDeviceProfile() async {
+    try {
+      final profile = await _deviceProfileService.read();
+      if (!mounted) return;
+      setState(() => _deviceProfile = profile);
+    } catch (error) {
+      // Device diagnostics must never prevent chat or plugins from starting.
+      if (mounted) setState(() => _deviceProfile = null);
+    }
   }
 
   Future<bool> _requestPluginHardwareConsent({
@@ -578,6 +603,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _continuousRestartTimer?.cancel();
     _continuousVoice.dispose();
     _message.dispose();
@@ -1704,6 +1730,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                   Icons.tune_rounded,
                   '${_pluginPlatform.plugins.where((plugin) => plugin.enabled).fold<int>(0, (count, plugin) => count + plugin.manifest.settingsContributions.length)} تنظیم افزونه',
                   const Color(0xFF8EA8FF),
+                ),
+                _statusPill(
+                  Icons.phone_android_rounded,
+                  _deviceProfile?.androidLabel ?? 'شناسایی اندروید...',
+                  const Color(0xFF62D7C4),
                 ),
               ],
             ),
