@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.robofootball",
+  "name": "روبو فوتبال",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "robofootball-dev-2026"
+  },
+  "host": {
+    "minVersion": "0.3.0"
+  },
+  "api": {
+    "min": "1.2.0"
+  },
+  "entrypoint": "main.js",
+  "permissions": [
+    "voice.registerCommand",
+    "bluetooth.scan",
+    "bluetooth.connect",
+    "robot.intent.request",
+    "camera.frames.read"
+  ],
+  "platforms": {
+    "android": { "support": "full" },
+    "web": { "support": "unsupported" },
+    "ios": { "support": "unsupported" }
+  },
+  "hardware": {
+    "required": [],
+    "optional": [
+      "bluetooth.scan",
+      "bluetooth.connect",
+      "robot.motion.request",
+      "camera.capture"
+    ],
+    "useCases": {
+      "bluetooth.scan": "پیدا کردن کنترلر ربات فوتبال مایکل فقط پس از درخواست شروع مسابقه.",
+      "bluetooth.connect": "اتصال BLE به کنترلر ربات و بررسی تله‌متری، ضربان ارتباط، نگاشت سخت‌افزار و توقف اضطراری.",
+      "robot.motion.request": "ارسال فرمان محدود حرکت فقط پس از اتصال تأییدشده، تأیید صریح کاربر و عبور از کنترل‌های ایمنی میزبان و Firmware.",
+      "camera.capture": "ثبت یک تصویر ثابت فقط با درخواست صریح کاربر برای بررسی اولیه؛ این قابلیت جایگزین تشخیص زنده توپ و بازیکنان نیست."
+    }
+  },
+  "contributions": {
+    "commands": [
+      {
+        "id": "match.start",
+        "skill": "robofootball.match.start",
+        "phrases": [
+          "شروع مسابقه",
+          "مسابقه روبو فوتبال را شروع کن",
+          "شروع بازی ربات‌ها",
+          "ربو فوتبال را فعال کن"
+        ]
+      },
+      {
+        "id": "robot.status",
+        "skill": "robofootball.robot.status",
+        "phrases": [
+          "وضعیت ربات فوتبال را بررسی کن",
+          "ربات فوتبال وصل است؟",
+          "وضعیت اتصال روبو فوتبال"
+        ]
+      }
+    ],
+    "home": [],
+    "settings": [],
+    "context": [
+      {
+        "id": "robofootball.context",
+        "topics": ["روبو فوتبال", "ربات فوتبال", "مسابقه ربات", "تیم حریف", "زمین فوتبال"],
+        "description": "راهنمای تنظیم مسابقه و کنترل ایمن ربات فوتبال"
+      }
+    ]
+  }
+}
