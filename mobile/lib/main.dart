@@ -795,6 +795,20 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         setState(() => _status = 'مکالمهٔ دائمی فعال است؛ برای صحبت، نام «مایکل» را صدا بزن.');
         return;
       }
+      final speechPolicy = await MichaelRuntimePolicyStore().load();
+      final pluginOfflineLock = await _isOfflinePolicyEnabled();
+      final cloudPosition = speechPolicy.asrPriority.indexOf('cloud');
+      final textPosition = speechPolicy.asrPriority.indexOf('text');
+      final manualCloudAsrAllowed = !pluginOfflineLock &&
+          speechPolicy.allowCloud &&
+          !speechPolicy.strictOffline &&
+          cloudPosition >= 0 &&
+          (textPosition < 0 || cloudPosition < textPosition);
+      if (!manualCloudAsrAllowed) {
+        setState(() => _status =
+            'تشخیص آفلاین فایل ضبط‌شده هنوز به مایکل متصل نشده است؛ برای حفظ حریم خصوصی ضبط انجام نشد. حالت شنیدن on-device یا تایپ را استفاده کن.');
+        return;
+      }
       await _voice.initialize();
       await _speakAnswer('بله، گوش می‌کنم');
       await _voice.startListening();
