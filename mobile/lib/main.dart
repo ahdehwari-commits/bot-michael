@@ -138,12 +138,21 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
 
   Future<void> _speakAnswer(String text) async {
     if (!_voiceRepliesEnabled) return;
-    final played = await _voice.speakWithFallback(text);
-    if (!mounted) return;
-    setState(() {
-      _voiceDiagnostic = _voice.ttsStatus;
-      if (!played) _status = 'صدا پخش نشد؛ پاسخ متنی حفظ شد و مکالمه ادامه می‌یابد';
-    });
+    try {
+      final played = await _voice.speakWithFallback(text);
+      if (!mounted) return;
+      setState(() {
+        _voiceDiagnostic = _voice.ttsStatus;
+        if (!played) _status = 'صدا پخش نشد؛ پاسخ متنی حفظ شد و مکالمه ادامه می‌یابد';
+      });
+    } catch (error) {
+      // Speech is optional: never turn a valid chat answer into a chat failure.
+      if (!mounted) return;
+      setState(() {
+        _voiceDiagnostic = 'خطای غیرمنتظره TTS: $error';
+        _status = 'پاسخ متنی آماده است؛ موتورهای صدا در دسترس نیستند';
+      });
+    }
   }
 
   String _normalizeWakeText(String value) => MichaelPersianSpeech.normalize(value);
@@ -306,7 +315,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
             : command == null ? _providerStatus() : 'فرمان محلی';
         _status = '$source؛ در حال پخش گفتار...';
       });
-      await _speakAnswer(response);
+      // Keep wake-word listening paused during playback, but release the
+      // chat busy state immediately so speech never blocks the UI.
+      final speechTask = _speakAnswer(response);
+      if (mounted) setState(() => _busy = false);
+      await speechTask;
     } catch (error) {
       if (mounted) setState(() => _status = 'خطای مکالمه: $error؛ آمادهٔ تلاش دوباره هستم');
     } finally {
@@ -734,7 +747,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                     ? 'فرمان افزونه اجرا شد'
                     : 'فرمان محلی شناسایی شد';
       });
-      await _speakAnswer(response);
+      // Fire-and-forget speech: the text answer is already visible.
+      unawaited(_speakAnswer(response));
     } catch (error) {
       if (!mounted) return;
       setState(() => _status = 'خطا: $error');
