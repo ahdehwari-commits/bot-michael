@@ -98,6 +98,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   final Map<String, Object?> _pluginSettingValues = <String, Object?>{};
   final Set<String> _savingPluginSettings = <String>{};
   final TextEditingController _message = TextEditingController();
+  final FocusNode _messageFocusNode = FocusNode();
+  final GlobalKey _chatPanelKey = GlobalKey();
   final TextEditingController _memoryKey = TextEditingController();
   bool _memoryConnected = false;
   String _memoryStatus = 'حافظه هنوز متصل نشده است';
@@ -375,6 +377,21 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     _initializeMemory();
     _loadWakeProfile();
     _initializePlugins();
+    _messageFocusNode.addListener(_ensureChatVisibleForTyping);
+  }
+
+  void _ensureChatVisibleForTyping() {
+    if (!_messageFocusNode.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _chatPanelKey.currentContext;
+      if (!mounted || target == null || !_messageFocusNode.hasFocus) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.12,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   Future<bool> _requestPluginHardwareConsent({
@@ -634,6 +651,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   void dispose() {
     _continuousRestartTimer?.cancel();
     _continuousVoice.dispose();
+    _messageFocusNode.removeListener(_ensureChatVisibleForTyping);
+    _messageFocusNode.dispose();
     _message.dispose();
     _memoryKey.dispose();
     _voice.dispose();
@@ -1181,13 +1200,16 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             ),
           ],
         ),
+        resizeToAvoidBottomInset: true,
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           children: [
             _heroPanel(),
             const SizedBox(height: 14),
             const SizedBox(height: 12),
-            _panel(
+            Container(
+              key: _chatPanelKey,
+              child: _panel(
                           'گفت‌وگوی متنی با هوش',
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1232,6 +1254,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                             ],
                           ),
                         ),
+            ),
             _panel(
               'افزونه‌های مایکل',
               ListTile(
@@ -1580,6 +1603,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 Expanded(
                   child: TextField(
                     controller: _message,
+                    focusNode: _messageFocusNode,
+                    scrollPadding: const EdgeInsets.only(bottom: 140),
                     minLines: 1,
                     maxLines: 4,
                     textInputAction: TextInputAction.send,
