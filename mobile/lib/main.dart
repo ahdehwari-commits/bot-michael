@@ -21,6 +21,8 @@ import 'michael_plugin_manager_page.dart';
 import 'michael_plugin_settings_page.dart';
 import 'michael_control_center_page.dart';
 import 'services/michael_runtime_policy.dart';
+import 'services/michael_identity_service.dart';
+import 'michael_identity_manager_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -95,6 +97,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       requestConsent: _requestPluginHardwareConsent,
     ),
   );
+  MichaelIdentityProfile _identityProfile = MichaelIdentityProfile.defaults();
   bool _pluginsReady = false;
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
   final Map<String, Object?> _pluginSettingValues = <String, Object?>{};
@@ -406,6 +409,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   @override
   void initState() {
     super.initState();
+    _loadIdentityProfile();
     _initializeVoice();
     _initializeMemory();
     _loadWakeProfile();
@@ -998,6 +1002,23 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     }
   }
 
+  Future<void> _loadIdentityProfile() async {
+    try {
+      final profile = await MichaelIdentityStore().load();
+      if (!mounted) return;
+      setState(() => _identityProfile = profile);
+    } catch (_) {
+      // Keep the built-in identity if persisted data cannot be read.
+    }
+  }
+
+  Future<void> _openIdentityManager() async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => MichaelIdentityManagerPage(platform: _pluginPlatform),
+    ));
+    await _loadIdentityProfile();
+  }
+
   Future<void> _openControlCenter() async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => const MichaelControlCenterPage(),
@@ -1257,11 +1278,16 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
           title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('مایکل', style: TextStyle(fontWeight: FontWeight.bold)),
-              Text('همراه هوشمند ربات', style: TextStyle(fontSize: 12)),
+              Text('', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('', style: TextStyle(fontSize: 12)),
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'مدیریت نام و شخصیت مایکل',
+              icon: const Icon(Icons.face_retouching_natural),
+              onPressed: _openIdentityManager,
+            ),
             IconButton(
               tooltip: 'بینایی واقعی دوربین و تشخیص افراد و اشیا',
               icon: const Icon(Icons.camera_alt_outlined),
@@ -1860,7 +1886,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'مایکل',
+                        _identityProfile.name,
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 23,
@@ -1870,7 +1896,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                       ),
                       SizedBox(height: 3),
                       Text(
-                        'دستیار هوشمند صوتی و رباتیک',
+                        _identityProfile.role,
                         style: TextStyle(color: Colors.white70, fontSize: 12),
                       ),
                     ],
