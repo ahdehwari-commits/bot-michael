@@ -38,10 +38,13 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Validate football plugin conversation workflow
+      - name: Validate football and RoboFootball plugin conversation workflows
         run: |
           node --check --input-type=module < examples/plugins/footballer/main.js
           node examples/plugins/footballer/test-conversation.mjs
+          node --check --input-type=module < examples/plugins/robofootball/main.js
+          node tools/package-mplugin.mjs --check examples/plugins/robofootball
+          node examples/plugins/robofootball/test-conversation.mjs
 
       - name: Set up Java 17 for Android Gradle builds
         uses: actions/setup-java@v4
