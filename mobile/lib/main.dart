@@ -289,6 +289,18 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       }
     } catch (error) {
       if (!mounted || !_continuousEnabled) return;
+      final speechPolicy = await MichaelRuntimePolicyStore().load();
+      final pluginOfflineLock = await _isOfflinePolicyEnabled();
+      if (pluginOfflineLock || speechPolicy.strictOffline || !speechPolicy.allowCloud) {
+        setState(() {
+          _continuousEnabled = false;
+          _wakeArmed = false;
+          _ignoreWakeEcho = false;
+          _status = 'تشخیص گفتار on-device در دسترس نیست یا بسته آفلاین نصب نشده است؛ برای جلوگیری از تلاش شبکه‌ای، شنود متوقف شد. $error';
+        });
+        await _continuousVoice.stop();
+        return;
+      }
       setState(() => _status = 'شنیدن قطع شد؛ اتصال مجدد انجام می‌شود: $error');
       _scheduleContinuousRestart(delay: const Duration(seconds: 2));
     }
