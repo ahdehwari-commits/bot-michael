@@ -471,7 +471,7 @@ jobs:
         working-directory: mobile
         env:
           GRADLE_OPTS: -Dorg.gradle.logging.stacktrace=full
-        run: flutter build apk --debug --verbose --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+        run: flutter build apk --debug --target-platform android-arm,android-arm64 --verbose --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
 
       - name: Upload universal Android APK artifact
         uses: actions/upload-artifact@v4
@@ -484,20 +484,20 @@ jobs:
           # GitHub artifact storage can be exhausted independently of repository storage.
           # The release asset below is the durable fallback download path.
 
-      - name: Publish ARM64 APK as private GitHub Release asset
-        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/michael-integrated-plugin-platform-20261214'
+      - name: Publish Universal ARM32 and ARM64 APK as GitHub Release asset
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/michael-universal-android-runtime-20261217'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          APK="mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk"
+          APK="mobile/build/app/outputs/flutter-apk/app-debug.apk"
           test -s "$APK"
           TAG="michael-android-plugin-${GITHUB_RUN_ID}"
-          gh release create "$TAG" "$APK#Michael Android ARM64 debug APK" \
+          gh release create "$TAG" "$APK#Michael Android Universal ARM32 + ARM64 debug APK" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Michael Android plugin build ${GITHUB_RUN_ID}" \
-            --notes "Automated ARM64 debug APK build for the plugin-platform development branch. Installation and on-device plugin lifecycle tests are not yet certified." \
+            --notes "Automated Universal ARM32 + ARM64 debug APK build for Android 8.0+ (API 26). Installation and on-device compatibility tests are not yet certified." \
             --prerelease
 
