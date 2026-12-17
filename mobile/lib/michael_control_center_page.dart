@@ -197,8 +197,8 @@ class _MichaelControlCenterPageState extends State<MichaelControlCenterPage> {
                         ),
                       ),
                       SwitchListTile(
-                        title: const Text('حالت آفلاین سخت‌گیرانه برای گفتار'),
-                        subtitle: const Text('در مسیر گفتار، فقط موتورهای آفلاین مجازند؛ در صورت نبود صدای محلی، پاسخ متنی باقی می‌ماند.'),
+                        title: const Text('حالت آفلاین سخت‌گیرانه'),
+                        subtitle: const Text('در مسیرهای متصل‌شده، درخواست چت و ارسال صدای ضبط‌شده به سرور مسدود می‌شود؛ تشخیص بیدارباش فقط با حالت on-device اجرا می‌شود. اگر موتور محلی آماده نباشد، پاسخ متنی حفظ می‌شود.'),
                         value: policy.strictOffline,
                         onChanged: _saving
                             ? null
@@ -209,7 +209,7 @@ class _MichaelControlCenterPageState extends State<MichaelControlCenterPage> {
                       ),
                       SwitchListTile(
                         title: const Text('اجازه استفاده از گفتار ابری'),
-                        subtitle: const Text('فقط برای TTS؛ فعال‌سازی ممکن است اینترنت یا سهمیه مصرف کند. موتور گفتار ابری بدون اجازه صریح اجرا نمی‌شود.'),
+                        subtitle: const Text('برای چت، تشخیص گفتار ضبط‌شده و TTS؛ فعال‌سازی ممکن است اینترنت یا سهمیه مصرف کند. هیچ مسیر ابری بدون اجازه صریح اجرا نمی‌شود.'),
                         value: policy.allowCloud,
                         onChanged: _saving
                             ? null
@@ -273,7 +273,7 @@ class _MichaelControlCenterPageState extends State<MichaelControlCenterPage> {
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
                         child: Text(
-                          'اولویت TTS در مکالمه اصلی به این سیاست متصل شده است. اولویت‌های LLM و ASR فعلاً ذخیره می‌شوند، اما تا زمان اتصال runtimeهای واقعی به Engine Host روی اجرای آنها اثر ندارند؛ مسیر چت فعلی هنوز از endpoint HTTP استفاده می‌کند.',
+                          'اولویت TTS در مکالمه اصلی به این سیاست متصل شده است. اولویت LLM بین مسیر ابری مجاز و متن اعمال می‌شود؛ موتور محلی هنوز ثبت نشده است. اولویت ASR برای انتخاب تشخیص on-device در شنونده بیدارباش و اجازه/عدم اجازه ارسال ضبط به cloud اعمال می‌شود؛ موتور Sherpa ASR و تبدیل آفلاین فایل ضبط‌شده هنوز متصل نیستند.',
                           style: TextStyle(color: Colors.orangeAccent),
                         ),
                       ),
