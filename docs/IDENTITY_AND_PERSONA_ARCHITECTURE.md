@@ -47,14 +47,15 @@ offline policy remain authoritative.
 
 Implemented in this change:
 - validated profile model and versioned persistent store;
+- host API `activateIdentityProfile(pluginId)` that accepts only an enabled plugin declaring `identity.profile.apply`, checks the profile file against the signed package checksum, validates the JSON, and persists the active profile;
+- host API `resetIdentityProfile()` to restore the built-in profile;
 - safe built-in identity fallback;
 - tests for defaults, apply/reload, validation and reset;
 - example Balochi-teacher profile and architecture documentation.
 
 Not yet wired:
 - profile discovery/activation UI in Plugin Manager;
-- loading `identity-profile.json` from a signed plugin package and checking
-  its checksum during install/startup;
+- automatic discovery/activation and lifecycle management for `identity-profile.json` (the host activation method is available, but Plugin Manager does not yet expose a selector);
 - applying the active profile to every app title, greeting, prompt and wake
   alias at runtime.
 
