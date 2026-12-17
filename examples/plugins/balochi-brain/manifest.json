@@ -20,9 +20,15 @@
     "settings.registerField"
   ],
   "platforms": {
-    "android": { "support": "partial" },
-    "web": { "support": "partial" },
-    "ios": { "support": "partial" }
+    "android": {
+      "support": "partial"
+    },
+    "web": {
+      "support": "partial"
+    },
+    "ios": {
+      "support": "partial"
+    }
   },
   "hardware": {
     "required": [],
@@ -60,7 +66,10 @@
         "actionLabel": "شروع مکالمه بلوچی",
         "source": "balochi.brain.start",
         "components": [
-          { "type": "badge", "text": "حالت محلی؛ بدون API" },
+          {
+            "type": "badge",
+            "text": "حالت محلی؛ بدون API"
+          },
           {
             "type": "list",
             "items": [
@@ -80,30 +89,27 @@
         "kind": "select",
         "label": "گویش بلوچی",
         "defaultValue": "مکرانی",
-        "options": ["مکرانی", "سرحدی", "عمومی"]
+        "options": [
+          "مکرانی",
+          "سرحدی",
+          "عمومی"
+        ]
       },
       {
         "id": "balochi.script",
         "kind": "select",
         "label": "خط نوشتار",
         "defaultValue": "عربی-فارسی",
-        "options": ["عربی-فارسی", "لاتین"]
+        "options": [
+          "عربی-فارسی",
+          "لاتین"
+        ]
       },
       {
         "id": "balochi.requireConfirmation",
         "kind": "boolean",
         "label": "تأیید آموزگار پیش از ذخیره دانش",
         "defaultValue": true
-      }
-    ],
-    "context": [
-      {
-        "id": "balochi-brain.local-policy",
-        "topics": [
-          "بلوچی", "بلوچی مکرانی", "مکرانی", "مغز بلوچی",
-          "زبان بلوچی", "مکالمه بلوچی", "یادگیری بلوچی"
-        ],
-        "description": "سیاست مکالمه بلوچی مکرانی. هیچ واژه یا جمله‌ای بدون تأیید آموزگار به دانش پایدار افزوده نمی‌شود. مدل زبانی مستقل فقط از مسیر موتور محلی میزبان قابل فراخوانی است."
       }
     ]
   }
