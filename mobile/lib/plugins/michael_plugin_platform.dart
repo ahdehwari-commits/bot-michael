@@ -814,7 +814,20 @@ class MichaelPluginPlatform {
         final host = hardwareHost;
         if (host == null) throw StateError('Plugin hardware host is unavailable.');
         final hardwareResults = await host.executeRequests(manifest: plugin.manifest, requests: rawRequests);
-        finalResult = runtime.invokeHardwareResult(hardwareResults) ?? result;
+        final conversation = result['conversation'];
+        final conversationState = conversation is Map<String, dynamic>
+            ? conversation['state']
+            : null;
+        final callbackContext = conversationState is Map<String, dynamic>
+            ? <String, dynamic>{
+                'workflowStage': conversationState['stage'],
+                'setup': conversationState['setup'],
+              }
+            : const <String, dynamic>{};
+        finalResult = runtime.invokeHardwareResult(
+          hardwareResults,
+          context: callbackContext,
+        ) ?? result;
       }
       await _persistConversationResult(pluginId, finalResult);
       final response = finalResult['message'] ?? result['message'];
