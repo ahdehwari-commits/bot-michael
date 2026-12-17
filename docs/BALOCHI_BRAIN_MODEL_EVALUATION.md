@@ -1,81 +1,81 @@
-# Balochi Brain — model selection and evaluation (2026-12-17)
+# Balochi Brain — compact model selection and evaluation (2026-12-17)
 
-## Confirmed product scope
+## Confirmed product scope and role
 
-The user confirmed that this model is **only for language education**. It is not a general-purpose assistant.
+This feature is **only for helping the user teach Makrani Balochi to Michael**. The human user is the teacher; Michael is the learner. It must not teach Balochi lessons to the user.
 
-Required learning tasks:
-- Persian prompt -> natural Makrani Balochi answer.
-- Balochi user answer -> understand it and continue the lesson/conversation.
-- Explain or translate a Balochi phrase into Persian when the learner asks.
-- Correct learner mistakes, explain the correction simply, and retain teacher-approved examples.
-- Keep a short multi-turn lesson context.
-- Run fully offline after installation, with no cloud/API fallback, telemetry, quota use, or automatic downloads.
+Michael needs to:
+- ask the user focused questions about words, phrases, sentence patterns, meaning, pronunciation and context;
+- understand the teacher's Balochi answer and any Persian explanation;
+- ask concise clarifying questions where needed;
+- summarize what it learned and request confirmation/correction;
+- store confirmed knowledge locally and reuse it in later conversation;
+- identify unknowns and ask the teacher instead of hallucinating.
 
-Out of scope: general knowledge, coding, general assistant tasks, broad reasoning, web search, and unrelated chat.
+Out of scope: student-facing quizzes/curriculum, general knowledge, coding, web search, broad reasoning and unrelated chat.
 
-## New engineering target: compact task-specific model
+All processing must be offline after installation, with no cloud/API fallback, telemetry, quota use or automatic downloads.
 
-The first target is a **small encoder-decoder / text-to-text model**, not a multi-billion-parameter general chat model.
+## Compact-model direction
 
-- Initial research target: roughly 50M–150M parameters, subject to quality tests. This is a target range, not a claim that a capable Makrani checkpoint already exists.
-- A 300M-class model may be retained only as a comparison baseline if a smaller model fails quality checks.
-- The 0.6B and 1.7B Qwen models are not the default phone deployment target. Qwen3-1.7B may be used as an optional teacher on a stronger Windows computer, only if already available and without downloading anything.
-- Use distillation or supervised training to transfer only the language-teaching behavior into the compact student. The teacher is not shipped to the phone.
-- Do not claim the compact model is ready until native Makrani speakers approve held-out outputs.
+Prioritize a small task-specific text-to-text model, not a multi-billion-parameter general chat model.
 
-A compact model may be less fluent than a large chat model. We will trade general-purpose ability for speed and a smaller footprint, but not silently accept poor Makrani quality.
+- Initial engineering target: approximately 50M–150M parameters. This is a target to test, not a claim that a ready Makrani checkpoint exists.
+- Keep confirmation, record state, question queue and local persistence deterministic in plugin/host logic. Use the model only for language understanding, useful question generation, clarification, confirmation summaries and Makrani generation.
+- A 300M-class model may be retained only as a comparison baseline if the smaller model fails teacher-reviewed quality checks.
+- A larger model may be used as an optional Windows-side helper or distillation teacher only if already available; no download is authorized and it is not the phone target.
+- No model is selected until it can support teacher-led acquisition and reliable reuse of confirmed Makrani knowledge.
 
-## Training design
+## Training behavior
 
-Train one text model for the language-learning tasks using task tags, for example:
-- `<fa_to_bcc>`: Persian to Makrani.
-- `<bcc_to_fa>`: Makrani to Persian meaning.
-- `<bcc_reply>`: understand a learner's Balochi message and produce a natural continuation.
-- `<correct_bcc>`: correct a learner sentence and provide a concise explanation.
+Use task tags such as:
+- `<ask_teacher>`: ask for a missing Makrani word/phrase/form or usage.
+- `<interpret_teacher>`: understand the teacher's Balochi/Persian response.
+- `<clarify>`: ask one focused follow-up about meaning, dialect, register, script or context.
+- `<confirm>`: summarize the proposed knowledge and ask teacher to approve/correct it.
+- `<makrani_response>`: use confirmed knowledge to respond in Makrani.
+- `<identify_gap>`: detect uncertainty and ask the teacher rather than inventing an answer.
 
-Conversation history is passed as a short, bounded context. Teacher-approved corrections are stored locally and retrieved as examples; they are not described as immediate weight updates. Periodic model training can happen separately on a stronger Windows machine, then a verified model asset can be manually installed.
+The deterministic workflow controls pending/confirmed/corrected records. Confirmed examples are retrieved locally; this is not instant neural weight training.
 
-## Candidate status and previous research
+## Candidate status
 
-The following are research references, not the chosen phone model:
+Previously researched models are references only, not selected deployment models:
+- Balochi Qwen2.5 7B: too large for the phone target and not confirmed as Makrani.
+- BalCorpus Qwen3-0.6B: experimental continued pretraining, not a validated teacher-learning model.
+- Qwen3-1.7B: optional Windows-side helper only if already present; not the phone target.
+- mT5-small: possible baseline, not a ready Makrani checkpoint.
+- LFM2.5 2.6B: too large for the target and not proof of Makrani capability.
 
-- `umairjamali/balochi-qwen-2.5-7b-instruct`: strongest concrete conversational Balochi reference found, but it requires a 7B base and its dialect is not confirmed as Makrani. Do not ship it to the A55.
-- `shah-bakhsh/balcorpus-qwen3-0.6b-v1`: continued-pretraining experiment, not instruction-tuned; not a user-facing conversational model.
-- `Qwen/Qwen3-1.7B`: possible teacher/reference on Windows if already downloaded, not the phone target and not a Balochi-specialized model.
-- ZabaanAI/mT5-small: possible comparison baseline, but repository availability of training code is not proof of a ready Makrani checkpoint.
-- LFM2.5 2.6B tokenizer adaptation: larger than the new target and not evidence of Makrani fluency.
-
-No existing candidate has yet been demonstrated to meet Persian-in/Makrani-out multi-turn teaching quality at the proposed compact size. The first task is to build and evaluate a small supervised dataset, not to download a large model.
+No existing candidate has been demonstrated to meet the teacher-led requirements at the proposed compact size. First build a teacher-approved data collection/evaluation set; do not download large weights.
 
 ## Evaluation protocol
 
-Create 100–300 initial teacher-approved examples, then expand based on errors. Split by topic/sentence so near-duplicate examples do not leak between training and test sets. Cover:
-- greetings and everyday conversation;
-- questions and multi-turn answers;
-- pronouns, tense, negation, requests and simple explanations;
-- learner mistakes and corrected forms;
-- common Makrani vocabulary and natural phrasing;
-- Perso-Arabic script and spelling preferences;
-- Persian meaning explanations.
+Create 100–300 initial teacher-approved interaction examples. Include:
+- Michael asking for a word/phrase and interpreting the teacher's answer;
+- clarifying ambiguity of meaning, dialect, politeness, spelling or context;
+- confirmation and correction loops;
+- handling alternative valid Makrani variants;
+- detecting unknown vocabulary and asking the teacher instead of guessing;
+- reusing confirmed items in later conversation;
+- short multi-turn teaching sessions.
 
-The user/native reviewer approves reference answers. Never invent native reference translations. Evaluate exact task success, naturalness, dialect fidelity, script, latency, model size, peak RAM and cold-start time on the actual A55.
+Never fabricate native reference translations. The user/native teacher approves references. Measure question usefulness, interpretation accuracy, confirmation correctness, retrieval accuracy, Makrani naturalness, model size, peak RAM, cold-start time and latency on the actual A55.
 
 ## Acceptance gates
 
-1. All inference is local; verify no outbound request in airplane mode.
-2. Persian input is understood and the answer is genuinely Makrani, not Persian/Urdu paraphrase.
-3. Learner Balochi input is interpreted and a relevant next turn is generated.
-4. At least 3 turns remain coherent with bounded context.
-5. Teacher-approved corrections persist after restart and can be used in later lessons.
-6. Native reviewer rates outputs acceptable on a held-out set.
-7. Model loads and responds quickly enough on the actual Samsung A55 without memory pressure.
-8. License, tokenizer, runtime, quantization and exact asset size are verified before any download.
+1. Michael asks relevant questions that help the user teach him.
+2. It accurately interprets the user's Makrani answers and Persian explanations.
+3. It asks only necessary, focused clarifying questions.
+4. It does not mark a lesson learned until the user confirms.
+5. Confirmed records persist after restart and are reused later.
+6. Conflicting variants remain distinct and traceable.
+7. Airplane-mode test confirms no outbound request.
+8. It responds fast enough on the actual Samsung A55 without memory pressure.
+9. License, tokenizer, runtime and exact model size are checked before any download.
 
 ## Android/runtime constraints
 
-- Current plugin package v1 cannot contain native `.so`, `.jar`, `.dex`, or APK payloads. A JS-only plugin cannot host a native model runtime.
-- Genuine on-device generation requires a native host API/runtime update once, plus model weights as a separate managed asset. Do not bundle weights into the base APK by default.
-- Sherpa-ONNX is for supported speech models, not text generation. Speech is a later, separate phase; text education comes first.
-- No model weights are downloaded automatically. No paid services or cloud fallback.
-- The current PR is a foundation only; it does not yet include trained weights, native inference, a packaged installable plugin, or a tested APK.
+The current plugin packager rejects native `.so`, `.jar`, `.dex` and APK binaries. A JS-only plugin cannot run native model weights. Real on-device generation requires a native host runtime/API update once, plus a separately managed model asset. Sherpa-ONNX is for supported speech models, not text generation. ASR/TTS are separate later phases.
+
+No model weights are downloaded automatically. No paid services or cloud fallback. The current PR is a foundation only; no trained weights, native inference, signed installable package or tested APK are delivered.
