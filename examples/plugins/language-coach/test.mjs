@@ -37,6 +37,8 @@ assert.equal(reviewed.accepted,true);
 assert.equal(reviewed.card.intervalDays,1);
 assert.equal(plugin.onContext({message:"چطور زبان انگلیسی یاد بگیرم؟"}).context.includes("CEFR"),true);
 assert.equal(plugin.onContext({message:"سلام"}),null);
+assert.equal(typeof plugin.onContext({message:"درس امروز"}).context,"string");
+assert.equal(typeof plugin.onContext({message:"مرور لغات"}).context,"string");
 const migrated=plugin.onUpgrade({settings:{"learning.level":"A2","old.unknown":"x"}});
 assert.equal(migrated.settings["learning.level"],"A2");
 assert.equal(Object.hasOwn(migrated.settings,"old.unknown"),false);
