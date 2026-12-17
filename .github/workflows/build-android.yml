@@ -366,10 +366,10 @@ jobs:
           # Cover Groovy and Kotlin DSL forms, including the bare Groovy
           # "compileSdk 34" form used by older plugins such as file_picker.
           patterns = [
-              (r'(\\bcompileSdkVersion\\s*=\\s*)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36'),
-              (r'(\\bcompileSdkVersion\\s+)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36'),
-              (r'(\\bcompileSdk\\s*=\\s*)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36'),
-              (r'(\\bcompileSdk\\s+)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36'),
+              (r'(\bcompileSdkVersion\s*=\s*)(?:flutter\.compileSdkVersion|\d+)', r'\g<1>36'),
+              (r'(\bcompileSdkVersion\s+)(?:flutter\.compileSdkVersion|\d+)', r'\g<1>36'),
+              (r'(\bcompileSdk\s*=\s*)(?:flutter\.compileSdkVersion|\d+)', r'\g<1>36'),
+              (r'(\bcompileSdk\s+)(?:flutter\.compileSdkVersion|\d+)', r'\g<1>36'),
           ]
 
           changed = []
@@ -390,7 +390,7 @@ jobs:
           for pattern, replacement in patterns:
               fp_text = re.sub(pattern, replacement, fp_text)
           file_picker.write_text(fp_text)
-          remaining = re.findall(r'(?m)^\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?([^\\s;]+)', fp_text)
+          remaining = re.findall(r'(?m)^\s*compileSdk(?:Version)?\s*(?:=\s*)?([^\s;]+)', fp_text)
           if not remaining or any(value != "36" for value in remaining):
               raise SystemExit(f"file_picker compileSdk was not safely aligned: {remaining!r}")
 
@@ -399,11 +399,11 @@ jobs:
           if app_gradle is None:
               raise SystemExit("Generated Android app Gradle file was not found")
           app_text = app_gradle.read_text()
-          app_text = re.sub(r'(\\bcompileSdkVersion\\s*=\\s*)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36', app_text)
-          app_text = re.sub(r'(\\bcompileSdkVersion\\s+)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36', app_text)
-          app_text = re.sub(r'(\\bcompileSdk\\s*=\\s*)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36', app_text)
-          app_text = re.sub(r'(\\bcompileSdk\\s+)(?:flutter\\.compileSdkVersion|\\d+)', r'\\g<1>36', app_text)
-          if not re.search(r'(?m)^\\s*compileSdk(?:Version)?\\s*(?:=\\s*)?36\\b', app_text):
+          app_text = re.sub(r'(\bcompileSdkVersion\s*=\s*)(?:flutter\.compileSdkVersion|\d+)', r'\g<1>36', app_text)
+          app_text = re.sub(r'(\bcompileSdkVersion\s+)(?:flutter\.compileSdkVersion|\d+)', r'\g<1>36', app_text)
+          app_text = re.sub(r'(\bcompileSdk\s*=\s*)(?:flutter\.compileSdkVersion|\d+)', r'\g<1>36', app_text)
+          app_text = re.sub(r'(\bcompileSdk\s+)(?:flutter\.compileSdkVersion|\d+)', r'\g<1>36', app_text)
+          if not re.search(r'(?m)^\s*compileSdk(?:Version)?\s*(?:=\s*)?36\b', app_text):
               raise SystemExit("App compileSdk API 36 could not be verified")
           app_gradle.write_text(app_text)
 
