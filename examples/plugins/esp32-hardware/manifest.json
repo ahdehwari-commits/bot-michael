@@ -78,6 +78,36 @@
           "توقف اضطراری ربات",
           "قفل اضطراری موتورها"
         ]
+      },
+      {
+        "id": "esp32.forward",
+        "skill": "robot.esp32.forward",
+        "phrases": ["ربات برو جلو", "حرکت به جلو"]
+      },
+      {
+        "id": "esp32.reverse",
+        "skill": "robot.esp32.reverse",
+        "phrases": ["ربات برو عقب", "حرکت به عقب"]
+      },
+      {
+        "id": "esp32.left",
+        "skill": "robot.esp32.left",
+        "phrases": ["ربات به چپ بچرخ", "به چپ حرکت کن"]
+      },
+      {
+        "id": "esp32.right",
+        "skill": "robot.esp32.right",
+        "phrases": ["ربات به راست بچرخ", "به راست حرکت کن"]
+      },
+      {
+        "id": "esp32.arm-up",
+        "skill": "robot.esp32.arm-up",
+        "phrases": ["بازوی ربات را بالا ببر", "بازو بالا"]
+      },
+      {
+        "id": "esp32.arm-down",
+        "skill": "robot.esp32.arm-down",
+        "phrases": ["بازوی ربات را پایین بیاور", "بازو پایین"]
       }
     ],
     "home": [
