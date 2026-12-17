@@ -115,29 +115,35 @@ class MichaelContinuousVoiceService {
         completer.completeError(StateError('تشخیص گفتار آفلاین ناموفق بود: $message'));
       }
     };
-    await _speech.listen(
-      localeId: localeId,
-      onDevice: true,
-      listenFor: const Duration(seconds: 60),
-      pauseFor: const Duration(seconds: 5),
-      partialResults: true,
-      cancelOnError: true,
-      listenMode: stt.ListenMode.dictation,
-      onResult: (result) {
-        _lastOfflineBalochiText = result.recognizedWords.trim();
-        onResult(_lastOfflineBalochiText, result.finalResult);
-        if (result.finalResult) {
-          final completer = _offlineBalochiResult;
-          if (completer != null && !completer.isCompleted) {
-            completer.complete(_lastOfflineBalochiText);
+    try {
+      await _speech.listen(
+        localeId: localeId,
+        onDevice: true,
+        listenFor: const Duration(seconds: 60),
+        pauseFor: const Duration(seconds: 5),
+        partialResults: true,
+        cancelOnError: true,
+        listenMode: stt.ListenMode.dictation,
+        onResult: (result) {
+          _lastOfflineBalochiText = result.recognizedWords.trim();
+          onResult(_lastOfflineBalochiText, result.finalResult);
+          if (result.finalResult) {
+            final completer = _offlineBalochiResult;
+            if (completer != null && !completer.isCompleted) {
+              completer.complete(_lastOfflineBalochiText);
+            }
           }
-        }
-      },
-    );
-    if (!_speech.isListening) {
-      throw StateError('موتور دستگاه نشست آفلاین را آغاز نکرد؛ احتمالاً بسته زبان روی گوشی نصب نیست.');
+        },
+      );
+      if (!_speech.isListening) {
+        throw StateError('موتور دستگاه نشست آفلاین را آغاز نکرد؛ احتمالاً بسته زبان روی گوشی نصب نیست.');
+      }
+      return localeId;
+    } catch (_) {
+      _offlineBalochiResult = null;
+      _offlineBalochiErrorHandler = null;
+      rethrow;
     }
-    return localeId;
   }
 
   Future<String> stopOfflineBalochiListening() async {
