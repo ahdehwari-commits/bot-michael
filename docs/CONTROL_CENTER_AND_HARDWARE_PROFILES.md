@@ -30,8 +30,9 @@ HTTP chat endpoint. The strict-offline switch now gates the chat HTTP endpoint, 
 audio upload, and TTS. The Android wake listener requests on-device recognition
 when strict offline is enabled. There is still no local generative LLM runtime,
 no Sherpa ASR adapter, and no local transcription adapter for the manual audio
-recorder. When cloud is disabled, the recorded audio is discarded locally and
-the app asks the user to use on-device wake recognition or type. Do not interpret a saved preference
+recorder. When cloud ASR is not allowed, manual recording is not started (or an
+already-started recording is cancelled); the app asks the user to use on-device
+wake recognition or type. Do not interpret a saved preference
 as proof that a model or provider is installed or active.
 
 ## Hardware profile contract
