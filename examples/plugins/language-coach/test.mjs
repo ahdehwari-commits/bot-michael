@@ -41,20 +41,28 @@ assert.equal(plugin.onContext({message:"چطور زبان انگلیسی یاد 
 assert.equal(plugin.onContext({message:"سلام"}),null);
 assert.equal(typeof plugin.onContext({message:"درس امروز"}).context,"string");
 assert.equal(typeof plugin.onContext({message:"مرور لغات"}).context,"string");
+assert.doesNotMatch(source, /\b(?:fetch|XMLHttpRequest|WebSocket)\b|https?:\/\//i,
+  "Balochi plugin must not introduce network access");
 let teacher=plugin.onCommand({commandId:"balochi.teacher.start"});
 assert.equal(teacher.conversation.active,true);
 assert.equal(teacher.conversation.state.kind,"balochi-teacher");
 teacher=plugin.onConversationMessage({message:"آبگ",state:teacher.conversation.state});
 assert.match(teacher.message,/آیا این معادل/);
+assert.equal(teacher.conversation.state.entries.length,0,
+  "unconfirmed Balochi words must not enter the lexicon");
 teacher=plugin.onConversationMessage({message:"بله",state:teacher.conversation.state});
 assert.match(teacher.message,/جمله نمونه/);
 teacher=plugin.onConversationMessage({message:"بدون مثال",state:teacher.conversation.state});
 assert.equal(teacher.conversation.state.entries.length,1);
+assert.equal(teacher.conversation.state.entries[0].verification,"learner-confirmed");
 assert.equal(teacher.conversation.state.entries[0].term,"آبگ");
 teacher=plugin.onConversationMessage({message:"خروجی دانش بلوچی",state:teacher.conversation.state});
 assert.match(teacher.message,/"schema": "michael.balochi-makran.lexicon.v1"/);
 assert.equal(teacher.conversation.active,true);
 assert.equal(teacher.conversation.state.exportOffset,1);
+const exported=JSON.parse(teacher.message.slice(teacher.message.indexOf("{")));
+assert.equal(exported.source,"learner-confirmed");
+assert.equal(exported.entries.length,1);
 const exportPage=plugin.teacherExport({...teacher.conversation.state,entries:Array.from({length:12},(_,i)=>({meaning:"m"+i,term:"t"+i,example:""}))});
 assert.equal(exportPage.state.exportOffset,6);
 assert.match(exportPage.message,/بخش 1 از 3/);
@@ -64,7 +72,15 @@ teacher=plugin.onConversationMessage({message:"مکث",state:teacher.conversatio
 assert.equal(teacher.conversation.state.stage,"paused");
 teacher=plugin.onConversationMessage({message:"ادامه",state:teacher.conversation.state});
 assert.equal(teacher.conversation.state.stage,"translation");
+let correction=plugin.onCommand({commandId:"balochi.teacher.start"});
+correction=plugin.onConversationMessage({message:"شکل اول",state:correction.conversation.state});
+correction=plugin.onConversationMessage({message:"خیر",state:correction.conversation.state});
+assert.match(correction.message,/شکل درست بلوچی مکرانی/);
+correction=plugin.onConversationMessage({message:"شکل اصلاح‌شده",state:correction.conversation.state});
+correction=plugin.onConversationMessage({message:"بله",state:correction.conversation.state});
+correction=plugin.onConversationMessage({message:"بدون مثال",state:correction.conversation.state});
+assert.equal(correction.conversation.state.entries[0].term,"شکل اصلاح‌شده");
 const migrated=plugin.onUpgrade({settings:{"learning.level":"A2","old.unknown":"x"}});
 assert.equal(migrated.settings["learning.level"],"A2");
 assert.equal(Object.hasOwn(migrated.settings,"old.unknown"),false);
-console.log("PASS: manifest, commands, placement flow, conversation, settings, context, upgrade, vocabulary, SM-2 review and human-taught Balochi workflow");
+console.log("PASS: manifest, commands, placement flow, conversation, settings, context, upgrade, vocabulary, SM-2 review offline-safe text-only Balochi teaching, confirmation, correction and JSON export");
