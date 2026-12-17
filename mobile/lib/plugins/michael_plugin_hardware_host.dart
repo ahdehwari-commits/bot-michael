@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_mlkit_commons/google_mlkit_commons.dart';
@@ -14,6 +15,7 @@ import 'package:record/record.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../services/michael_ble_transport.dart';
+import '../services/michael_android_compatibility.dart';
 import 'michael_plugin_capability_broker.dart';
 import 'michael_plugin_manifest.dart';
 
@@ -512,9 +514,11 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
     }
     final supported = await FlutterBluePlus.isSupported;
     if (!supported) return MichaelCapabilityState.unsupported;
-    final permissions = capabilityId == 'bluetooth.scan'
-        ? <Permission>[Permission.bluetoothScan]
-        : <Permission>[Permission.bluetoothConnect];
+    final sdkInt = (await DeviceInfoPlugin().androidInfo).version.sdkInt;
+    final permissions = MichaelAndroidCompatibilityPolicy.bluetoothPermissions(
+      sdkInt: sdkInt,
+      capabilityId: capabilityId,
+    );
     final statuses = await Future.wait(permissions.map((permission) => permission.status));
     if (statuses.any((status) => status.isPermanentlyDenied || status.isRestricted)) {
       return MichaelCapabilityState.restricted;
@@ -530,9 +534,11 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
     if (!Platform.isAndroid || !capabilityIds.contains(capabilityId)) {
       return MichaelCapabilityState.unsupported;
     }
-    final permissions = capabilityId == 'bluetooth.scan'
-        ? <Permission>[Permission.bluetoothScan]
-        : <Permission>[Permission.bluetoothConnect];
+    final sdkInt = (await DeviceInfoPlugin().androidInfo).version.sdkInt;
+    final permissions = MichaelAndroidCompatibilityPolicy.bluetoothPermissions(
+      sdkInt: sdkInt,
+      capabilityId: capabilityId,
+    );
     final statuses = await permissions.request();
     if (statuses.values.any((status) => status.isPermanentlyDenied || status.isRestricted)) {
       return MichaelCapabilityState.restricted;
