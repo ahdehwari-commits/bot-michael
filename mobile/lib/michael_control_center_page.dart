@@ -197,8 +197,8 @@ class _MichaelControlCenterPageState extends State<MichaelControlCenterPage> {
                         ),
                       ),
                       SwitchListTile(
-                        title: const Text('حالت آفلاین سخت‌گیرانه'),
-                        subtitle: const Text('هیچ موتور ابری نباید فراخوانی شود؛ در صورت نبود موتور محلی، پاسخ متنی باقی می‌ماند.'),
+                        title: const Text('حالت آفلاین سخت‌گیرانه برای گفتار'),
+                        subtitle: const Text('در مسیر گفتار، فقط موتورهای آفلاین مجازند؛ در صورت نبود صدای محلی، پاسخ متنی باقی می‌ماند.'),
                         value: policy.strictOffline,
                         onChanged: _saving
                             ? null
@@ -208,8 +208,8 @@ class _MichaelControlCenterPageState extends State<MichaelControlCenterPage> {
                                 )),
                       ),
                       SwitchListTile(
-                        title: const Text('اجازه استفاده از موتور ابری'),
-                        subtitle: const Text('فعال‌سازی فقط با انتخاب صریح کاربر؛ ممکن است اینترنت یا سهمیه مصرف شود.'),
+                        title: const Text('اجازه استفاده از گفتار ابری'),
+                        subtitle: const Text('فقط برای TTS؛ فعال‌سازی ممکن است اینترنت یا سهمیه مصرف کند. موتور گفتار ابری بدون اجازه صریح اجرا نمی‌شود.'),
                         value: policy.allowCloud,
                         onChanged: _saving
                             ? null
@@ -273,7 +273,7 @@ class _MichaelControlCenterPageState extends State<MichaelControlCenterPage> {
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
                         child: Text(
-                          'این صفحه تنظیمات را ذخیره می‌کند. اتصال نهایی تمام موتورهای فعلی و آینده به این سیاست مرکزی مرحله بعدی توسعه است؛ تا آن زمان تغییر ترتیب به‌تنهایی تضمین نمی‌کند موتورهای فعلی رفتارشان را عوض کنند.',
+                          'اولویت TTS در مکالمه اصلی به این سیاست متصل شده است. اولویت‌های LLM و ASR فعلاً ذخیره می‌شوند، اما تا زمان اتصال runtimeهای واقعی به Engine Host روی اجرای آنها اثر ندارند؛ مسیر چت فعلی هنوز از endpoint HTTP استفاده می‌کند.',
                           style: TextStyle(color: Colors.orangeAccent),
                         ),
                       ),
