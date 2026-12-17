@@ -3,7 +3,7 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216]
+    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217]
     paths:
       - "mobile/**"
       - "examples/plugins/**"
@@ -443,18 +443,42 @@ jobs:
               print(f"Aligned {plugin_gradle} to compileSdk 36")
           PY
 
-      - name: Build compact ARM64 debug APK for Galaxy A55
+      - name: Set Android minimum SDK to Android 8.0 (API 26)
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
+          app_gradle = next((p for p in candidates if p.exists()), None)
+          if app_gradle is None:
+              raise SystemExit("Generated Android app Gradle file was not found")
+          content = app_gradle.read_text()
+          if app_gradle.suffix == ".kts":
+              updated, count = re.subn(r'minSdk\s*=\s*flutter\.minSdkVersion', 'minSdk = 26', content)
+              if count == 0 and not re.search(r'minSdk\s*=\s*26', content):
+                  raise SystemExit("Could not safely set Android minSdk to API 26")
+          else:
+              updated, count = re.subn(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 26', content)
+              if count == 0 and not re.search(r'minSdkVersion\s+26', content):
+                  raise SystemExit("Could not safely set Android minSdk to API 26")
+          app_gradle.write_text(updated)
+          print(f"Android minimum SDK is API 26 (Android 8.0+) in {app_gradle}")
+          PY
+
+      - name: Build universal Android debug APK
         working-directory: mobile
         env:
           GRADLE_OPTS: -Dorg.gradle.logging.stacktrace=full
-        run: flutter build apk --debug --verbose --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+        run: flutter build apk --debug --verbose --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
 
-      - name: Upload ARM64 APK artifact
+      - name: Upload universal Android APK artifact
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: michael-android-arm64-debug-apk
-          path: mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
+          name: michael-android-universal-debug-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
           # GitHub artifact storage can be exhausted independently of repository storage.
