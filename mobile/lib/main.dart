@@ -269,7 +269,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         await _continuousVoice.stop();
         return;
       }
-      await _continuousVoice.listen(onResult: _onContinuousResult);
+      final speechPolicy = await MichaelRuntimePolicyStore().load();
+      await _continuousVoice.listen(
+        onResult: _onContinuousResult,
+        onDevice: speechPolicy.strictOffline || !speechPolicy.allowCloud,
+      );
       if (mounted && _continuousEnabled && !_busy) {
         setState(() => _status = _wakeArmed
             ? 'مایکل بیدار است؛ فرمانت را بگو'
