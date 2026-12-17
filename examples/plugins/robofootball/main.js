@@ -165,7 +165,7 @@ function matchConversation(input) {
       return {
         message: "درخواست توقف به کنترلر ارسال می‌شود.",
         conversation: active(state),
-        hardwareRequests: [{ capability: "robot.motion.request", operation: "drive", arguments: { left: 0, right: 0 } }]
+        hardwareRequests: [{ capability: "robot.motion.request", operation: "stop", arguments: {} }]
       };
     }
     if (/^(اتصال را قطع کن|قطع اتصال)$/u.test(clean)) {
