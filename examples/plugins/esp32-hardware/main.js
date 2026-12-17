@@ -94,8 +94,17 @@ function onHardwareResult(input) {
   if (first.mode === "emergency_stop") {
     return response("قفل توقف اضطراری توسط کنترلر پذیرفته شد؛ تا بررسی فیزیکی ربات حرکت مجاز نیست.", []);
   }
-  if (first.mode === "stop" || first.accepted === true) {
+  if (first.mode === "drive") {
+    return response("فرمان حرکت توسط میزبان پذیرفته شد؛ وضعیت telemetry همچنان ملاک ادامه حرکت است.", []);
+  }
+  if (first.mode === "arm") {
+    return response("فرمان بازو توسط میزبان پذیرفته شد.", []);
+  }
+  if (first.mode === "stop") {
     return response("فرمان توقف توسط میزبان پذیرفته شد.", []);
+  }
+  if (first.accepted === true) {
+    return response("فرمان سخت‌افزاری توسط میزبان پذیرفته شد.", []);
   }
   return response("پاسخ کنترلر دریافت شد.", []);
 }
