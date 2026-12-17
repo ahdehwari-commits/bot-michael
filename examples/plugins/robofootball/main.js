@@ -203,6 +203,90 @@ function matchConversation(input) {
   return { message: "وضعیت مسابقه معتبر نیست؛ دوباره «شروع مسابقه» را بگو.", conversation: inactive() };
 }
 
+
+// Deterministic offline 2D match simulation. It never sends hardware commands.
+const SIM = Object.freeze({ width: 100, height: 60, stepSeconds: 1, maxSteps: 10800 });
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function newSimulation(options = {}) {
+  const mins = Number.isInteger(options.durationMinutes) && options.durationMinutes >= 1 && options.durationMinutes <= 180 ? options.durationMinutes : 5;
+  return {
+    status: "running", elapsedSeconds: 0, durationSeconds: mins * 60,
+    score: { home: 0, away: 0 }, field: { width: SIM.width, height: SIM.height, goalWidth: 14 },
+    ball: { x: 50, y: 30, vx: 0, vy: 0 },
+    teams: [
+      { id: "home", name: options.homeName || "شاهین", direction: 1, players: [
+        { id: "h1", role: "goalkeeper", x: 8, y: 30 }, { id: "h2", role: "attacker", x: 30, y: 25 }, { id: "h3", role: "defender", x: 25, y: 40 }] },
+      { id: "away", name: options.awayName || "حریف", direction: -1, players: [
+        { id: "a1", role: "goalkeeper", x: 92, y: 30 }, { id: "a2", role: "attacker", x: 70, y: 35 }, { id: "a3", role: "defender", x: 75, y: 20 }] }
+    ],
+    events: [{ type: "kickoff", at: 0 }]
+  };
+}
+function movePlayer(p, target, speed) {
+  const dx = target.x - p.x, dy = target.y - p.y, len = Math.hypot(dx, dy) || 1, d = Math.min(speed, len);
+  p.x = clamp(p.x + dx / len * d, 2, 98); p.y = clamp(p.y + dy / len * d, 2, 58);
+}
+function resetSimBall(s) {
+  Object.assign(s.ball, { x: 50, y: 30, vx: 0, vy: 0 });
+  for (const t of s.teams) for (const p of t.players) {
+    p.x = t.id === "home" ? (p.role === "goalkeeper" ? 8 : 28) : (p.role === "goalkeeper" ? 92 : 72);
+    p.y = p.role === "goalkeeper" ? 30 : (p.id.endsWith("2") ? 24 : 40);
+  }
+}
+function advanceSimulation(s) {
+  if (!s || s.status !== "running") return s;
+  if (s.elapsedSeconds >= s.durationSeconds || s.elapsedSeconds >= SIM.maxSteps) {
+    s.status = "finished"; s.events.push({ type: "full-time", at: s.elapsedSeconds }); return s;
+  }
+  s.elapsedSeconds++;
+  const b = s.ball;
+  for (const t of s.teams) {
+    const fielders = t.players.filter(p => p.role !== "goalkeeper");
+    const chaser = fielders.reduce((a, p) => Math.hypot(p.x-b.x,p.y-b.y) < Math.hypot(a.x-b.x,a.y-b.y) ? p : a, fielders[0]);
+    movePlayer(chaser, b, 1.15);
+    const keeper = t.players.find(p => p.role === "goalkeeper");
+    movePlayer(keeper, { x: t.id === "home" ? 7 : 93, y: clamp(b.y, 8, 52) }, 0.55);
+    movePlayer(fielders.find(p => p !== chaser), { x: clamp(b.x-t.direction*10,12,88), y: clamp(b.y+(t.id==="home"?8:-8),6,54) }, 0.7);
+    if (Math.hypot(chaser.x-b.x,chaser.y-b.y) < 2.2 && Math.hypot(b.vx,b.vy) < 2.5) {
+      b.vx = t.direction * 3.1; b.vy = (30-b.y)*0.06;
+      s.events.push({ type: "shot", team: t.id, at: s.elapsedSeconds });
+    }
+  }
+  b.x += b.vx; b.y += b.vy; b.vx *= 0.94; b.vy *= 0.94;
+  if (b.y < 1 || b.y > 59) { b.y = clamp(b.y,1,59); b.vy *= -0.75; }
+  if (b.x <= 0 && Math.abs(b.y-30) <= 7) {
+    s.score.away++; s.events.push({ type: "goal", team: "away", at: s.elapsedSeconds }); resetSimBall(s);
+  } else if (b.x >= 100 && Math.abs(b.y-30) <= 7) {
+    s.score.home++; s.events.push({ type: "goal", team: "home", at: s.elapsedSeconds }); resetSimBall(s);
+  } else if (b.x < 0 || b.x > 100) { b.x = clamp(b.x,0,100); b.vx *= -0.65; }
+  if (s.elapsedSeconds >= s.durationSeconds) { s.status = "finished"; s.events.push({ type: "full-time", at: s.elapsedSeconds); }
+  return s;
+}
+function simulationSummary(s) {
+  return "شبیه‌سازی " + (s.status === "running" ? "در حال اجرا" : s.status === "paused" ? "متوقف" : "پایان‌یافته") +
+    "\nزمان: " + Math.floor(s.elapsedSeconds/60) + ":" + String(s.elapsedSeconds%60).padStart(2,"0") +
+    "\nنتیجه: " + s.teams[0].name + " " + s.score.home + " - " + s.score.away + " " + s.teams[1].name +
+    "\nموقعیت توپ: (" + s.ball.x.toFixed(1) + "، " + s.ball.y.toFixed(1) + ")" +
+    "\nبازیکنان مجازی: " + s.teams.reduce((n,t)=>n+t.players.length,0);
+}
+function simulationMessage(input) {
+  const state = { ...(input?.state || {}) }, s = state.simulation, msg = String(input?.message || "").trim();
+  if (!s) return { message: "شبیه‌سازی فعال نیست؛ «شروع شبیه‌سازی» را بگو.", conversation: inactive() };
+  if (/^(توقف شبیه‌سازی|پایان شبیه‌سازی)$/u.test(msg)) {
+    s.status = "paused"; return { message: "شبیه‌سازی متوقف شد.\n"+simulationSummary(s), conversation: active(state) };
+  }
+  if (/^(ادامه شبیه‌سازی|ادامه بازی)$/u.test(msg) && s.status === "paused") s.status = "running";
+  if (/^(گام بعدی|یک ثانیه|یک قدم)$/u.test(msg)) {
+    if (s.status !== "running") return { message: "بازی متوقف یا تمام شده است.", conversation: active(state) };
+    advanceSimulation(s);
+    const ev = s.events[s.events.length-1];
+    return { message: simulationSummary(s) + (ev.type==="goal" && ev.at===s.elapsedSeconds ? "\nگل برای "+(ev.team==="home"?s.teams[0].name:s.teams[1].name)+"!" : ""), conversation: active(state) };
+  }
+  if (/^(وضعیت شبیه‌سازی|نتیجه بازی|نتیجه مسابقه)$/u.test(msg)) return { message: simulationSummary(s), conversation: active(state) };
+  if (/^(پایان مسابقه|تمام)$/u.test(msg)) { s.status="finished"; s.events.push({type:"full-time",at:s.elapsedSeconds}); return {message:"مسابقه پایان یافت.\n"+simulationSummary(s),conversation:active(state)}; }
+  return { message: "شبیه‌سازی آفلاین فعال است: «گام بعدی»، «وضعیت شبیه‌سازی»، «توقف شبیه‌سازی»، «ادامه شبیه‌سازی» یا «پایان مسابقه».", conversation: active(state) };
+}
+
 globalThis.MichaelPlugin = Object.freeze({
   onCommand(input) {
     const id = input?.commandId;
@@ -211,6 +295,10 @@ globalThis.MichaelPlugin = Object.freeze({
         message: "می‌خواهی مسابقه روبو فوتبال را شروع کنیم؟",
         conversation: active({ stage: "confirm", setup: {} })
       };
+    }
+    if (id === "simulation.start") {
+      const simulation = newSimulation(input?.options || {});
+      return { message: "مسابقهٔ آزمایشی آفلاین آغاز شد؛ زمین، توپ، دو تیم و ۶ بازیکن مجازی فعال‌اند. برای پیش‌برد زمان بگو «گام بعدی».\\n" + simulationSummary(simulation), conversation: active({ stage: "simulation", simulation }) };
     }
     if (id === "robot.status") {
       return {
@@ -225,8 +313,10 @@ globalThis.MichaelPlugin = Object.freeze({
   },
 
   onConversationMessage(input) {
+    if (input?.state?.stage === "simulation") return simulationMessage(input);
     return matchConversation(input);
   },
+  simulation: Object.freeze({ create: newSimulation, step: advanceSimulation, summary: simulationSummary }),
 
   onHardwareResult(input) {
     const results = input?.context?.hardwareResults;
