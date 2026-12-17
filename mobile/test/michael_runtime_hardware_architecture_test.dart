@@ -60,7 +60,7 @@ void main() {
       'protocolId': 'michael.robot.v1',
       'protocolVersion': 1,
       'minimumHostApi': 1,
-      'capabilities': ['robot.drive', 'robot.arm', 'robot.emergency_stop'],
+      'capabilities': ['bluetooth.scan', 'bluetooth.connect', 'robot.motion.request'],
       'actuators': [
         {
           'id': 'left_wheel',
