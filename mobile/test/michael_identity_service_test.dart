@@ -57,7 +57,7 @@ void main() {
     expect(
       () => MichaelIdentityProfile.fromJson({
         'id': 'demo.valid',
-        'name': 'x' * 49,
+        'name': List.filled(49, 'x').join(),
         'role': 'دستیار',
         'wakePhrase': 'مایکل',
         'greeting': 'سلام',
