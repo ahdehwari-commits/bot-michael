@@ -256,7 +256,6 @@ class MichaelPluginPlatform {
         enabled: wasEnabled,
       );
       _installed[manifest.id] = managed;
-      await _registerPluginHardwareProfile(managed);
       await _secureStorage.write(
         key: enabledStorageKey,
         value: wasEnabled ? 'true' : 'false',
@@ -267,6 +266,7 @@ class MichaelPluginPlatform {
           value: base64.encode(keyBytes),
         );
       }
+      await _registerPluginHardwareProfile(managed);
 
       // Keep the previous signed version on disk as a recovery point. The
       // active registry points only at the new version; user settings remain
