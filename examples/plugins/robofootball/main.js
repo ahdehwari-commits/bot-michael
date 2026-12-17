@@ -259,7 +259,7 @@ function advanceSimulation(s) {
   } else if (b.x >= 100 && Math.abs(b.y-30) <= 7) {
     s.score.home++; s.events.push({ type: "goal", team: "home", at: s.elapsedSeconds }); resetSimBall(s);
   } else if (b.x < 0 || b.x > 100) { b.x = clamp(b.x,0,100); b.vx *= -0.65; }
-  if (s.elapsedSeconds >= s.durationSeconds) { s.status = "finished"; s.events.push({ type: "full-time", at: s.elapsedSeconds); }
+  if (s.elapsedSeconds >= s.durationSeconds) { s.status = "finished"; s.events.push({ type: "full-time", at: s.elapsedSeconds }); }
   return s;
 }
 function simulationSummary(s) {
