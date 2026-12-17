@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "org.michael.plugins.robofootball",
   "name": "روبو فوتبال",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": {
     "id": "org.michael.examples",
     "keyId": "robofootball-dev-2026"
@@ -57,6 +57,15 @@
           "مسابقه روبو فوتبال را شروع کن",
           "شروع بازی ربات‌ها",
           "ربو فوتبال را فعال کن"
+        ]
+      },
+      {
+        "id": "vision.scan",
+        "skill": "robofootball.vision.scan",
+        "phrases": [
+          "بررسی زمین",
+          "اسکن زمین فوتبال",
+          "زمین را با دوربین ببین"
         ]
       },
       {
