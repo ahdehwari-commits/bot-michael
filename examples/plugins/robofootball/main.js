@@ -200,6 +200,7 @@ function matchConversation(input) {
       return { message: "حرکت انجام نمی‌شود. اگر مسیر امن است دقیقاً بگو «تأیید حرکت» یا بگو «لغو».", conversation: active({ ...state, stage: "ready", pendingMotion: null }) };
     }
     const motion = state.pendingMotion;
+    const motionLabel = state.pendingMotionLabel || "حرکت";
     if (!motion || !Number.isInteger(motion.left) || !Number.isInteger(motion.right)) {
       return { message: "درخواست حرکت معتبر نیست؛ به حالت آماده برگشتم.", conversation: active({ ...state, stage: "ready", pendingMotion: null }) };
     }
