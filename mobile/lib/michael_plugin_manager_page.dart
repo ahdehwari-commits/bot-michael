@@ -156,6 +156,83 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
     }
   }
 
+  Future<void> _openPluginCommands(MichaelManagedPlugin plugin) async {
+    if (!plugin.enabled) {
+      setState(() => _status = 'ابتدا افزونه را فعال کن.');
+      return;
+    }
+    var busyCommand = false;
+    String resultText = 'برای اجرای هر فرمان، دکمه مربوط را بزن.';
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text(plugin.manifest.name),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: plugin.manifest.commands.isEmpty
+                  ? const Text('این افزونه در Manifest فرمان قابل اجرا ثبت نکرده است.')
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          height: 280,
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final command in plugin.manifest.commands)
+                                Card(
+                                  child: ListTile(
+                                    title: Text(command.phrases.first),
+                                    subtitle: Text(command.id),
+                                    trailing: const Icon(Icons.play_arrow),
+                                    enabled: !busyCommand,
+                                    onTap: () async {
+                                      updateDialog(() {
+                                        busyCommand = true;
+                                        resultText = 'در حال اجرای فرمان ${command.id}...';
+                                      });
+                                      final output = await widget.platform.executeCommand(
+                                        pluginId: plugin.manifest.id,
+                                        commandId: command.id,
+                                      );
+                                      if (!dialogContext.mounted) return;
+                                      updateDialog(() {
+                                        busyCommand = false;
+                                        resultText = output;
+                                      });
+                                      if (mounted) setState(() => _status = output);
+                                    },
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            resultText,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: busyCommand ? null : () => Navigator.of(dialogContext).pop(),
+                child: const Text('بستن'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _publicKey.dispose();
@@ -253,6 +330,7 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
                     ),
                     isThreeLine: true,
                     leading: const Icon(Icons.extension),
+                    onTap: () => _openPluginCommands(plugin),
                     trailing: PopupMenuButton<String>(
                       onSelected: (value) async {
                         try {
