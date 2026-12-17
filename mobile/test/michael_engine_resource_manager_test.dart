@@ -21,7 +21,7 @@ void main() {
         id: 'vision',
         estimatedMemoryMb: 180,
         heavy: true,
-        onLoad: () async => loads++,
+        onLoad: () async { loads++; },
         onUnload: () async {},
       ));
 
