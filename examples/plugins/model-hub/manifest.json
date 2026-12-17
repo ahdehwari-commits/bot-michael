@@ -2,38 +2,156 @@
   "schemaVersion": 1,
   "id": "org.michael.plugins.modelhub",
   "name": "مرکز هوش مایکل",
-  "version": "0.1.0",
-  "publisher": {"id": "org.michael.examples", "keyId": "local-dev-2026"},
-  "host": {"minVersion": "0.1.0"},
-  "api": {"min": "1.2.0"},
-  "entrypoint": "main.js",
-  "permissions": ["home.registerWidget", "settings.registerField", "voice.registerCommand"],
-  "platforms": {
-    "android": {"support": "partial"},
-    "web": {"support": "partial"},
-    "ios": {"support": "partial"}
+  "version": "0.2.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "local-dev-2026"
   },
-  "hardware": {"required": [], "optional": [], "useCases": {}},
+  "host": {
+    "minVersion": "0.1.0"
+  },
+  "api": {
+    "min": "1.2.0"
+  },
+  "entrypoint": "main.js",
+  "permissions": [
+    "home.registerWidget",
+    "settings.registerField",
+    "voice.registerCommand"
+  ],
+  "platforms": {
+    "android": {
+      "support": "partial"
+    },
+    "web": {
+      "support": "partial"
+    },
+    "ios": {
+      "support": "partial"
+    }
+  },
+  "hardware": {
+    "required": [],
+    "optional": [],
+    "useCases": {}
+  },
   "contributions": {
     "commands": [
-      {"id":"modelhub.open","skill":"modelhub.open","phrases":["مرکز هوش مایکل را باز کن","مدل‌های مایکل","وضعیت موتور هوش مصنوعی"]},
-      {"id":"modelhub.test","skill":"modelhub.test","phrases":["موتور محلی را آزمایش کن","آزمایش مدل هوش مصنوعی"]}
+      {
+        "id": "modelhub.open",
+        "skill": "modelhub.open",
+        "phrases": [
+          "مرکز هوش مایکل را باز کن",
+          "مدل‌های مایکل",
+          "وضعیت موتور هوش مصنوعی"
+        ]
+      },
+      {
+        "id": "modelhub.scan",
+        "skill": "modelhub.scan",
+        "phrases": [
+          "مدل‌های نصب‌شده را شناسایی کن",
+          "مدل‌های لاما و کوئن را بررسی کن",
+          "مدل mT5 را بررسی کن"
+        ]
+      },
+      {
+        "id": "modelhub.test",
+        "skill": "modelhub.test",
+        "phrases": [
+          "موتور محلی را آزمایش کن",
+          "آزمایش مدل هوش مصنوعی"
+        ]
+      }
     ],
-    "home": [{
-      "id":"modelhub.dashboard","kind":"status","title":"مرکز هوش مایکل","description":"مدیریت افزونه‌ای مدل‌ها و آداپترها؛ وضعیت واقعی موتور فقط از میزبان بومی گزارش می‌شود.","icon":"insights","actionLabel":"بررسی مرکز هوش",
-      "components":[
-        {"type":"badge","text":"مدیریت محلی؛ بدون دانلود خودکار"},
-        {"type":"metric","label":"موتور استنتاج","value":"نیازمند اتصال میزبان"},
-        {"type":"metric","label":"مدل زبانی","value":"هنوز نصب نشده"},
-        {"type":"metric","label":"مدل صوتی بلوچی","value":"در انتظار مدل آفلاین"},
-        {"type":"list","items":["ثبت و انتخاب آداپترهای مدل","بررسی فایل‌ها و امضای بسته‌ها","مدیریت موتورهای متن، گفتار و شنیدن","عدم ادعای نصب یا اجرای مدل بدون تأیید میزبان"]},
-        {"type":"button","label":"آزمایش وضعیت موتور","actionId":"modelhub.test"}
-      ]
-    }],
+    "home": [
+      {
+        "id": "modelhub.dashboard",
+        "kind": "status",
+        "title": "مرکز هوش مایکل",
+        "description": "کاتالوگ چندقالبی و مسیریاب آداپترها؛ اجرا فقط با موتور بومی سازگار.",
+        "icon": "insights",
+        "actionLabel": "بررسی مدل‌ها",
+        "components": [
+          {
+            "type": "badge",
+            "text": "چندموتوره؛ بدون دانلود خودکار"
+          },
+          {
+            "type": "metric",
+            "label": "قالب‌های شناسایی‌شونده",
+            "value": "GGUF · ONNX · SafeTensors · PyTorch"
+          },
+          {
+            "type": "metric",
+            "label": "خانواده‌های هدف",
+            "value": "Llama · Qwen · mT5 · T5 · دیگر مدل‌ها"
+          },
+          {
+            "type": "list",
+            "items": [
+              "GGUF → آداپتر llama.cpp برای معماری‌های پشتیبانی‌شده",
+              "ONNX → آداپتر ONNX Runtime با گراف و عملگرهای سازگار",
+              "SafeTensors / PyTorch → نیازمند موتور سازگار یا تبدیل",
+              "mT5 و T5 → مسیر Encoder–Decoder، نه چت علّی",
+              "تشخیص فایل به معنی آماده‌بودن مدل برای اجرا نیست"
+            ]
+          },
+          {
+            "type": "button",
+            "label": "بررسی فهرست مدل‌های محلی",
+            "actionId": "modelhub.scan"
+          },
+          {
+            "type": "button",
+            "label": "آزمایش موتور",
+            "actionId": "modelhub.test"
+          }
+        ]
+      }
+    ],
     "settings": [
-      {"id":"modelhub.preferredAdapter","kind":"select","label":"آداپتر ترجیحی","defaultValue":"local-llm","options":["local-llm","llama.cpp","onnx-runtime","sherpa-onnx","custom"]},
-      {"id":"modelhub.autoLoad","kind":"toggle","label":"بارگذاری خودکار مدل نصب‌شده","description":"فقط مدل محلیِ از قبل نصب‌شده؛ هیچ دانلودی انجام نمی‌شود.","defaultValue":false},
-      {"id":"modelhub.allowModelDownloads","kind":"toggle","label":"اجازه دانلود مدل","description":"خاموش بماند؛ این افزونه به‌صورت پیش‌فرض دانلود یا اتصال اینترنتی آغاز نمی‌کند.","defaultValue":false}
+      {
+        "id": "modelhub.preferredAdapter",
+        "kind": "select",
+        "label": "آداپتر ترجیحی",
+        "defaultValue": "auto",
+        "options": [
+          "auto",
+          "llama.cpp",
+          "onnx-runtime",
+          "transformers-runtime",
+          "custom"
+        ]
+      },
+      {
+        "id": "modelhub.defaultTask",
+        "kind": "select",
+        "label": "وظیفه پیش‌فرض",
+        "defaultValue": "auto",
+        "options": [
+          "auto",
+          "chat-generation",
+          "text-to-text",
+          "embedding",
+          "classification",
+          "speech"
+        ]
+      },
+      {
+        "id": "modelhub.autoLoad",
+        "kind": "toggle",
+        "label": "بارگذاری خودکار مدل نصب‌شده",
+        "description": "فقط مدل محلی از قبل نصب‌شده و پس از بررسی سازگاری؛ بدون دانلود.",
+        "defaultValue": false
+      },
+      {
+        "id": "modelhub.allowModelDownloads",
+        "kind": "toggle",
+        "label": "اجازه دریافت مدل",
+        "description": "پیش‌فرض خاموش؛ نصب مدل فقط با انتخاب دستی و بسته تأییدشده.",
+        "defaultValue": false
+      }
     ]
   }
 }
