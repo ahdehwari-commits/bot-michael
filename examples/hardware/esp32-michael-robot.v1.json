@@ -10,10 +10,9 @@
   "protocolVersion": 1,
   "minimumHostApi": 1,
   "capabilities": [
-    "robot.drive",
-    "robot.arm",
-    "robot.telemetry",
-    "robot.emergency_stop"
+    "bluetooth.scan",
+    "bluetooth.connect",
+    "robot.motion.request"
   ],
   "actuators": [
     {
