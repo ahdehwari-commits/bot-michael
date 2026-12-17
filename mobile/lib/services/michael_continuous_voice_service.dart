@@ -52,10 +52,12 @@ class MichaelContinuousVoiceService {
 
   Future<void> listen({
     required void Function(String words, bool isFinal) onResult,
+    bool onDevice = false,
   }) async {
     if (_disposed || !_initialized || _speech.isListening) return;
     await _speech.listen(
       localeId: _localeId,
+      onDevice: onDevice,
       listenFor: const Duration(seconds: 50),
       pauseFor: const Duration(seconds: 3),
       partialResults: true,
