@@ -15,6 +15,7 @@ import 'michael_plugin_manifest.dart';
 import 'michael_plugin_registry.dart';
 import 'michael_plugin_zip_guard.dart';
 import 'michael_hardware_profile.dart';
+import '../services/michael_identity_service.dart';
 
 class MichaelManagedPlugin {
   const MichaelManagedPlugin({
@@ -330,6 +331,49 @@ class MichaelPluginPlatform {
     }
   }
 
+
+  /// Activates a persona supplied by an enabled, already signature-verified
+  /// plugin. The profile is data-only and must be covered by checksums.json.
+  /// It cannot change host permissions, safety policy or network policy.
+  Future<MichaelIdentityProfile> activateIdentityProfile(String pluginId) async {
+    _ensureInitialized();
+    final plugin = _installed[pluginId];
+    if (plugin == null || !plugin.enabled) {
+      throw StateError('افزونهٔ شخصیت نصب یا فعال نیست.');
+    }
+    if (!plugin.manifest.permissions.contains('identity.profile.apply')) {
+      throw StateError('افزونه مجوز identity.profile.apply را اعلام نکرده است.');
+    }
+    final profileFile = File('${plugin.directory.path}/identity-profile.json');
+    if (!await profileFile.exists() || await profileFile.length() > 16 * 1024) {
+      throw const FormatException('پروفایل هویت افزونه وجود ندارد یا بیش از حد بزرگ است.');
+    }
+    final checksumsFile = File('${plugin.directory.path}/checksums.json');
+    if (!await checksumsFile.exists()) {
+      throw const FormatException('فهرست checksum افزونه وجود ندارد.');
+    }
+    final checksums = jsonDecode(await checksumsFile.readAsString());
+    if (checksums is! Map<String, dynamic> ||
+        checksums['identity-profile.json'] is! String) {
+      throw const FormatException('پروفایل هویت در checksum بستهٔ امضاشده ثبت نشده است.');
+    }
+    final actual = sha256.convert(await profileFile.readAsBytes()).toString();
+    if (actual != (checksums['identity-profile.json'] as String).toLowerCase()) {
+      throw const FormatException('صحت‌سنجی پروفایل هویت افزونه ناموفق بود.');
+    }
+    final decoded = jsonDecode(await profileFile.readAsString());
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('ساختار پروفایل هویت افزونه معتبر نیست.');
+    }
+    final profile = MichaelIdentityProfile.fromJson(decoded);
+    await MichaelIdentityStore().apply(profile);
+    return profile;
+  }
+
+  /// Restores the built-in identity without changing plugin installation.
+  Future<void> resetIdentityProfile() async {
+    await MichaelIdentityStore().reset();
+  }
 
   Future<void> _registerPluginHardwareProfile(MichaelManagedPlugin plugin) async {
     if (!plugin.enabled || hardwareHost == null) return;
