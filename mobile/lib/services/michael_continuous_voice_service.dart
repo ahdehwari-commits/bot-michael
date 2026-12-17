@@ -148,12 +148,14 @@ class MichaelContinuousVoiceService {
 
   Future<String> stopOfflineBalochiListening() async {
     final completer = _offlineBalochiResult;
-    if (_speech.isListening) await _speech.stop();
-    if (completer == null) return _lastOfflineBalochiText;
     try {
-      return await completer.future.timeout(const Duration(seconds: 4));
-    } on TimeoutException {
-      return _lastOfflineBalochiText;
+      if (_speech.isListening) await _speech.stop();
+      if (completer == null) return _lastOfflineBalochiText;
+      try {
+        return await completer.future.timeout(const Duration(seconds: 4));
+      } on TimeoutException {
+        return _lastOfflineBalochiText;
+      }
     } finally {
       _offlineBalochiResult = null;
       _offlineBalochiErrorHandler = null;
