@@ -265,6 +265,39 @@ class MichaelVoiceService {
     return false;
   }
 
+  /// Strictly local TTS for offline learning sessions. This deliberately
+  /// skips Android Google TTS because its voice data may need network access.
+  Future<bool> speakOfflineOnly(String text) async {
+    if (text.trim().isEmpty) return true;
+    final selected = _localVoices.selectedVoiceId;
+    if (await _localVoices.isInstalled(selected)) {
+      try {
+        _ttsStatus = 'گفتار کاملاً محلی با صدای ${_localVoices.selectedVoiceName}';
+        await _localVoices.speak(text);
+        _lastEngineEvent = 'پخش آفلاین Sherpa-ONNX/Piper تأیید شد';
+        return true;
+      } catch (error) {
+        _ttsStatus = 'صدای محلی انتخاب‌شده ناموفق بود: $error';
+      }
+    }
+    if (selected != 'amir' && await _localVoices.isInstalled('amir')) {
+      try {
+        await _localVoices.selectVoice('amir');
+        _ttsStatus = 'در حال استفاده از صدای محلی Amir؛ بدون موتور ابری/سیستمی';
+        await _localVoices.speak(text);
+        _lastEngineEvent = 'پخش آفلاین Amir تأیید شد';
+        return true;
+      } catch (error) {
+        _ttsStatus = 'صدای محلی Amir ناموفق بود: $error';
+      } finally {
+        await _localVoices.selectVoice(selected);
+      }
+    }
+    _ttsStatus = 'صدای محلی نصب‌شده پیدا نشد؛ پاسخ فقط متنی باقی ماند تا اتصال شبکه لازم نشود.';
+    _lastEngineEvent = 'گفتار آفلاین در دسترس نیست؛ هیچ موتور سیستمی/ابری فراخوانی نشد';
+    return false;
+  }
+
   /// Runs the documented local -> Google -> Amir fallback order.
   /// Exposed for deterministic tests without an Android TTS engine.
   @visibleForTesting
