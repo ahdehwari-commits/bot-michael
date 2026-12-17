@@ -103,6 +103,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   String _memoryStatus = 'حافظه هنوز متصل نشده است';
 
   bool _recording = false;
+  bool _offlineBalochiRecording = false;
   bool _busy = false;
   bool _voiceRepliesEnabled = true;
   bool _listeningEnabled = true;
@@ -133,14 +134,32 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     );
   }
 
-  Future<void> _speakAnswer(String text) async {
+  Future<void> _speakAnswer(String text, {bool forceOffline = false}) async {
     if (!_voiceRepliesEnabled) return;
-    final played = await _voice.speakWithFallback(text);
+    String? activePluginId;
+    try {
+      activePluginId = await _pluginPlatform.activeConversationPluginId();
+    } catch (_) {
+      // Plugin startup may still be in progress; preserve the regular local-first path.
+    }
+    final played = forceOffline || activePluginId == 'org.michael.plugins.languagecoach'
+        ? await _voice.speakOfflineOnly(text)
+        : await _voice.speakWithFallback(text);
     if (!mounted) return;
     setState(() {
       _voiceDiagnostic = _voice.ttsStatus;
       if (!played) _status = 'صدا پخش نشد؛ پاسخ متنی حفظ شد و مکالمه ادامه می‌یابد';
     });
+  }
+
+  Future<bool> _isLanguageCoachConversationActive() async {
+    if (!_pluginsReady) return false;
+    try {
+      return await _pluginPlatform.activeConversationPluginId() ==
+          'org.michael.plugins.languagecoach';
+    } catch (_) {
+      return false;
+    }
   }
 
   String _normalizeWakeText(String value) => MichaelPersianSpeech.normalize(value);
@@ -210,6 +229,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   Future<void> _listenContinuously() async {
     if (!_continuousEnabled || _busy || _recording || _continuousVoice.isListening) return;
     try {
+      final activePluginId = await _pluginPlatform.activeConversationPluginId();
+      if (activePluginId == 'org.michael.plugins.languagecoach') {
+        setState(() {
+          _continuousEnabled = false;
+          _wakeArmed = false;
+          _ignoreWakeEcho = false;
+          _status = 'برای حفظ حالت آفلاین آموزش بلوچی، شنود دائمی متوقف شد؛ از دکمه میکروفون استفاده کن.';
+        });
+        await _continuousVoice.stop();
+        return;
+      }
       await _continuousVoice.listen(onResult: _onContinuousResult);
       if (mounted && _continuousEnabled && !_busy) {
         setState(() => _status = _wakeArmed
@@ -272,6 +302,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _status = 'فرمان دریافت شد؛ مایکل در حال فکرکردن است...';
     });
     try {
+      // Capture ownership before dispatch: the final plugin turn may close its
+      // conversation, but its reply must still obey that turn's local-only TTS policy.
+      final forceOfflineTts = await _isLanguageCoachConversationActive();
       // Core safety and robot commands always take precedence over plugin conversations.
       final coreCommand = MichaelCommandParser.parse(text);
       final pluginConversationResponse = coreCommand == null && _pluginsReady
@@ -303,7 +336,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             : command == null ? _providerStatus() : 'فرمان محلی';
         _status = '$source؛ در حال پخش گفتار...';
       });
-      await _speakAnswer(response);
+      await _speakAnswer(response, forceOffline: forceOfflineTts);
     } catch (error) {
       if (mounted) setState(() => _status = 'خطای مکالمه: $error؛ آمادهٔ تلاش دوباره هستم');
     } finally {
@@ -616,7 +649,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     setState(() => _listeningEnabled = enabled);
     if (!enabled && _continuousEnabled) await _setContinuousEnabled(false);
     if (!enabled && _recording) {
-      await _voice.cancelListening();
+      if (_offlineBalochiRecording) {
+        await _continuousVoice.cancelOfflineBalochiListening();
+        _offlineBalochiRecording = false;
+      } else {
+        await _voice.cancelListening();
+      }
       if (!mounted) return;
       setState(() {
         _recording = false;
@@ -630,26 +668,64 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   }
 
   Future<void> _startRecording() async {
-    if (_continuousEnabled) {
-      setState(() => _status = 'مکالمهٔ دائمی فعال است؛ برای صحبت، نام «مایکل» را صدا بزن.');
-      return;
-    }
     _continuousRestartTimer?.cancel();
     if (!_listeningEnabled) {
       setState(() => _status = 'ابتدا اجازه شنیدن را روشن کن');
       return;
     }
     try {
+      final activePluginId = await _pluginPlatform.activeConversationPluginId();
+      if (activePluginId == 'org.michael.plugins.languagecoach') {
+        if (_continuousEnabled) {
+          setState(() {
+            _continuousEnabled = false;
+            _wakeArmed = false;
+            _ignoreWakeEcho = false;
+          });
+          await _continuousVoice.stop();
+        }
+        final available = await _continuousVoice.initialize(
+          onStatus: _onContinuousStatus,
+          onError: _onContinuousError,
+        );
+        if (!available) throw StateError('سرویس گفتار دستگاه در دسترس نیست.');
+        await _speakAnswer('بله، گوش می‌کنم. فقط تشخیص آفلاین بلوچی را امتحان می‌کنم.');
+        final localeId = await _continuousVoice.startOfflineBalochiListening(
+          onResult: (words, isFinal) {
+            if (!mounted) return;
+            setState(() {
+              _transcript = words;
+              _status = isFinal
+                  ? 'تشخیص آفلاین تمام شد؛ پاسخ را بررسی و تأیید کن'
+                  : 'در حال تشخیص آفلاین بلوچی؛ اینترنت استفاده نمی‌شود';
+            });
+          },
+        );
+        if (!mounted) return;
+        setState(() {
+          _recording = true;
+          _offlineBalochiRecording = true;
+          _status = 'تشخیص آفلاین فعال است ($localeId)؛ صحبت کن';
+          _transcript = '';
+        });
+        return;
+      }
+      if (_continuousEnabled) {
+        setState(() => _status = 'مکالمهٔ دائمی فعال است؛ برای صحبت، نام «مایکل» را صدا بزن.');
+        return;
+      }
       await _voice.initialize();
       await _speakAnswer('بله، گوش می‌کنم');
       await _voice.startListening();
       if (!mounted) return;
       setState(() {
         _recording = true;
+        _offlineBalochiRecording = false;
         _status = 'در حال گوش دادن؛ صحبت کن';
         _transcript = '';
       });
     } catch (error) {
+      _offlineBalochiRecording = false;
       if (!mounted) return;
       setState(() => _status = 'خطا در میکروفون: $error');
     }
@@ -662,11 +738,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _status = 'در حال تبدیل صدا به متن...';
     });
     try {
-      final text = await _voice.stopAndTranscribe();
+      final offlineBalochi = _offlineBalochiRecording;
+      final text = offlineBalochi
+          ? await _continuousVoice.stopOfflineBalochiListening()
+          : await _voice.stopAndTranscribe();
+      _offlineBalochiRecording = false;
       if (!mounted) return;
       setState(() => _transcript = text);
       if (text.isEmpty) {
-        setState(() => _status = 'صدایی تشخیص داده نشد');
+        setState(() => _status = offlineBalochi
+            ? 'متنی از تشخیص آفلاین دریافت نشد؛ اینترنت استفاده نشد. دوباره تلاش کن یا تایپ کن.'
+            : 'صدایی تشخیص داده نشد');
         return;
       }
       // Keep spoken replies in an active plugin workflow on the same route
@@ -735,6 +817,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _transcript = text;
     });
     try {
+      // Keep the current plugin's voice policy for this whole turn, even if
+      // the plugin closes its conversation while handling the final message.
+      final forceOfflineTts = await _isLanguageCoachConversationActive();
       // Core safety and robot commands always take precedence over plugin conversations.
       final coreCommand = MichaelCommandParser.parse(text);
       final pluginConversationResponse = coreCommand == null && _pluginsReady
@@ -760,7 +845,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             : 'فرمان مایکل / افزونه';
       });
       final resumeWakeListening = _continuousEnabled;
-      final speechTask = _speakAnswer(response);
+      final speechTask = _speakAnswer(response, forceOffline: forceOfflineTts);
       if (resumeWakeListening) {
         // Keep the UI responsive while speaking; resume the microphone only
         // after playback finishes so the recognizer does not hear its own voice.

@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.offlinecore",
+  "name": "هسته آفلاین مایکل",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "local-dev-2026"
+  },
+  "host": {
+    "minVersion": "0.1.0"
+  },
+  "api": {
+    "min": "1.2.0"
+  },
+  "entrypoint": "main.js",
+  "permissions": [
+    "voice.registerCommand",
+    "home.registerWidget"
+  ],
+  "platforms": {
+    "android": {
+      "support": "full"
+    },
+    "web": {
+      "support": "partial"
+    },
+    "ios": {
+      "support": "partial"
+    }
+  },
+  "hardware": {
+    "required": [],
+    "optional": [],
+    "useCases": {}
+  },
+  "contributions": {
+    "commands": [
+      {
+        "id": "offline.mode.start",
+        "skill": "michael.offline.start",
+        "phrases": [
+          "مایکل آفلاین شو",
+          "حالت آفلاین مایکل",
+          "فعال‌سازی حالت آفلاین",
+          "بدون اینترنت با من کار کن"
+        ]
+      },
+      {
+        "id": "offline.mode.status",
+        "skill": "michael.offline.status",
+        "phrases": [
+          "وضعیت حالت آفلاین",
+          "مایکل آفلاین هستی؟"
+        ]
+      }
+    ],
+    "home": [
+      {
+        "id": "offline.dashboard",
+        "kind": "status",
+        "title": "هسته آفلاین مایکل",
+        "description": "گفت‌وگوی محلی بدون ارسال پیام به API؛ دانش و یادداشت‌های محلی.",
+        "icon": "robot",
+        "actionLabel": "فعال‌سازی حالت آفلاین",
+        "source": "michael.offline.start",
+        "components": [
+          {
+            "type": "badge",
+            "text": "پردازش محلی"
+          },
+          {
+            "type": "list",
+            "items": [
+              "گفت‌وگوی متنی بدون API",
+              "یادداشت و بازیابی محلی",
+              "محاسبات ساده",
+              "پاسخ امن هنگام ندانستن"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

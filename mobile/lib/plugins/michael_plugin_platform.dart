@@ -786,6 +786,24 @@ class MichaelPluginPlatform {
     await _secureStorage.write(key: _conversationStorageKey, value: encoded);
   }
 
+  /// Returns the plugin ID owning the persisted main-chat conversation, if any.
+  Future<String?> activeConversationPluginId() async {
+    _ensureInitialized();
+    final encoded = await _secureStorage.read(key: _conversationStorageKey);
+    if (encoded == null) return null;
+    try {
+      final decoded = jsonDecode(encoded);
+      if (decoded is Map<String, dynamic> &&
+          decoded['pluginId'] is String &&
+          decoded['state'] is Map<String, dynamic>) {
+        return decoded['pluginId'] as String;
+      }
+    } catch (_) {
+      await _secureStorage.delete(key: _conversationStorageKey);
+    }
+    return null;
+  }
+
   /// Routes the next message in the main chat to the plugin that owns the active conversation.
   Future<String?> handleConversationMessage(String message) async {
     _ensureInitialized();

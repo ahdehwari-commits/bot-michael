@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.languagecoach",
+  "name": "مربی آموزش زبان",
+  "version": "0.3.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "local-dev-2026"
+  },
+  "host": {
+    "minVersion": "0.1.0"
+  },
+  "api": {
+    "min": "1.2.0"
+  },
+  "entrypoint": "main.js",
+  "permissions": [
+    "voice.registerCommand",
+    "home.registerWidget",
+    "settings.registerField"
+  ],
+  "platforms": {
+    "android": {
+      "support": "partial"
+    },
+    "web": {
+      "support": "partial"
+    },
+    "ios": {
+      "support": "partial"
+    }
+  },
+  "hardware": {
+    "required": [],
+    "optional": [],
+    "useCases": {}
+  },
+  "contributions": {
+    "commands": [
+      {
+        "id": "learn.start",
+        "skill": "language.learning.start",
+        "phrases": [
+          "آموزش زبان را شروع کن",
+          "می‌خواهم زبان یاد بگیرم",
+          "شروع یادگیری زبان"
+        ]
+      },
+      {
+        "id": "lesson.today",
+        "skill": "language.lesson.today",
+        "phrases": [
+          "درس امروز",
+          "درس جدید زبان",
+          "ادامه آموزش زبان"
+        ]
+      },
+      {
+        "id": "practice.conversation",
+        "skill": "language.practice.conversation",
+        "phrases": [
+          "مکالمه تمرینی",
+          "با من انگلیسی صحبت کن",
+          "تمرین مکالمه زبان"
+        ]
+      },
+      {
+        "id": "review.due",
+        "skill": "language.vocabulary.review",
+        "phrases": [
+          "مرور لغات",
+          "لغات امروز را مرور کن",
+          "فلش‌کارت‌های من"
+        ]
+      },
+      {
+        "id": "placement.start",
+        "skill": "language.placement.start",
+        "phrases": [
+          "آزمون تعیین سطح",
+          "سطح زبانم را مشخص کن",
+          "از من آزمون زبان بگیر"
+        ]
+      },
+      {
+        "id": "balochi.teacher.start",
+        "skill": "language.learning.balochi.teacher",
+        "phrases": [
+          "آموزش بلوچی به مایکل",
+          "به مایکل بلوچی یاد بده",
+          "مایکل بلوچی یاد بگیر",
+          "شروع آموزش بلوچی مکرانی"
+        ]
+      }
+    ],
+    "home": [
+      {
+        "id": "language.dashboard",
+        "kind": "summary",
+        "title": "یادگیری زبان",
+        "description": "درس روزانه، مکالمه، واژگان و مرور هوشمند در گفت‌وگوی اصلی مایکل.",
+        "icon": "school",
+        "actionLabel": "شروع درس امروز",
+        "source": "language.lesson.today",
+        "components": [
+          {
+            "type": "badge",
+            "text": "مربی شخصی زبان"
+          },
+          {
+            "type": "text",
+            "settingId": "learning.targetLanguage"
+          },
+          {
+            "type": "text",
+            "settingId": "learning.level"
+          },
+          {
+            "type": "list",
+            "items": [
+              "درس‌های مرحله‌ای بر پایه CEFR",
+              "مکالمه و اصلاح خطا با توضیح فارسی",
+              "فلش‌کارت و مرور فاصله‌دار SM-2",
+              "تمرین شنیداری و نوشتاری با کمک موتور میزبان",
+              "آموزش بلوچی با ورودی گفتار فقط در صورت وجود بسته تشخیص آفلاین روی دستگاه"
+            ]
+          },
+          {
+            "type": "button",
+            "label": "درس امروز",
+            "actionId": "lesson.today"
+          },
+          {
+            "type": "button",
+            "label": "مرور واژگان",
+            "actionId": "review.due"
+          },
+          {
+            "type": "button",
+            "label": "مکالمه تمرینی",
+            "actionId": "practice.conversation"
+          }
+        ]
+      }
+    ],
+    "settings": [
+      {
+        "id": "learning.targetLanguage",
+        "kind": "select",
+        "label": "زبان مقصد",
+        "defaultValue": "انگلیسی",
+        "options": [
+          "انگلیسی",
+          "عربی",
+          "فرانسوی",
+          "آلمانی",
+          "اسپانیایی",
+          "ترکی استانبولی",
+          "فارسی",
+          "بلوچی مکرانی (آزمایشی)"
+        ]
+      },
+      {
+        "id": "learning.nativeLanguage",
+        "kind": "select",
+        "label": "زبان توضیحات",
+        "defaultValue": "فارسی",
+        "options": [
+          "فارسی",
+          "انگلیسی",
+          "عربی"
+        ]
+      },
+      {
+        "id": "learning.level",
+        "kind": "select",
+        "label": "سطح فعلی",
+        "defaultValue": "تعیین‌نشده",
+        "options": [
+          "تعیین‌نشده",
+          "A1",
+          "A2",
+          "B1",
+          "B2",
+          "C1",
+          "C2"
+        ]
+      },
+      {
+        "id": "learning.focus",
+        "kind": "select",
+        "label": "هدف اصلی",
+        "defaultValue": "مکالمه روزمره",
+        "options": [
+          "مکالمه روزمره",
+          "کار و مهاجرت",
+          "تحصیل و آزمون",
+          "سفر",
+          "خواندن و نوشتن"
+        ]
+      },
+      {
+        "id": "learning.dailyMinutes",
+        "kind": "number",
+        "label": "زمان روزانه (دقیقه)",
+        "defaultValue": 15
+      }
+    ],
+    "context": [
+      {
+        "id": "language-coach.pedagogy",
+        "topics": [
+          "آموزش زبان",
+          "یادگیری زبان",
+          "انگلیسی",
+          "عربی",
+          "فرانسوی",
+          "آلمانی",
+          "اسپانیایی",
+          "ترکی",
+          "بلوچی",
+          "مکالمه",
+          "گرامر",
+          "واژگان",
+          "تلفظ",
+          "درس زبان",
+          "فلش کارت",
+          "تعیین سطح",
+          "درس امروز",
+          "درس جدید زبان",
+          "ادامه آموزش زبان",
+          "آموزش انگلیسی",
+          "تمرین زبان",
+          "زبان مقصد",
+          "یادگیری انگلیسی",
+          "لغات امروز",
+          "مرور لغات",
+          "فلش‌کارت",
+          "آزمون تعیین سطح",
+          "آموزش بلوچی به مایکل",
+          "یاد دادن بلوچی",
+          "بلوچی مکرانی به مایکل",
+          "آموزگار بلوچی"
+        ],
+        "description": "مربی زبان و شاگردپذیر بلوچی مکرانی؛ واژه‌ها فقط پس از تأیید آموزگار انسانی ذخیره می‌شوند. نشست و واژگان تأییدشده در state مکالمه میزبان نگهداری می‌شود."
+      }
+    ]
+  }
+}

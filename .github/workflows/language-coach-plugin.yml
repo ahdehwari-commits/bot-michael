@@ -1,0 +1,28 @@
+name: Validate Michael Language Coach Plugin
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [michael-language-learning-plugin-20261217]
+    paths:
+      - "examples/plugins/language-coach/**"
+      - "examples/plugins/offline-core/**"
+      - ".github/workflows/language-coach-plugin.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: node --check examples/plugins/language-coach/main.js
+      - name: Validate manifest and teaching workflows
+        run: node examples/plugins/language-coach/test.mjs
+      - name: Validate local-only offline core
+        run: node examples/plugins/offline-core/test.mjs

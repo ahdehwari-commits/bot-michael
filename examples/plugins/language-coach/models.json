@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "policy": "No model weights or API credentials are bundled. The plugin uses Michael's configured host language model and provides a pedagogy contract. Model selection remains a host responsibility until a model-provider capability is implemented.",
+  "recommendedProfiles": [
+    {
+      "id": "tiny-aya-earth",
+      "publisher": "Cohere For AI",
+      "role": "Optional local multilingual teacher model",
+      "parameters": "3.35B",
+      "languages": "70 languages; regional focus includes West Asia and Africa",
+      "license": "CC-BY-NC-4.0",
+      "notes": "Non-commercial license; do not bundle or redistribute weights without checking license and attribution requirements. Not automatically downloaded."
+    },
+    {
+      "id": "aya-expanse-32b",
+      "publisher": "Cohere For AI",
+      "role": "Optional higher-capacity multilingual model",
+      "parameters": "32B",
+      "languages": "23 languages including Persian",
+      "license": "CC-BY-NC-4.0",
+      "notes": "Too large for low-memory laptops; not bundled and not the default."
+    },
+    {
+      "id": "umairjamali-balochi-whisper-small-v3",
+      "publisher": "umairjamali",
+      "role": "Research candidate for local Makrani/Southern Balochi speech recognition",
+      "parameters": "Whisper-small (~0.2B)",
+      "languages": "Suleimani and Makrani/Southern Balochi",
+      "license": "See model repository license before redistribution",
+      "notes": "Not integrated or downloaded. Published held-out Makrani WER is about 45.60%, so output must never be auto-accepted as vocabulary. Requires merging/conversion to a supported mobile ONNX runtime and device benchmarking."
+    }
+  ],
+  "learningDesign": [
+    {
+      "project": "FreeLingo",
+      "features": [
+        "CEFR A1-C2 curriculum",
+        "adaptive placement",
+        "grammar and vocabulary",
+        "listening and reading",
+        "voice practice",
+        "SM-2 flashcards"
+      ]
+    },
+    {
+      "project": "Sotto",
+      "features": [
+        "five skill tracks",
+        "grammar",
+        "graded reading",
+        "adaptive listening",
+        "speaking rubric",
+        "spaced repetition"
+      ]
+    }
+  ],
+  "runtimeConstraints": [
+    "No paid API dependency",
+    "No automatic internet access",
+    "No automatic model download",
+    "Use local model only when installed and selected by Michael",
+    "Balochi Makrani is marked experimental pending validated community-reviewed learning data",
+    "Balochi ASR is device-only: Android onDevice locale bcc/bal is used only if installed; otherwise speech input is unavailable and there is no cloud fallback.",
+    "No Balochi ASR weights are bundled; custom Makrani model integration requires separate quality evaluation and mobile conversion."
+  ]
+}

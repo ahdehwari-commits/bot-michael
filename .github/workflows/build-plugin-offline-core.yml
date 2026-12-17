@@ -1,0 +1,54 @@
+name: Build Michael Offline Core plugin
+
+on:
+  push:
+    branches: [michael-language-learning-plugin-20261217]
+    paths:
+      - "examples/plugins/offline-core/**"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/build-plugin-offline-core.yml"
+  pull_request:
+    branches: [michael-plugin-conversation-host-v2-20261216]
+    paths:
+      - "examples/plugins/offline-core/**"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/build-plugin-offline-core.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate signed-plugin manifest contract
+        run: node tools/package-mplugin.mjs --check examples/plugins/offline-core
+      - name: Check JavaScript syntax
+        run: node --check --input-type=module < examples/plugins/offline-core/main.js
+      - name: Test offline-only behavior
+        run: node examples/plugins/offline-core/test.mjs
+      - name: Build signed package on branch pushes
+        if: github.event_name == 'push'
+        run: |
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/offline-core-private.pem" | tee "$RUNNER_TEMP/key-info.txt"
+          tail -n 1 "$RUNNER_TEMP/key-info.txt" > "$RUNNER_TEMP/offline-core-public-key.hex"
+          node tools/package-mplugin.mjs examples/plugins/offline-core "$RUNNER_TEMP/michael-offline-core.mplugin" "$RUNNER_TEMP/offline-core-private.pem"
+          unzip -t "$RUNNER_TEMP/michael-offline-core.mplugin"
+          embedded_key="$(unzip -p "$RUNNER_TEMP/michael-offline-core.mplugin" publisher-public-key.json | node -e 'let s=""; process.stdin.on("data", d => s += d).on("end", () => process.stdout.write(JSON.parse(s).publicKeyHex));')"
+          release_key="$(tr '[:upper:]' '[:lower:]' < "$RUNNER_TEMP/offline-core-public-key.hex")"
+          test "$embedded_key" = "$release_key"
+      - name: Publish signed plugin package
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "michael-offline-core-${GITHUB_RUN_ID}" \
+            "$RUNNER_TEMP/michael-offline-core.mplugin" \
+            "$RUNNER_TEMP/offline-core-public-key.hex" \
+            --prerelease \
+            --title "Michael Offline Core Plugin ${GITHUB_RUN_NUMBER}" \
+            --notes "Signed local-only offline conversation plugin. No LLM is bundled; the plugin uses the host's existing conversation API and does not call cloud APIs while its offline session is active."
