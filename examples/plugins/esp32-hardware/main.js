@@ -64,6 +64,9 @@ function onHardwareResult(input) {
       []
     );
   }
+  if (first.mode === "emergency_stop") {
+    return response("قفل توقف اضطراری توسط کنترلر پذیرفته شد؛ تا بررسی فیزیکی ربات حرکت مجاز نیست.", []);
+  }
   if (first.mode === "stop" || first.accepted === true) {
     return response("فرمان توقف توسط میزبان پذیرفته شد.", []);
   }
