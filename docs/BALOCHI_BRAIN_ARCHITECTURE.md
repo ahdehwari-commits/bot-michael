@@ -86,3 +86,13 @@ Before selecting or shipping a model, verify:
 ## Current delivery boundary
 
 The current plugin workflow is only a foundation. The compact trained model, native inference runtime/API, model weights, offline ASR/TTS models, signed installable package and APK are not yet delivered. No model download or paid service is started by this branch.
+
+
+## Local Makrani Balochi TTS
+
+- A separate offline TTS model pack is planned for `bal` / `makrani`, using Sherpa-ONNX OfflineTts; it is not part of the language model.
+- The existing Persian VITS/Piper service is the runtime reference only. Its Persian phonemizer must not be used to pronounce Makrani.
+- The Balochi voice requires a compatible ONNX TTS export, matching tokens and a Makrani-specific G2P/phoneme frontend.
+- Ganji remains the default Persian voice. Balochi TTS is opt-in for Balochi sessions and is loaded/unloaded on demand.
+- Until a trained pack passes native-speaker and device tests, Balochi output remains text-only. No cloud fallback is allowed.
+- See `docs/BALOCHI_LOCAL_MODEL_AND_TTS.md` and `mobile/lib/ai_models/michael_speech_model_catalog.dart`.
