@@ -331,7 +331,10 @@ globalThis.MichaelPlugin = Object.freeze({
       const simulation = newSimulation(input?.options || {});
       return { message: "مسابقهٔ آزمایشی آفلاین آغاز شد؛ زمین، توپ، دو تیم و ۶ بازیکن مجازی فعال‌اند. برای پیش‌برد زمان بگو «گام بعدی».\\n" + simulationSummary(simulation), conversation: active({ stage: "simulation", simulation }) };
     }
-    if (id === "vision.scan") {\n      return { message: "برای تحلیل یک تصویر ثابت از زمین درخواست دوربین می‌فرستم.", conversation: active({ stage: "vision-scanning", setup: {} }), hardwareRequests: [{ capability: "camera.capture", operation: "analyzeObjects", arguments: { lens: "back" } }] };\n    }\n    if (id === "robot.status") {
+    if (id === "vision.scan") {
+      return { message: "برای تحلیل یک تصویر ثابت از زمین درخواست دوربین می‌فرستم.", conversation: active({ stage: "vision-scanning", setup: {} }), hardwareRequests: [{ capability: "camera.capture", operation: "analyzeObjects", arguments: { lens: "back" } }] };
+    }
+    if (id === "robot.status") {
       return {
         message: "وضعیت اتصال ربات بررسی می‌شود.",
         hardwareRequests: [
