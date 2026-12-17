@@ -204,28 +204,23 @@ class MichaelVoiceService {
     _engine = 'Google Text-to-Speech ($googleEngine)';
     final currentEngine = await _tts.getDefaultEngine;
     if (currentEngine?.toString() != googleEngine) {
-      // setEngine() can return before Android has rebound the TTS service.
-      // Avoid needlessly restarting Google when it is already the active engine.
-      final result = await _tts.setEngine(googleEngine);
-      if (result == -1) {
-        throw Exception('اندروید نتوانست موتور Google TTS را فعال کند.');
-      }
-      // Keep fallback bounded: do not sleep for seconds waiting for an
-      // engine switch. If Android has not rebound immediately, use text mode.
-      final activeEngine = await _tts.getDefaultEngine;
-      if (activeEngine?.toString() != googleEngine) {
-        throw Exception('سرویس Google TTS فوراً آماده نشد؛ برای جلوگیری از تأخیر، به حالت متنی می‌رویم.');
-      }
+      // flutter_tts.setEngine completes its platform-channel request without
+      // returning an engine status. A subsequent getDefaultEngine reports the
+      // system default engine, not a reliable readiness signal for this switch.
+      // Let the real language check and speak callbacks validate the engine.
+      await _tts.setEngine(googleEngine);
     }
 
     Future<void> configureGoogleVoice() async {
       final languageAvailability = await _tts.isLanguageAvailable('fa-IR');
+      final languageInstalled = await _tts.isLanguageInstalled('fa-IR');
       final language = await _tts.setLanguage('fa-IR');
       _languageResult =
-          'Google TTS؛ isLanguageAvailable=$languageAvailability ؛ setLanguage=$language';
+          'Google TTS؛ available=$languageAvailability ؛ installed=$languageInstalled ؛ setLanguage=$language';
       if (isUnsupportedLanguageResult(languageAvailability) ||
+          isUnsupportedLanguageResult(languageInstalled) ||
           isUnsupportedLanguageResult(language)) {
-        throw Exception('زبان فارسی در موتور Google TTS آماده یا پشتیبانی نمی‌شود: $_languageResult');
+        throw Exception('بستهٔ صدای فارسی Google نصب/آماده نیست یا پشتیبانی نمی‌شود: $_languageResult');
       }
       await _tts.setSpeechRate(0.46);
       await _tts.setPitch(1.0);
