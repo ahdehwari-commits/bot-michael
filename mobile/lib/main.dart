@@ -272,7 +272,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       final speechPolicy = await MichaelRuntimePolicyStore().load();
       final androidAsrPosition = speechPolicy.asrPriority.indexOf('android');
       final cloudAsrPosition = speechPolicy.asrPriority.indexOf('cloud');
-      final preferOnDeviceAsr = speechPolicy.strictOffline ||
+      final pluginOfflineLock = await _isOfflinePolicyEnabled();
+      final preferOnDeviceAsr = pluginOfflineLock ||
+          speechPolicy.strictOffline ||
           !speechPolicy.allowCloud ||
           (androidAsrPosition >= 0 &&
               (cloudAsrPosition < 0 || androidAsrPosition < cloudAsrPosition));
@@ -821,7 +823,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       final speechPolicy = await MichaelRuntimePolicyStore().load();
       final cloudAsrPosition = speechPolicy.asrPriority.indexOf('cloud');
       final textPosition = speechPolicy.asrPriority.indexOf('text');
-      final cloudAsrAllowed = speechPolicy.allowCloud &&
+      final pluginOfflineLock = await _isOfflinePolicyEnabled();
+      final cloudAsrAllowed = !pluginOfflineLock &&
+          speechPolicy.allowCloud &&
           !speechPolicy.strictOffline &&
           cloudAsrPosition >= 0 &&
           (textPosition < 0 || cloudAsrPosition < textPosition);
