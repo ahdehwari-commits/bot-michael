@@ -282,6 +282,7 @@ class MichaelVoiceService {
           'برای استفاده از موتور محلی، همین صدا را نصب کن.',
         );
       }
+      _engine = 'Sherpa-ONNX/Piper (آفلاین) · صدای $preferredVoiceName';
       _ttsStatus = 'موتور محلی Sherpa-ONNX/Piper با صدای انتخاب‌شده $preferredVoiceName';
       await _localVoices.speak(text);
       _ttsStatus = 'گفتار آفلاین با موتور محلی و صدای $preferredVoiceName کامل شد';
@@ -296,10 +297,12 @@ class MichaelVoiceService {
       // Google is an engine fallback, not a voice replacement. Android keeps
       // its own Google voice selection; Michael never changes the local voice.
       await _speakWithGoogleTts(text);
-      _ttsStatus = 'پخش با موتور Google TTS موفق بود؛ صدای محلی انتخاب‌شده $preferredVoiceName بدون تغییر ماند';
-      _lastEngineEvent = 'تغییر موتور از Sherpa-ONNX/Piper به Google TTS تأیید شد';
+      _engine = 'Google Text-to-Speech (صدای تنظیم‌شده در Android)';
+      _ttsStatus = 'پخش با موتور Google TTS موفق بود؛ Google از صدای تنظیم‌شده در Android استفاده کرد و صدای محلی انتخاب‌شده $preferredVoiceName بدون تغییر ماند';
+      _lastEngineEvent = 'تغییر موتور از Sherpa-ONNX/Piper به Google TTS تأیید شد؛ ترجیح صدای محلی حفظ شد';
       return true;
     } catch (googleError) {
+      _engine = 'ناموفق · موتور محلی و Google TTS';
       _ttsStatus =
           'موتور محلی و Google TTS ناموفق بودند. صدای انتخاب‌شده: $preferredVoiceName؛ خطای محلی: $localError ؛ خطای Google: $googleError';
       _lastEngineEvent = 'تمام موتورهای گفتار در دسترس ناموفق شدند؛ ترجیح صدای کاربر حفظ شد';
