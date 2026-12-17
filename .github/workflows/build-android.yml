@@ -369,8 +369,8 @@ jobs:
           for script in scripts:
               content = script.read_text()
               original = content
-              content = re.sub(r'(\\bcompileSdkVersion\\s+)\\d+\\b', r'\\g<1>36', content)
-              content = re.sub(r'(\\bcompileSdk\\s*=\\s*)\\d+\\b', r'\\g<1>36', content)
+              content = re.sub(r'(\bcompileSdkVersion\s+)\d+\b', r'\g<1>36', content)
+              content = re.sub(r'(\bcompileSdk\s*=\s*)\d+\b', r'\g<1>36', content)
               if content != original:
                   script.write_text(content)
                   changed.append(str(script))
@@ -383,10 +383,10 @@ jobs:
           app_content = app_gradle.read_text()
           if app_gradle.suffix == ".kts":
               if not re.search(r'compileSdk\\s*=\\s*36', app_content):
-                  app_content = re.sub(r'compileSdk\\s*=\\s*flutter\\.compileSdkVersion', 'compileSdk = 36', app_content)
+                  app_content = re.sub(r'compileSdk\s*=\s*flutter\.compileSdkVersion', 'compileSdk = 36', app_content)
           else:
               if not re.search(r'compileSdkVersion\\s+36', app_content):
-                  app_content = re.sub(r'compileSdkVersion\\s+flutter\\.compileSdkVersion', 'compileSdkVersion 36', app_content)
+                  app_content = re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion', 'compileSdkVersion 36', app_content)
           app_gradle.write_text(app_content)
           print("Aligned resolved Android plugin scripts before project evaluation:")
           for item in changed:
