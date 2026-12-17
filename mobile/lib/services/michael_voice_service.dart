@@ -281,14 +281,18 @@ class MichaelVoiceService {
     if (voices is! List) {
       throw StateError('فهرست صداهای آفلاین Google قابل بررسی نیست.');
     }
-    Map<String, dynamic>? offlinePersian;
+    Map<String, String>? offlinePersian;
     for (final item in voices) {
       if (item is! Map) continue;
       final locale = (item['locale'] ?? '').toString().toLowerCase().replaceAll('_', '-');
       final networkRequired = item['network_required'] ?? item['networkRequired'];
       if ((locale == 'fa-ir' || locale == 'fa') && networkRequired == false) {
-        offlinePersian = Map<String, dynamic>.from(item);
-        break;
+        final name = item['name']?.toString();
+        final voiceLocale = item['locale']?.toString();
+        if (name != null && voiceLocale != null) {
+          offlinePersian = <String, String>{'name': name, 'locale': voiceLocale};
+          break;
+        }
       }
     }
     if (offlinePersian == null) {
