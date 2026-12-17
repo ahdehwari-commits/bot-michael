@@ -134,7 +134,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     );
   }
 
-  Future<void> _speakAnswer(String text) async {
+  Future<void> _speakAnswer(String text, {bool forceOffline = false}) async {
     if (!_voiceRepliesEnabled) return;
     String? activePluginId;
     try {
@@ -142,7 +142,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     } catch (_) {
       // Plugin startup may still be in progress; preserve the regular local-first path.
     }
-    final played = activePluginId == 'org.michael.plugins.languagecoach'
+    final played = forceOffline || activePluginId == 'org.michael.plugins.languagecoach'
         ? await _voice.speakOfflineOnly(text)
         : await _voice.speakWithFallback(text);
     if (!mounted) return;
@@ -150,6 +150,16 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _voiceDiagnostic = _voice.ttsStatus;
       if (!played) _status = 'صدا پخش نشد؛ پاسخ متنی حفظ شد و مکالمه ادامه می‌یابد';
     });
+  }
+
+  Future<bool> _isLanguageCoachConversationActive() async {
+    if (!_pluginsReady) return false;
+    try {
+      return await _pluginPlatform.activeConversationPluginId() ==
+          'org.michael.plugins.languagecoach';
+    } catch (_) {
+      return false;
+    }
   }
 
   String _normalizeWakeText(String value) => MichaelPersianSpeech.normalize(value);
@@ -292,6 +302,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _status = 'فرمان دریافت شد؛ مایکل در حال فکرکردن است...';
     });
     try {
+      // Capture ownership before dispatch: the final plugin turn may close its
+      // conversation, but its reply must still obey that turn's local-only TTS policy.
+      final forceOfflineTts = await _isLanguageCoachConversationActive();
       // Core safety and robot commands always take precedence over plugin conversations.
       final coreCommand = MichaelCommandParser.parse(text);
       final pluginConversationResponse = coreCommand == null && _pluginsReady
@@ -323,7 +336,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             : command == null ? _providerStatus() : 'فرمان محلی';
         _status = '$source؛ در حال پخش گفتار...';
       });
-      await _speakAnswer(response);
+      await _speakAnswer(response, forceOffline: forceOfflineTts);
     } catch (error) {
       if (mounted) setState(() => _status = 'خطای مکالمه: $error؛ آمادهٔ تلاش دوباره هستم');
     } finally {
@@ -804,6 +817,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       _transcript = text;
     });
     try {
+      // Keep the current plugin's voice policy for this whole turn, even if
+      // the plugin closes its conversation while handling the final message.
+      final forceOfflineTts = await _isLanguageCoachConversationActive();
       // Core safety and robot commands always take precedence over plugin conversations.
       final coreCommand = MichaelCommandParser.parse(text);
       final pluginConversationResponse = coreCommand == null && _pluginsReady
@@ -829,7 +845,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             : 'فرمان مایکل / افزونه';
       });
       final resumeWakeListening = _continuousEnabled;
-      final speechTask = _speakAnswer(response);
+      final speechTask = _speakAnswer(response, forceOffline: forceOfflineTts);
       if (resumeWakeListening) {
         // Keep the UI responsive while speaking; resume the microphone only
         // after playback finishes so the recognizer does not hear its own voice.
