@@ -22,10 +22,13 @@ class MichaelGgufMetadata {
       }
       await _u64(raf); // tensor count
       final kvCount = await _u64(raf);
-      if (kvCount > 100000) throw const FormatException('GGUF metadata count too large.');
+      if (kvCount > 20000) throw const FormatException('GGUF metadata count too large.');
       String? architecture;
       String? name;
       for (var i = 0; i < kvCount; i++) {
+        if (raf.positionSync() > 16 * 1024 * 1024) {
+          throw const FormatException('GGUF metadata section exceeds safe read limit.');
+        }
         final key = await _string(raf);
         final type = await _u32(raf);
         if (key == 'general.architecture' && type == 8) {
@@ -34,6 +37,9 @@ class MichaelGgufMetadata {
           name = await _string(raf);
         } else {
           await _skipValue(raf, type, 0);
+        }
+        if (raf.positionSync() > 16 * 1024 * 1024) {
+          throw const FormatException('GGUF metadata section exceeds safe read limit.');
         }
       }
       return MichaelGgufMetadata(
@@ -85,7 +91,7 @@ class MichaelGgufMetadata {
     if (type == 9) {
       final elementType = await _u32(raf);
       final count = await _u64(raf);
-      if (count > 1000000) throw const FormatException('GGUF metadata array too large.');
+      if (count > 100000) throw const FormatException('GGUF metadata array too large.');
       for (var i = 0; i < count; i++) {
         await _skipValue(raf, elementType, depth + 1);
       }
