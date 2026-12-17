@@ -369,6 +369,11 @@ jobs:
           for script in scripts:
               content = script.read_text()
               original = content
+              # Flutter plugins may inherit compileSdk from Flutter's
+              # Gradle extension instead of declaring a numeric API level.
+              # Replace inherited values as well as explicit numeric values.
+              content = re.sub(r'(\bcompileSdkVersion\s+)flutter\.compileSdkVersion\b', r'\g<1>36', content)
+              content = re.sub(r'(\bcompileSdk\s*=\s*)flutter\.compileSdkVersion\b', r'\g<1>36', content)
               content = re.sub(r'(\bcompileSdkVersion\s+)\d+\b', r'\g<1>36', content)
               content = re.sub(r'(\bcompileSdk\s*=\s*)\d+\b', r'\g<1>36', content)
               if content != original:
