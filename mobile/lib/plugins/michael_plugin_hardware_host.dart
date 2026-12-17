@@ -16,12 +16,16 @@ import 'package:sensors_plus/sensors_plus.dart';
 import '../services/michael_ble_transport.dart';
 import 'michael_plugin_capability_broker.dart';
 import 'michael_plugin_manifest.dart';
+import 'michael_hardware_profile.dart';
 
 /// A host-owned hardware driver. Drivers expose bounded JSON operations only;
 /// they never hand platform channels, file handles, or native objects to JS.
 abstract class MichaelPluginHardwareAdapter {
   String get platform;
   Set<String> get capabilityIds;
+
+  /// Host-implemented protocol drivers advertised by this adapter.
+  Map<String, int> get driverProtocols => const <String, int>{};
 
   bool supportsOperation(String capabilityId, String operation) => true;
 
@@ -67,6 +71,9 @@ class MichaelPluginHardwareHost {
         }
         _adapters[capability] = adapter;
       }
+      for (final driver in adapter.driverProtocols.entries) {
+        driverRegistry.registerDriver(driver.key, protocolVersion: driver.value);
+      }
     }
   }
 
@@ -77,8 +84,51 @@ class MichaelPluginHardwareHost {
   final FlutterSecureStorage _secureStorage;
   final Map<String, MichaelPluginHardwareAdapter> _adapters = {};
   final Map<String, Set<String>> _sessionGrants = {};
+  final Map<String, MichaelHardwareProfile> _hardwareProfiles = {};
+  final MichaelHardwareDriverRegistry driverRegistry = MichaelHardwareDriverRegistry();
 
   Set<String> get registeredCapabilities => Set.unmodifiable(_adapters.keys);
+  Set<String> get registeredHardwareProfiles =>
+      Set.unmodifiable(_hardwareProfiles.keys);
+
+  /// Registers a declarative profile only when its driver and every declared
+  /// capability already exist in this host. This never loads executable code.
+  Map<String, dynamic> registerHardwareProfile(String encodedProfile) {
+    final profile = MichaelHardwareProfile.decode(encodedProfile);
+    final missingDriver = driverRegistry.missingReason(profile);
+    if (missingDriver != null) {
+      return <String, dynamic>{
+        'ok': false,
+        'profileId': profile.id,
+        'error': 'driver_unavailable',
+        'message': missingDriver,
+      };
+    }
+    final missingCapabilities = profile.capabilities.where((capability) {
+      final adapter = _adapters[capability];
+      return adapter == null || adapter.platform != _hostPlatform;
+    }).toList(growable: false);
+    if (missingCapabilities.isNotEmpty) {
+      return <String, dynamic>{
+        'ok': false,
+        'profileId': profile.id,
+        'error': 'capability_unavailable',
+        'missingCapabilities': missingCapabilities,
+      };
+    }
+    _hardwareProfiles[profile.id] = profile;
+    return <String, dynamic>{
+      'ok': true,
+      'profileId': profile.id,
+      'driverId': profile.driverId,
+      'capabilities': profile.capabilities,
+      'actuatorCount': profile.actuators.length,
+    };
+  }
+
+  MichaelHardwareProfile? hardwareProfile(String profileId) =>
+      _hardwareProfiles[profileId];
+
 
   Future<List<Map<String, dynamic>>> executeRequests({
     required MichaelPluginManifest manifest,
@@ -474,6 +524,8 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
 /// It exposes bounded drive/arm intents plus status/telemetry and connection
 /// lifecycle; plugins cannot write GATT characteristics or bypass firmware guards.
 class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
+  @override
+  Map<String, int> get driverProtocols => const {'michael.ble.gatt.v1': 1};
   MichaelAndroidBlePluginAdapter(this.transport);
 
   final MichaelBleTransport transport;
