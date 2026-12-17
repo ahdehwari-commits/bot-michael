@@ -359,10 +359,9 @@ class MichaelPluginPlatform {
       await profileFile.readAsString(),
     );
     if (result['ok'] != true) {
-      throw FormatException(
-        'Hardware profile افزونه قابل فعال‌سازی نیست: ' +
-            (result['message']?.toString() ?? result['error']?.toString() ?? 'unknown'),
-      );
+      // The plugin remains usable for non-hardware features. The missing
+      // driver/capability is reported by the host and no motion is enabled.
+      return;
     }
   }
 
