@@ -210,10 +210,11 @@ class MichaelVoiceService {
       if (result == -1) {
         throw Exception('اندروید نتوانست موتور Google TTS را فعال کند.');
       }
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      // Keep fallback bounded: do not sleep for seconds waiting for an
+      // engine switch. If Android has not rebound immediately, use text mode.
       final activeEngine = await _tts.getDefaultEngine;
       if (activeEngine?.toString() != googleEngine) {
-        throw Exception('پس از تغییر موتور، سرویس Google TTS هنوز فعال نشده است.');
+        throw Exception('سرویس Google TTS فوراً آماده نشد؛ برای جلوگیری از تأخیر، به حالت متنی می‌رویم.');
       }
     }
 
@@ -233,101 +234,68 @@ class MichaelVoiceService {
 
     await configureGoogleVoice();
 
-    // A synthesis error (-3) may be transient. Retry this response, and force
-    // Android to rebind Google even when it still reports Google as default.
-    // No failure is cached: the next response always gets a fresh attempt.
-    for (var attempt = 0; attempt < 3; attempt++) {
-      try {
-        await speak(text);
-        return true;
-      } catch (error) {
-        final isSynthesisError = error.toString().contains('-3');
-        if (!isSynthesisError || attempt == 2) rethrow;
-        _lastEngineEvent =
-            'Google TTS در تلاش ${attempt + 1} خطای -3 داد؛ بازیابی و تلاش مجدد';
-        await _tts.stop();
-        await Future<void>.delayed(
-          Duration(milliseconds: 700 * (attempt + 1)),
-        );
-        // Force a service rebind even if getDefaultEngine still reports Google.
-        final rebindResult = await _tts.setEngine(googleEngine);
-        if (rebindResult == -1) {
-          throw Exception('بازیابی اتصال موتور Google TTS ناموفق بود.');
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 1200));
-        final reboundEngine = await _tts.getDefaultEngine;
-        if (reboundEngine?.toString() != googleEngine) {
-          throw Exception('پس از بازیابی، موتور Google TTS فعال نشد.');
-        }
-        await configureGoogleVoice();
-      }
-    }
-    return false;
+    // Google is the final fallback. Do not retry -3 several times:
+    // each retry can delay the next response and the text path is already ready.
+    await speak(text);
+    return true;
   }
 
-  /// Runs the documented local -> Google -> Amir fallback order.
-  /// Exposed for deterministic tests without an Android TTS engine.
+  /// Probes local model files concurrently with a strict short timeout,
+  /// then attempts voices in the agreed order. Model loading/synthesis happens
+  /// only after the quick availability probe succeeds.
   @visibleForTesting
   static Future<String> runSpeechFallbackSequence({
-    required Future<void> Function() preferredLocal,
+    required Future<bool> Function(String voiceId) isLocalVoiceInstalled,
+    required Future<void> Function(String voiceId) speakLocalVoice,
     required Future<void> Function() google,
-    required Future<void> Function() amir,
     required void Function(String stage, Object error) onFailure,
   }) async {
-    try {
-      await preferredLocal();
-      return 'local';
-    } catch (error) {
-      onFailure('local', error);
+    const priority = <String>['ganji', 'amir', 'gyro'];
+    final installed = await Future.wait(priority.map((voiceId) async {
+      try {
+        return await isLocalVoiceInstalled(voiceId)
+            .timeout(const Duration(milliseconds: 250));
+      } catch (error) {
+        onFailure('probe:$voiceId', error);
+        return false;
+      }
+    }));
+
+    for (var i = 0; i < priority.length; i++) {
+      if (!installed[i]) continue;
+      final voiceId = priority[i];
+      try {
+        await speakLocalVoice(voiceId);
+        return voiceId;
+      } catch (error) {
+        onFailure(voiceId, error);
+      }
     }
+
     try {
       await google();
       return 'google';
     } catch (error) {
       onFailure('google', error);
     }
-    try {
-      await amir();
-      return 'amir';
-    } catch (error) {
-      onFailure('amir', error);
-    }
     return 'none';
   }
 
-  /// Ganji (the default local voice) first, on-device Google TTS second,
-  /// and the separately downloadable Amir voice as the final local fallback.
-  /// Text conversation remains available if all three speech paths fail.
+  /// Strict priority: Ganji -> Amir -> Gyro -> on-device Google TTS.
+  /// If every engine fails, return false immediately to preserve text chat.
   Future<bool> speakWithFallback(String text) async {
     if (text.trim().isEmpty) return true;
     final failures = <String>[];
     final result = await runSpeechFallbackSequence(
-      preferredLocal: () async {
-        if (!await _localVoices.isInstalled(_localVoices.selectedVoiceId)) {
-          throw Exception('مدل صدای محلی ${_localVoices.selectedVoiceName} نصب نیست.');
-        }
-        _ttsStatus = 'در حال گفتار آفلاین فارسی با صدای ${_localVoices.selectedVoiceName}';
-        await _localVoices.speak(text);
+      isLocalVoiceInstalled: _localVoices.isInstalled,
+      speakLocalVoice: (voiceId) async {
+        _ttsStatus = 'در حال گفتار آفلاین فارسی با صدای $voiceId';
+        await _localVoices.speakWithVoice(voiceId, text);
       },
       google: () async {
-        _ttsStatus = 'صدای محلی ناموفق بود؛ در حال انتقال به Google TTS';
+        _ttsStatus = 'سه مسیر محلی ناموفق یا نصب‌نشده‌اند؛ آخرین گزینه Google TTS';
         await initialize();
         await _speakWithGoogleTts(text);
-      },
-      amir: () async {
-        if (!await _localVoices.isInstalled('amir')) {
-          throw Exception('مدل صدای محلی Amir نصب نیست؛ برای استفاده باید یک‌بار دانلود شود.');
-        }
-        final previousVoice = _localVoices.selectedVoiceId;
-        try {
-          await _localVoices.selectVoice('amir');
-          _ttsStatus = 'Google TTS ناموفق بود؛ در حال استفاده از صدای محلی Amir';
-          await _localVoices.speak(text);
-        } finally {
-          if (previousVoice != 'amir') {
-            await _localVoices.selectVoice(previousVoice);
-          }
-        }
       },
       onFailure: (stage, error) {
         failures.add('$stage: $error');
@@ -335,21 +303,29 @@ class MichaelVoiceService {
     );
 
     switch (result) {
-      case 'local':
-        _ttsStatus = 'گفتار آفلاین با صدای ${_localVoices.selectedVoiceName} کامل شد';
-        _lastEngineEvent = 'پخش محلی Sherpa-ONNX تأیید شد';
-        return true;
-      case 'google':
-        _ttsStatus = 'پخش با موتور Google TTS موفق بود';
-        _lastEngineEvent = 'سوییچ از صدای محلی به Google TTS تأیید شد';
+      case 'ganji':
+        _engine = 'Ganji (محلی)';
+        _ttsStatus = 'گفتار آفلاین با صدای Ganji کامل شد';
+        _lastEngineEvent = 'پخش محلی Ganji تأیید شد';
         return true;
       case 'amir':
-        _ttsStatus = 'پخش با صدای محلی Amir موفق بود';
-        _lastEngineEvent = 'پس از شکست Ganji و Google، پخش Amir تأیید شد';
+        _engine = 'Amir (محلی)';
+        _ttsStatus = 'گفتار آفلاین با صدای Amir کامل شد';
+        _lastEngineEvent = 'پس از عدم موفقیت Ganji، پخش Amir تأیید شد';
+        return true;
+      case 'gyro':
+        _engine = 'Gyro (محلی)';
+        _ttsStatus = 'گفتار آفلاین با صدای Gyro کامل شد';
+        _lastEngineEvent = 'پس از عدم موفقیت Ganji و Amir، پخش Gyro تأیید شد';
+        return true;
+      case 'google':
+        _engine = 'Google Text-to-Speech';
+        _ttsStatus = 'پخش با موتور Google TTS موفق بود';
+        _lastEngineEvent = 'سه مسیر محلی ناموفق بودند؛ پخش Google TTS تأیید شد';
         return true;
       default:
-        _ttsStatus = 'صدای Ganji، Google TTS و Amir همگی ناموفق بودند؛ مکالمه متنی ادامه می‌یابد. ${failures.join(' ؛ ')}';
-        _lastEngineEvent = 'هر سه مسیر صدای محلی و Google TTS ناموفق شدند';
+        _ttsStatus = 'همه موتورهای صدا ناموفق‌اند؛ مکالمه متنی ادامه می‌یابد. ${failures.join(' ؛ ')}';
+        _lastEngineEvent = 'Ganji، Amir، Gyro و Google همگی ناموفق شدند؛ حالت متنی فعال است';
         return false;
     }
   }
