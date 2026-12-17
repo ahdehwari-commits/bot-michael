@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "org.michael.plugins.robofootball",
   "name": "روبو فوتبال",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "publisher": {
     "id": "org.michael.examples",
     "keyId": "robofootball-dev-2026"
@@ -66,6 +66,16 @@
           "وضعیت ربات فوتبال را بررسی کن",
           "ربات فوتبال وصل است؟",
           "وضعیت اتصال روبو فوتبال"
+        ]
+      },
+      {
+        "id": "simulation.start",
+        "skill": "robofootball.simulation.start",
+        "phrases": [
+          "شروع شبیه‌سازی",
+          "مسابقه مجازی را شروع کن",
+          "شروع بازی آزمایشی",
+          "شبیه‌ساز فوتبال را اجرا کن"
         ]
       }
     ],
