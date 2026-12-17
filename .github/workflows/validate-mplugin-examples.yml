@@ -2,7 +2,7 @@ name: Validate Michael plugin examples
 
 on:
   push:
-    branches: [michael-integrated-plugin-platform-20261214]
+    branches: [michael-integrated-plugin-platform-20261214, michael-universal-android-runtime-20261217]
     paths:
       - "examples/plugins/**"
       - "tools/package-mplugin.mjs"
