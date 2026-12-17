@@ -1,0 +1,62 @@
+# Michael Control Center and Hardware Profiles
+
+## Runtime policy
+
+The mobile host now has a versioned MichaelRuntimePolicy persisted in
+SharedPreferences. It contains ordered preferences for:
+
+- chat LLM: local, cloud, text
+- TTS: Android Google, Ganji, Amir, Gyro, Makrani Sherpa, cloud, text
+- ASR: Android, Sherpa-ONNX, cloud, text
+- cloud permission and strict-offline mode
+- maximum simultaneous heavy engines (1 or 2)
+
+The Control Center is reachable from the main app bar. It saves settings on
+this device without changing the APK. TTS playback in the main conversation
+reads the policy on each response and attempts the configured engines in
+order. Missing models are skipped; cloud TTS is only attempted when both
+allowCloud is true and strictOffline is false. Language-coach sessions and
+the existing Offline Policy lock continue to use the local-only path.
+
+Important current boundary: LLM and ASR priorities are persisted and exposed
+in the UI, but the current app does not yet have a registered local LLM runtime
+or a unified ASR engine registry. Therefore those two priority lists are not
+yet connected to execution. The existing chat client still uses its configured
+HTTP chat endpoint. Do not interpret a saved preference as proof that a model
+or provider is installed or active.
+
+## Hardware profile contract
+
+MichaelHardwareProfile is a declarative, bounded JSON description. It may
+declare:
+
+- stable device/profile identity and hardware revision
+- transport (ble, usb_serial, local_wifi, host)
+- driver ID, protocol ID/version and minimum host API
+- named capabilities
+- actuator IDs, kinds, units, numeric bounds and command names
+
+Profiles contain no executable code. They cannot load native libraries, call
+platform channels, grant OS permissions, or bypass user consent. The
+MichaelHardwareDriverRegistry resolves a profile only when the host has
+explicitly registered the matching driver ID and protocol version.
+
+An example for the existing Michael ESP32 BLE protocol is in
+examples/hardware/esp32-michael-robot.v1.json.
+
+A plugin can carry a profile and request the capabilities already exposed by
+the host. A new hardware type that needs an unknown transport, native driver,
+new Android permission, or new platform API still needs that missing host
+capability implemented. The architecture deliberately reports this as a
+missing driver rather than pretending any JSON profile can control arbitrary
+electronics.
+
+## Resource and safety rules
+
+- Keep one heavy engine active by default.
+- Load model/voice packages only on demand.
+- Keep model weights separate from the host APK.
+- Hardware commands must pass through a registered driver and the host's
+  safety checks; profiles do not directly execute motor commands.
+- Firmware watchdog and physical emergency stop remain independent of the
+  phone, plugin runtime, and language model.
