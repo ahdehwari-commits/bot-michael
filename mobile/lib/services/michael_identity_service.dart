@@ -125,16 +125,24 @@ class MichaelIdentityStore {
     if (cached != null) return cached;
     final prefs = await _preferences;
     final encoded = prefs.getString(storageKey);
-    if (encoded == null) {\n      final fallback = MichaelIdentityProfile.defaults();\n      _cached = fallback;\n      return fallback;\n    }
+    if (encoded == null) {
+      final fallback = MichaelIdentityProfile.defaults();
+      _cached = fallback;
+      return fallback;
+    }
     try {
       final decoded = jsonDecode(encoded);
       if (decoded is! Map<String, dynamic>) {
         throw const FormatException('پروفایل هویت باید یک شیء JSON باشد.');
       }
-      final profile = MichaelIdentityProfile.fromJson(decoded);\n      _cached = profile;\n      return profile;
+      final profile = MichaelIdentityProfile.fromJson(decoded);
+      _cached = profile;
+      return profile;
     } catch (_) {
       // Invalid persisted persona fails back to the safe built-in identity.
-      final fallback = MichaelIdentityProfile.defaults();\n      _cached = fallback;\n      return fallback;
+      final fallback = MichaelIdentityProfile.defaults();
+      _cached = fallback;
+      return fallback;
     }
   }
 
