@@ -332,12 +332,12 @@ class MichaelPluginPlatform {
 
   Future<void> _registerPluginHardwareProfile(MichaelManagedPlugin plugin) async {
     if (!plugin.enabled || hardwareHost == null) return;
-    final profileFile = File('\${plugin.directory.path}/hardware-profile.json');
+    final profileFile = File('${plugin.directory.path}/hardware-profile.json');
     if (!await profileFile.exists()) return;
     if (await profileFile.length() > 64 * 1024) {
       throw const FormatException('Hardware profile افزونه بیش از حد بزرگ است.');
     }
-    final checksumsFile = File('\${plugin.directory.path}/checksums.json');
+    final checksumsFile = File('${plugin.directory.path}/checksums.json');
     if (!await checksumsFile.exists()) {
       throw const FormatException('فهرست checksum افزونه وجود ندارد.');
     }
@@ -367,7 +367,7 @@ class MichaelPluginPlatform {
 
   Future<void> _unregisterPluginHardwareProfile(MichaelManagedPlugin plugin) async {
     if (hardwareHost == null) return;
-    final profileFile = File('\${plugin.directory.path}/hardware-profile.json');
+    final profileFile = File('${plugin.directory.path}/hardware-profile.json');
     if (!await profileFile.exists() || await profileFile.length() > 64 * 1024) return;
     try {
       final profile = MichaelHardwareProfile.decode(await profileFile.readAsString());
