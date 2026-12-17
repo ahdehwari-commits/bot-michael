@@ -1605,6 +1605,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                     controller: _message,
                     focusNode: _messageFocusNode,
                     scrollPadding: const EdgeInsets.only(bottom: 140),
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.start,
                     minLines: 1,
                     maxLines: 4,
                     textInputAction: TextInputAction.send,
