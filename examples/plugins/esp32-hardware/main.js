@@ -35,6 +35,33 @@ function onCommand(input) {
       [{ capability: "robot.motion.request", operation: "emergencyStop", arguments: {} }]
     );
   }
+  const motion = {
+    "esp32.forward": { left: 20, right: 20, label: "حرکت آرام به جلو" },
+    "esp32.reverse": { left: -20, right: -20, label: "حرکت آرام به عقب" },
+    "esp32.left": { left: -18, right: 18, label: "چرخش آرام به چپ" },
+    "esp32.right": { left: 18, right: -18, label: "چرخش آرام به راست" }
+  };
+  if (motion[id]) {
+    const command = motion[id];
+    return response(
+      command.label + "؛ فقط پس از تأیید telemetry و نگاشت سخت‌افزار اجرا می‌شود.",
+      [{
+        capability: "robot.motion.request",
+        operation: "drive",
+        arguments: { left: command.left, right: command.right }
+      }]
+    );
+  }
+  if (id === "esp32.arm-up" || id === "esp32.arm-down") {
+    return response(
+      "فرمان محدود بازو به ESP32 ارسال می‌شود.",
+      [{
+        capability: "robot.motion.request",
+        operation: "arm",
+        arguments: { speed: id === "esp32.arm-up" ? 15 : -15 }
+      }]
+    );
+  }
   return response("فرمان سخت‌افزاری شناخته نشد.", []);
 }
 
