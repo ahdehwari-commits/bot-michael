@@ -812,9 +812,29 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     });
     try {
       final offlineBalochi = _offlineBalochiRecording;
-      final text = offlineBalochi
-          ? await _continuousVoice.stopOfflineBalochiListening()
-          : await _voice.stopAndTranscribe();
+      final speechPolicy = await MichaelRuntimePolicyStore().load();
+      final cloudAsrPosition = speechPolicy.asrPriority.indexOf('cloud');
+      final textPosition = speechPolicy.asrPriority.indexOf('text');
+      final cloudAsrAllowed = speechPolicy.allowCloud &&
+          !speechPolicy.strictOffline &&
+          cloudAsrPosition >= 0 &&
+          (textPosition < 0 || cloudAsrPosition < textPosition);
+      final String text;
+      if (offlineBalochi) {
+        text = await _continuousVoice.stopOfflineBalochiListening();
+      } else if (cloudAsrAllowed) {
+        text = await _voice.stopAndTranscribe();
+      } else {
+        // Do not upload the recorded audio when cloud ASR is not explicitly
+        // permitted or is below the text fallback in the user's priority list.
+        await _voice.cancelListening();
+        _offlineBalochiRecording = false;
+        if (mounted) {
+          setState(() => _status =
+              'موتور تبدیل صدای محلی برای ضبط دستی هنوز متصل نیست؛ فایل صوتی ارسال نشد. برای گفتار آفلاین از حالت شنیدن مایکل یا تایپ استفاده کن.');
+        }
+        return;
+      }
       _offlineBalochiRecording = false;
       if (!mounted) return;
       setState(() => _transcript = text);
