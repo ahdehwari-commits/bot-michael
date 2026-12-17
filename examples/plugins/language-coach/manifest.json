@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "org.michael.plugins.languagecoach",
   "name": "مربی آموزش زبان",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": {
     "id": "org.michael.examples",
     "keyId": "local-dev-2026"
@@ -21,7 +21,7 @@
   ],
   "platforms": {
     "android": {
-      "support": "partial"
+      "support": "offline-input-when-device-language-pack-is-available"
     },
     "web": {
       "support": "partial"
@@ -121,7 +121,8 @@
               "درس‌های مرحله‌ای بر پایه CEFR",
               "مکالمه و اصلاح خطا با توضیح فارسی",
               "فلش‌کارت و مرور فاصله‌دار SM-2",
-              "تمرین شنیداری و نوشتاری با کمک موتور میزبان"
+              "تمرین شنیداری و نوشتاری با کمک موتور میزبان",
+              "آموزش بلوچی با ورودی گفتار فقط در صورت وجود بسته تشخیص آفلاین روی دستگاه"
             ]
           },
           {
