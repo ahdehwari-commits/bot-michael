@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'michael_gguf_metadata.dart';
+
 /// Model formats are detected independently from execution backends.
 /// A checkpoint file is not considered runnable merely because it is found.
 enum MichaelModelFormat { gguf, onnx, safetensors, pytorch, unknown }
@@ -122,6 +124,17 @@ class MichaelModelCatalog {
           }
         }
       }
+      if (format == MichaelModelFormat.gguf && modelType == null && architectures.isEmpty) {
+        try {
+          final metadata = await MichaelGgufMetadata.read(entity);
+          modelType = metadata.architecture;
+          if (metadata.architecture != null) architectures.add(metadata.architecture!);
+        } on FormatException {
+          // A damaged or unsupported GGUF remains listed as an unclassified file.
+        } on FileSystemException {
+          // Ignore inaccessible model file.
+        }
+      }
     }
     if (formats.isEmpty) return null;
     return _buildDescriptor(
@@ -140,12 +153,23 @@ class MichaelModelCatalog {
     final format = _formatFor(file.path);
     if (format == MichaelModelFormat.unknown) return null;
     final length = await file.length();
+    String? modelType;
+    List<String> architectures = const [];
+    if (format == MichaelModelFormat.gguf) {
+      try {
+        final metadata = await MichaelGgufMetadata.read(file);
+        modelType = metadata.architecture;
+        if (metadata.architecture != null) architectures = [metadata.architecture!];
+      } on FormatException {
+        // Keep malformed GGUF visible but unclassified.
+      }
+    }
     return _buildDescriptor(
       id: _basename(file.path),
       path: file.path,
       formats: {format},
-      architectures: const [],
-      modelType: null,
+      architectures: architectures,
+      modelType: modelType,
       encoderDecoder: null,
       fileCount: 1,
       totalBytes: length,
