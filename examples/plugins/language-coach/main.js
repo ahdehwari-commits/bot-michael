@@ -178,7 +178,7 @@ function onHomeAction(input) {
 }
 function onContext(input) {
   const message=String(input?.message||"");
-  const topics=["آموزش زبان","یادگیری زبان","انگلیسی","عربی","فرانسوی","آلمانی","اسپانیایی","ترکی","بلوچی","مکالمه","گرامر","واژگان","تلفظ","درس زبان","فلش کارت","تعیین سطح"];
+  const topics=["آموزش زبان","یادگیری زبان","انگلیسی","عربی","فرانسوی","آلمانی","اسپانیایی","ترکی","بلوچی","مکالمه","گرامر","واژگان","تلفظ","درس زبان","درس امروز","درس جدید زبان","ادامه آموزش زبان","آموزش انگلیسی","تمرین زبان","زبان مقصد","یادگیری انگلیسی","لغات امروز","مرور لغات","فلش کارت","فلش‌کارت","تعیین سطح","آزمون تعیین سطح"];
   if (!topics.some(topic=>message.includes(topic))) return null;
   return {context:JSON.stringify({
     role:"You are Michael's patient, evidence-informed language teacher.",
