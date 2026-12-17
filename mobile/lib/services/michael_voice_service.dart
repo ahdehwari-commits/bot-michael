@@ -265,6 +265,39 @@ class MichaelVoiceService {
     return false;
   }
 
+  Future<void> _speakWithGoogleOfflineVoice(String text) async {
+    const engineId = 'com.google.android.tts';
+    final engines = await _tts.getEngines;
+    if (engines is! List ||
+        !engines.any((engine) => engine.toString() == engineId)) {
+      throw StateError('موتور Google Android TTS نصب نیست.');
+    }
+    if ((await _tts.getDefaultEngine)?.toString() != engineId) {
+      final result = await _tts.setEngine(engineId);
+      if (result == -1) throw StateError('فعال‌سازی Google Android TTS ناموفق بود.');
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+    }
+    final voices = await _tts.getVoices;
+    if (voices is! List) {
+      throw StateError('فهرست صداهای آفلاین Google قابل بررسی نیست.');
+    }
+    Map<String, dynamic>? offlinePersian;
+    for (final item in voices) {
+      if (item is! Map) continue;
+      final locale = (item['locale'] ?? '').toString().toLowerCase().replaceAll('_', '-');
+      final networkRequired = item['network_required'] ?? item['networkRequired'];
+      if ((locale == 'fa-ir' || locale == 'fa') && networkRequired == false) {
+        offlinePersian = Map<String, dynamic>.from(item);
+        break;
+      }
+    }
+    if (offlinePersian == null) {
+      throw StateError('صدای فارسی آفلاین Google روی دستگاه نصب نیست؛ برای حفظ آفلاین بودن از آن عبور کردم.');
+    }
+    await _tts.setVoice(offlinePersian);
+    await _speakWithGoogleTts(text);
+  }
+
   /// Strictly local TTS for offline learning sessions. This deliberately
   /// skips Android Google TTS because its voice data may need network access.
   Future<bool> speakOfflineOnly(String text) async {
@@ -406,9 +439,13 @@ class MichaelVoiceService {
         try {
           switch (engine) {
             case 'android_google':
-              if (localOnly) throw StateError('موتور سیستم در نشست آفلاین سخت‌گیرانه مجاز نیست.');
-              await initialize();
-              await _speakWithGoogleTts(text);
+              if (localOnly) {
+                await initialize();
+                await _speakWithGoogleOfflineVoice(text);
+              } else {
+                await initialize();
+                await _speakWithGoogleTts(text);
+              }
               _ttsStatus = 'گفتار با Google Android TTS موفق بود';
               _lastEngineEvent = 'انتخاب موتور براساس اولویت تنظیم‌شده';
               return true;
