@@ -396,6 +396,7 @@ class MichaelVoiceService {
     String text, {
     required List<String> priority,
     required bool allowCloud,
+    bool localOnly = false,
   }) async {
     if (text.trim().isEmpty) return true;
     final previousVoice = _localVoices.selectedVoiceId;
@@ -405,6 +406,7 @@ class MichaelVoiceService {
         try {
           switch (engine) {
             case 'android_google':
+              if (localOnly) throw StateError('موتور سیستم در نشست آفلاین سخت‌گیرانه مجاز نیست.');
               await initialize();
               await _speakWithGoogleTts(text);
               _ttsStatus = 'گفتار با Google Android TTS موفق بود';
@@ -426,7 +428,7 @@ class MichaelVoiceService {
             case 'balochi_sherpa':
               throw StateError('مدل گفتار مکرانی هنوز نصب و اعتبارسنجی نشده است.');
             case 'cloud':
-              if (!allowCloud) {
+              if (localOnly || !allowCloud) {
                 throw StateError('موتور ابری طبق سیاست فعلی غیرفعال است.');
               }
               await _speakCloud(text);
