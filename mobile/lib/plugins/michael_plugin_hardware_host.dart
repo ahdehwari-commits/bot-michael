@@ -496,7 +496,7 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
   bool supportsOperation(String capabilityId, String operation) => switch (capabilityId) {
         'bluetooth.connect' => const {'connect', 'disconnect', 'status', 'telemetry'}.contains(operation),
         'bluetooth.scan' => operation == 'status',
-        'robot.motion.request' => const {'drive', 'arm'}.contains(operation),
+        'robot.motion.request' => const {'drive', 'arm', 'stop'}.contains(operation),
         _ => false,
       };
 
@@ -565,6 +565,10 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
         throw StateError('Robot motion requests are rate limited by the host.');
       }
       _lastRobotCommandAt = now;
+    }
+    if (capabilityId == 'robot.motion.request' && operation == 'stop') {
+      await transport.sendStop();
+      return <String, dynamic>{'accepted': true, 'mode': 'stop'};
     }
     if (capabilityId == 'robot.motion.request' && operation == 'drive') {
       final left = arguments['left'];
