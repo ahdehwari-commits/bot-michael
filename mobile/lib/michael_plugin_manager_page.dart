@@ -24,6 +24,7 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
   String _status = 'بسته افزونه با پسوند .mplugin را انتخاب کن.';
   bool _busy = false;
   String _publisherFingerprint = '';
+  String _packageReview = '';
 
   Uint8List _decodePublicKey(String value) {
     final normalized = value.trim().replaceAll(RegExp(r'\\s+'), '');
@@ -55,6 +56,30 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
     } catch (_) {
       if (mounted) setState(() => _publisherFingerprint = '');
     }
+  }
+
+  String _buildPackageReview(dynamic manifest) {
+    final requiredHardware = manifest.hardware.requiredCapabilities.toList()..sort();
+    final optionalHardware = manifest.hardware.optionalCapabilities.toList()..sort();
+    final platforms = manifest.platforms.entries
+        .map((entry) => '${entry.key}: ${entry.value.name}')
+        .join('، ');
+    final commands = manifest.commands
+        .map((command) => '${command.id}: ${command.phrases.join(' / ')}')
+        .join('\n');
+    return [
+      'بازبینی پیش از نصب',
+      'نام: ${manifest.name} · نسخه: ${manifest.version}',
+      'ناشر: ${manifest.publisherId} · شناسه کلید: ${manifest.publisherKeyId}',
+      'حداقل نسخه مایکل: ${manifest.minHostVersion}${manifest.maxHostVersion == null ? ' به بالا' : ' تا ${manifest.maxHostVersion}'}',
+      'حداقل Host API: ${manifest.minHostApi}${manifest.maxHostApi == null ? ' به بالا' : ' تا ${manifest.maxHostApi}'}',
+      'پلتفرم‌ها: ${platforms.isEmpty ? 'اعلام نشده' : platforms}',
+      'مجوزهای اعلام‌شده: ${manifest.permissions.isEmpty ? 'هیچ‌کدام' : manifest.permissions.join('، ')}',
+      'سخت‌افزار ضروری: ${requiredHardware.isEmpty ? 'ندارد' : requiredHardware.join('، ')}',
+      'سخت‌افزار اختیاری: ${optionalHardware.isEmpty ? 'ندارد' : optionalHardware.join('، ')}',
+      'فرمان‌های افزونه:\n${commands.isEmpty ? 'ندارد' : commands}',
+      'توجه: اعلام مجوز به معنی اعطای دسترسی نیست؛ دسترسی واقعی سخت‌افزار هنگام استفاده و با تأیید جداگانه درخواست می‌شود.',
+    ].join('\n');
   }
 
   Future<void> _pickPackage() async {
@@ -156,6 +181,7 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
       setState(() {
         _packageBytes = null;
         _packageName = null;
+        _packageReview = '';
         _keyFileName = null;
         _publicKey.clear();
         _publisherFingerprint = '';
@@ -236,6 +262,14 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
                         SelectableText(
                           _publisherFingerprint,
                           style: const TextStyle(fontSize: 11),
+                        ),
+                      ],
+                      if (_packageReview.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        const Divider(),
+                        SelectableText(
+                          _packageReview,
+                          style: const TextStyle(fontSize: 12, height: 1.55),
                         ),
                       ],
                       const SizedBox(height: 10),
