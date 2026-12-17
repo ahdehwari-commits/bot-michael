@@ -49,8 +49,6 @@ class MichaelVoiceService {
 
   Future<void> _configureSpeech() async {
     try {
-      // Load the persisted local voice before the first fallback decision.
-      await _localVoices.initialize();
       if (Platform.isAndroid) {
         await _tts.awaitSpeakCompletion(false);
       } else if (Platform.isIOS) {
@@ -177,16 +175,6 @@ class MichaelVoiceService {
     await completed;
   }
 
-  static bool isUnsupportedLanguageResult(Object? result) {
-    if (result is num) return result < 0;
-    if (result is bool) return !result;
-    final normalized = result?.toString().trim().toLowerCase();
-    return normalized == '-1' ||
-        normalized == 'false' ||
-        normalized == 'unsupported' ||
-        normalized == 'not supported';
-  }
-
   /// Offline Ganji/Amir is primary. If it fails, explicitly switch to
   /// Google's on-device Android TTS engine; do not silently use cloud speech.
   Future<bool> _speakWithGoogleTts(String text) async {
@@ -219,8 +207,7 @@ class MichaelVoiceService {
       final language = await _tts.setLanguage('fa-IR');
       _languageResult =
           'Google TTS؛ isLanguageAvailable=$languageAvailability ؛ setLanguage=$language';
-      if (isUnsupportedLanguageResult(languageAvailability) ||
-          isUnsupportedLanguageResult(language)) {
+      if (languageAvailability < 0 || language < 0) {
         throw Exception('زبان فارسی در موتور Google TTS آماده یا پشتیبانی نمی‌شود: $_languageResult');
       }
       await _tts.setSpeechRate(0.46);
@@ -262,51 +249,32 @@ class MichaelVoiceService {
     return false;
   }
 
-  /// Selects the speech engine independently from the user's preferred voice.
-  /// Sherpa-ONNX/Piper is the offline engine and always uses the saved voice
-  /// (Ganji, Amir, or Gyro). If local synthesis fails, Google Android TTS is
-  /// tried as an engine fallback. Engine fallback must never rewrite the
-  /// user's selected local voice.
+  /// Local Persian voice first; Google TTS is the explicit device fallback.
+  /// If both fail, keep the text conversation alive without cloud audio.
   Future<bool> speakWithFallback(String text) async {
     if (text.trim().isEmpty) return true;
-    await initialize();
-
-    Object? localError;
-    final preferredVoiceId = _localVoices.selectedVoiceId;
-    final preferredVoiceName = _localVoices.selectedVoiceName;
-
     try {
-      if (!await _localVoices.isInstalled(preferredVoiceId)) {
-        throw Exception(
-          'مدل صدای انتخاب‌شده $preferredVoiceName نصب نیست؛ '
-          'برای استفاده از موتور محلی، همین صدا را نصب کن.',
-        );
+      if (!await _localVoices.isInstalled(_localVoices.selectedVoiceId)) {
+        throw Exception('مدل صدای محلی ${_localVoices.selectedVoiceName} نصب نیست.');
       }
-      _engine = 'Sherpa-ONNX/Piper (آفلاین) · صدای $preferredVoiceName';
-      _ttsStatus = 'موتور محلی Sherpa-ONNX/Piper با صدای انتخاب‌شده $preferredVoiceName';
+      _ttsStatus = 'در حال گفتار آفلاین فارسی با صدای ${_localVoices.selectedVoiceName}';
       await _localVoices.speak(text);
-      _ttsStatus = 'گفتار آفلاین با موتور محلی و صدای $preferredVoiceName کامل شد';
-      _lastEngineEvent = 'پخش محلی Sherpa-ONNX با صدای انتخاب‌شده تأیید شد';
+      _ttsStatus = 'گفتار آفلاین با صدای ${_localVoices.selectedVoiceName} کامل شد';
+      _lastEngineEvent = 'پخش محلی Sherpa-ONNX تأیید شد';
       return true;
-    } catch (error) {
-      localError = error;
-      _ttsStatus = 'موتور محلی با صدای انتخاب‌شده ناموفق بود؛ در حال تغییر موتور به Google TTS: $error';
-    }
-
-    try {
-      // Google is an engine fallback, not a voice replacement. Android keeps
-      // its own Google voice selection; Michael never changes the local voice.
-      await _speakWithGoogleTts(text);
-      _engine = 'Google Text-to-Speech (صدای تنظیم‌شده در Android)';
-      _ttsStatus = 'پخش با موتور Google TTS موفق بود؛ Google از صدای تنظیم‌شده در Android استفاده کرد و صدای محلی انتخاب‌شده $preferredVoiceName بدون تغییر ماند';
-      _lastEngineEvent = 'تغییر موتور از Sherpa-ONNX/Piper به Google TTS تأیید شد؛ ترجیح صدای محلی حفظ شد';
-      return true;
-    } catch (googleError) {
-      _engine = 'ناموفق · موتور محلی و Google TTS';
-      _ttsStatus =
-          'موتور محلی و Google TTS ناموفق بودند. صدای انتخاب‌شده: $preferredVoiceName؛ خطای محلی: $localError ؛ خطای Google: $googleError';
-      _lastEngineEvent = 'تمام موتورهای گفتار در دسترس ناموفق شدند؛ ترجیح صدای کاربر حفظ شد';
-      return false;
+    } catch (localError) {
+      _ttsStatus = 'صدای محلی ناموفق بود؛ در حال انتقال به Google TTS: $localError';
+      try {
+        await initialize();
+        await _speakWithGoogleTts(text);
+        _ttsStatus = 'پخش با موتور Google TTS موفق بود';
+        _lastEngineEvent = 'سوییچ از صدای محلی به Google TTS تأیید شد';
+        return true;
+      } catch (googleError) {
+        _ttsStatus = 'صدای محلی و Google TTS هر دو ناموفق بودند؛ مکالمه متنی ادامه می‌یابد. خطای محلی: $localError ؛ خطای Google: $googleError';
+        _lastEngineEvent = 'هر دو مسیر صدای محلی و Google TTS ناموفق شدند';
+        return false;
+      }
     }
   }
 
