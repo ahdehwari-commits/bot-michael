@@ -349,3 +349,19 @@ Head آخرین گزارش قبلی: a21aa595a9be52e97ff4167a72876a329ddb2573؛ 
 
 ---
 **قاعده تغییر این سند:** هر قابلیت جدید باید با وضعیت دقیق، فایل/کلاس مرتبط، آزمون لازم و وابستگی‌های واقعی به همین فهرست افزوده شود. پیش از درخواست نصب APK باید ثابت شود قابلیت از API/host موجود قابل ارائه نیست.
+
+
+## 20. پیاده‌سازی معماری در ادامه توسعه (2026-12-17)
+
+در ادامه سند مادر، این فایل‌ها به شاخه اضافه شده‌اند:
+
+- mobile/lib/services/michael_runtime_policy.dart: سیاست نسخه‌بندی‌شده و ذخیره‌شونده اولویت موتورهای LLM/TTS/ASR، اجازه cloud، حالت آفلاین گفتار و سقف موتورهای سنگین.
+- mobile/lib/michael_control_center_page.dart: رابط مرکز کنترل با جابه‌جایی drag-and-drop اولویت‌ها، کلید آفلاین/ابری و محدودیت موتورهای هم‌زمان.
+- mobile/lib/main.dart: دسترسی مرکز کنترل از نوار اصلی؛ مکالمه اصلی سیاست TTS را هنگام هر پاسخ می‌خواند.
+- mobile/lib/services/michael_voice_service.dart: dispatch گفتار بر اساس ترتیب ذخیره‌شده؛ cloud TTS فقط با اجازه صریح؛ در حالت آفلاین Google فقط وقتی انتخاب می‌شود که صدای فارسی نصب‌شده network-required نباشد. مدل مکرانی هنوز unavailable است و به مسیر فارسی فرستاده نمی‌شود.
+- mobile/lib/plugins/michael_hardware_profile.dart: قرارداد JSON توصیفی سخت‌افزار، عملگرها و registry تطبیق driver/protocol.
+- examples/hardware/esp32-michael-robot.v1.json: نمونه پروفایل ESP32 BLE.
+- docs/CONTROL_CENTER_AND_HARDWARE_PROFILES.md: مرزهای واقعی پیاده‌سازی.
+- mobile/test/michael_runtime_hardware_architecture_test.dart: تست‌های policy و hardware profile نوشته شده‌اند؛ هنوز در این محیط اجرا نشده‌اند.
+
+**محدودیت‌های صریح فعلی:** اولویت‌های LLM و ASR فعلاً ذخیره می‌شوند اما به dispatcher واقعی متصل نیستند؛ چت فعلی همچنان از endpoint HTTP استفاده می‌کند. کلید آفلاین سخت‌گیرانه در این مرحله مسیر TTS را کنترل می‌کند، نه تمام درخواست‌های شبکه برنامه. پروفایل سخت‌افزار JSON به‌تنهایی driver جدید Native نمی‌سازد؛ registry فقط driver ثبت‌شده در میزبان را resolve می‌کند. اجرای Dart/Flutter، تست دستگاه و تست برد ESP32 هنوز انجام نشده است.
