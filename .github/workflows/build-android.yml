@@ -3,12 +3,12 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214]
+    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, diagnose-android-javac-classpath-20261214]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
   pull_request:
-    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213]
+    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android.yml"
@@ -360,6 +360,75 @@ jobs:
               root_gradle.write_text(content.rstrip() + "\n" + block)
           print(f"Aligned Android plugin compile SDK to API 36 in {root_gradle}")
           PY
+
+      - name: Diagnose Android plugin Java compile classpath
+        working-directory: mobile/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/michael-javac-classpath.init.gradle" <<'GRADLE'
+          gradle.projectsEvaluated {
+              def target = rootProject.findProject(":flutter_secure_storage")
+              if (target == null) {
+                  println("MICHAEL_DIAG_PLUGIN_PROJECT=MISSING")
+              } else {
+                  println("MICHAEL_DIAG_PLUGIN_PROJECT=" + target.path)
+                  def android = target.extensions.findByName("android")
+                  if (android != null) {
+                      println("MICHAEL_DIAG_PLUGIN_COMPILE_SDK=" + android.compileSdkVersion)
+                      try {
+                          println("MICHAEL_DIAG_PLUGIN_BOOTCLASSPATH=" + android.bootClasspath)
+                      } catch (Throwable error) {
+                          println("MICHAEL_DIAG_PLUGIN_BOOTCLASSPATH_ERROR=" + error.class.name + ": " + error.message)
+                      }
+                  } else {
+                      println("MICHAEL_DIAG_PLUGIN_ANDROID_EXTENSION=MISSING")
+                  }
+              }
+
+              rootProject.allprojects.each { project ->
+                  project.plugins.each { plugin ->
+                      def className = plugin.class.name
+                      if (className.contains("com.android.build") ||
+                          className.contains("org.jetbrains.kotlin")) {
+                          def location = plugin.class.protectionDomain?.codeSource?.location
+                          println("MICHAEL_DIAG_PLUGIN_CLASS=" + project.path + "|" + className + "|" + location)
+                      }
+                  }
+              }
+
+              if (target != null) {
+                  target.tasks.withType(org.gradle.api.tasks.compile.JavaCompile)
+                      .matching { it.name == "compileDebugJavaWithJavac" }
+                      .configureEach {
+                          doFirst {
+                              println("MICHAEL_DIAG_JAVAC_TASK=" + path)
+                              println("MICHAEL_DIAG_JAVAC_SOURCE=" + sourceCompatibility)
+                              println("MICHAEL_DIAG_JAVAC_TARGET=" + targetCompatibility)
+                              def entries = classpath.files.collect { it.absolutePath }.sort()
+                              entries.each { println("MICHAEL_DIAG_JAVAC_CLASSPATH=" + it) }
+                              def androidJars = entries.findAll { it.endsWith("/android.jar") }
+                              println("MICHAEL_DIAG_ANDROID_JAR_COUNT=" + androidJars.size())
+                              androidJars.each { println("MICHAEL_DIAG_ANDROID_JAR=" + it) }
+                              try {
+                                  println("MICHAEL_DIAG_BOOTSTRAP_CLASSPATH=" + options.bootstrapClasspath?.asPath)
+                              } catch (Throwable error) {
+                                  println("MICHAEL_DIAG_BOOTSTRAP_ERROR=" + error.message)
+                              }
+                          }
+                      }
+              }
+          }
+          GRADLE
+
+          set +e
+          ./gradlew -I "$RUNNER_TEMP/michael-javac-classpath.init.gradle" \
+            :flutter_secure_storage:compileDebugJavaWithJavac \
+            --no-daemon --console=plain 2>&1 | tee "$RUNNER_TEMP/michael-javac-classpath.log"
+          DIAG_STATUS=${PIPESTATUS[0]}
+          set -e
+          echo "Michael Java classpath diagnostic Gradle exit code: ${DIAG_STATUS}"
+          echo "Diagnostic output is printed above; the normal APK build remains the authoritative pass/fail step."
 
       - name: Build compact ARM64 debug APK for Galaxy A55
         working-directory: mobile
