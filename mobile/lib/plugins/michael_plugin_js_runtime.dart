@@ -153,10 +153,14 @@ class MichaelPluginJsRuntime {
       });
 
   Map<String, dynamic>? invokeHardwareResult(
-    List<Map<String, dynamic>> results,
-  ) =>
+    List<Map<String, dynamic>> results, {
+    Map<String, dynamic> context = const <String, dynamic>{},
+  }) =>
       _invoke('onHardwareResult', {
-        'context': <String, dynamic>{'hardwareResults': results},
+        'context': <String, dynamic>{
+          ...context,
+          'hardwareResults': results,
+        },
       });
 
   Map<String, dynamic>? _invoke(
