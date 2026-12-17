@@ -42,6 +42,7 @@
     ],
     "useCases": {
       "bluetooth.connect": "اتصال BLE به کنترلر ESP32 ربات Michael",
+      "bluetooth.scan": "پیدا کردن کنترلر BLE مایکل در محدوده گوشی",
       "robot.motion.request": "ارسال فرمان توقف اضطراری یا فرمان حرکتی تأییدشده به ربات"
     }
   },
