@@ -129,6 +129,11 @@ class MichaelPluginHardwareHost {
   MichaelHardwareProfile? hardwareProfile(String profileId) =>
       _hardwareProfiles[profileId];
 
+  void unregisterHardwareProfile(String profileId) {
+    _hardwareProfiles.remove(profileId);
+  }
+
+
 
   Future<List<Map<String, dynamic>>> executeRequests({
     required MichaelPluginManifest manifest,
