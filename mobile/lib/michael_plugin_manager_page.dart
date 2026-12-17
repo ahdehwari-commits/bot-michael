@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import 'plugins/michael_plugin_manifest.dart';
 import 'plugins/michael_plugin_platform.dart';
 
 class MichaelPluginManagerPage extends StatefulWidget {
@@ -58,7 +59,7 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
     }
   }
 
-  String _buildPackageReview(dynamic manifest) {
+  String _buildPackageReview(MichaelPluginManifest manifest) {
     final requiredHardware = manifest.hardware.requiredCapabilities.toList()..sort();
     final optionalHardware = manifest.hardware.optionalCapabilities.toList()..sort();
     final platforms = manifest.platforms.entries
