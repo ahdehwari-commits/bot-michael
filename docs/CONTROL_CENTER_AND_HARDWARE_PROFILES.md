@@ -14,7 +14,9 @@ SharedPreferences. It contains ordered preferences for:
 The Control Center is reachable from the main app bar. It saves settings on
 this device without changing the APK. TTS playback in the main conversation
 reads the policy on each response and attempts the configured engines in
-order. Missing models are skipped; cloud TTS is only attempted when both
+order. Strict-offline speech checks that a Google Persian voice is marked as
+not network-required before using it; otherwise it skips that engine. The
+Makrani Sherpa entry is currently a not-installed placeholder. Missing models are skipped; cloud TTS is only attempted when both
 allowCloud is true and strictOffline is false. Language-coach sessions and
 the existing Offline Policy lock continue to use the local-only path.
 
@@ -22,8 +24,9 @@ Important current boundary: LLM and ASR priorities are persisted and exposed
 in the UI, but the current app does not yet have a registered local LLM runtime
 or a unified ASR engine registry. Therefore those two priority lists are not
 yet connected to execution. The existing chat client still uses its configured
-HTTP chat endpoint. Do not interpret a saved preference as proof that a model
-or provider is installed or active.
+HTTP chat endpoint. The strict-offline switch currently governs TTS only; it
+does not yet block the chat HTTP endpoint. Do not interpret a saved preference
+as proof that a model or provider is installed or active.
 
 ## Hardware profile contract
 
