@@ -277,7 +277,7 @@ class _MichaelControlCenterPageState extends State<MichaelControlCenterPage> {
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 12),
                         child: Text(
-                          'اولویت TTS در مکالمه اصلی به این سیاست متصل شده است. اولویت LLM بین مسیر ابری مجاز و متن اعمال می‌شود؛ موتور محلی هنوز ثبت نشده است. اولویت ASR برای انتخاب تشخیص on-device در شنونده بیدارباش و اجازه/عدم اجازه ارسال ضبط به cloud اعمال می‌شود؛ موتور Sherpa ASR و تبدیل آفلاین فایل ضبط‌شده هنوز متصل نیستند.',
+                          'اولویت TTS در مکالمه اصلی به این سیاست متصل شده است. اولویت LLM بین مسیر ابری مجاز و متن اعمال می‌شود؛ موتور محلی هنوز ثبت نشده است. اولویت ASR برای انتخاب تشخیص on-device در شنونده بیدارباش و اجازه/عدم اجازه ارسال ضبط به cloud اعمال می‌شود؛ موتور Sherpa ASR و تبدیل آفلاین فایل ضبط‌شده هنوز متصل نیستند. سقف موتورهای هم‌زمان فعلاً ذخیره می‌شود و تا تکمیل Engine Resource Manager محدودیت اجرایی ایجاد نمی‌کند.',
                           style: TextStyle(color: Colors.orangeAccent),
                         ),
                       ),
