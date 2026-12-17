@@ -68,8 +68,15 @@
         "id": "esp32.stop",
         "skill": "robot.esp32.stop",
         "phrases": [
-          "ربات را متوقف کن",
-          "توقف اضطراری ربات"
+          "ربات را متوقف کن"
+        ]
+      },
+      {
+        "id": "esp32.emergency-stop",
+        "skill": "robot.esp32.emergency-stop",
+        "phrases": [
+          "توقف اضطراری ربات",
+          "قفل اضطراری موتورها"
         ]
       }
     ],
