@@ -20,6 +20,7 @@ import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
 import 'michael_plugin_settings_page.dart';
 import 'michael_control_center_page.dart';
+import 'services/michael_runtime_policy.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -163,9 +164,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       // Plugin startup may still be in progress; preserve the regular local-first path.
     }
     final offlinePolicy = await _isOfflinePolicyEnabled();
+    final runtimePolicy = await MichaelRuntimePolicyStore().load();
     final played = forceOffline || offlinePolicy || activePluginId == 'org.michael.plugins.languagecoach'
         ? await _voice.speakOfflineOnly(text)
-        : await _voice.speakWithFallback(text);
+        : await _voice.speakWithPriorityPolicy(
+            text,
+            priority: runtimePolicy.ttsPriority,
+            allowCloud: runtimePolicy.allowCloud && !runtimePolicy.strictOffline,
+          );
     if (!mounted) return;
     setState(() {
       _voiceDiagnostic = _voice.ttsStatus;
