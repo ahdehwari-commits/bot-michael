@@ -551,7 +551,7 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
   bool supportsOperation(String capabilityId, String operation) => switch (capabilityId) {
         'bluetooth.connect' => const {'connect', 'disconnect', 'status', 'telemetry'}.contains(operation),
         'bluetooth.scan' => operation == 'status',
-        'robot.motion.request' => const {'drive', 'arm'}.contains(operation),
+        'robot.motion.request' => const {'stop', 'drive', 'arm'}.contains(operation),
         _ => false,
       };
 
@@ -607,6 +607,11 @@ class MichaelAndroidBlePluginAdapter extends MichaelPluginHardwareAdapter {
     required String operation,
     required Map<String, dynamic> arguments,
   }) async {
+    if (capabilityId == 'robot.motion.request' && operation == 'stop') {
+      await transport.sendStop();
+      _lastRobotCommandAt = null;
+      return <String, dynamic>{'accepted': true, 'mode': 'stop'};
+    }
     if (capabilityId == 'robot.motion.request' &&
         (operation == 'drive' || operation == 'arm')) {
       final now = DateTime.now();
