@@ -46,6 +46,16 @@ jobs:
           node tools/package-mplugin.mjs --check examples/plugins/robofootball
           node examples/plugins/robofootball/test-conversation.mjs
 
+      - name: Build signed RoboFootball package with an ephemeral key
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/robofootball-ci-private.pem" > "$RUNNER_TEMP/robofootball-key-output.txt"
+          awk '/Public key hex/{getline; print; exit}' "$RUNNER_TEMP/robofootball-key-output.txt" > "$RUNNER_TEMP/robofootball-public-key.hex"
+          test "$(wc -c < "$RUNNER_TEMP/robofootball-public-key.hex")" -ge 64
+          node tools/package-mplugin.mjs examples/plugins/robofootball "$RUNNER_TEMP/robofootball.mplugin" "$RUNNER_TEMP/robofootball-ci-private.pem"
+          unzip -t "$RUNNER_TEMP/robofootball.mplugin"
+
       - name: Set up Java 17 for Android Gradle builds
         uses: actions/setup-java@v4
         with:
@@ -458,6 +468,16 @@ jobs:
           # GitHub artifact storage can be exhausted independently of repository storage.
           # The release asset below is the durable fallback download path.
 
+      - name: Upload signed RoboFootball plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-robofootball-plugin-dev
+          path: |
+            ${{ runner.temp }}/robofootball.mplugin
+            ${{ runner.temp }}/robofootball-public-key.hex
+          retention-days: 14
+          compression-level: 0
+
       - name: Publish Universal ARM32 and ARM64 APK as GitHub Release asset
         if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/michael-universal-android-runtime-20261217'
         env:
@@ -473,5 +493,24 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Michael Android plugin build ${GITHUB_RUN_ID}" \
             --notes "Automated Universal ARM32 + ARM64 debug APK build for Android 8.0+ (API 26). Installation and on-device compatibility tests are not yet certified." \
+            --prerelease
+
+      - name: Publish signed RoboFootball plugin and matching public key
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/michael-universal-android-runtime-20261217'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$RUNNER_TEMP/robofootball.mplugin"
+          test -s "$RUNNER_TEMP/robofootball-public-key.hex"
+          TAG="michael-robofootball-plugin-${GITHUB_RUN_ID}"
+          gh release create "$TAG" \
+            "$RUNNER_TEMP/robofootball.mplugin#Michael RoboFootball signed plugin" \
+            "$RUNNER_TEMP/robofootball-public-key.hex#Matching publisher public key (hex)" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Michael RoboFootball Plugin Dev ${GITHUB_RUN_NUMBER}" \
+            --notes "Development-only signed RoboFootball .mplugin package and matching ephemeral Ed25519 public key. Download both files from this exact release. The private signing key is never published. Software tests only; no physical robot or A55 BLE test is implied." \
             --prerelease
 
