@@ -1,33 +1,26 @@
 /*
- * Michael Model Hub plugin.
- * This plugin owns the declarative UI and orchestration only. Native model
- * execution, verified file installation and device metrics must be supplied
- * by a host capability. Never report a model as installed/running without it.
+ * Michael Model Hub plugin v0.2.
+ * Owns the declarative plugin UI and model-administration conversation.
+ * Model scanning/runtime execution are host services, never JS eval/native
+ * library loading. No network access or automatic downloads.
  */
-const clean = (v) => String(v ?? "").trim().slice(0, 500);
-function initialState() {
-  return { kind:"michael-model-hub", version:1, lastCheck:null, adapter:"local-llm" };
+const initialState=()=>({kind:"michael-model-hub",version:2,preferredAdapter:"auto",lastScan:null,selectedModel:null});
+const clean=v=>String(v??"").trim().slice(0,400);
+function result(message,state=initialState()){return {message,conversation:{active:true,state}};}
+function onCommand(input){
+ const id=input&&input.commandId;
+ const state={...initialState(),...(input&&input.state||{})};
+ if(id==="modelhub.scan") return result("درخواست بررسی مدل‌های محلی ثبت شد. کاتالوگ میزبان برای خواندن پوشه مدل‌ها باید به صفحه/پل بومی متصل شود؛ در این نسخه هنوز فهرست واقعی از دستگاه خوانده نشده است. هیچ دانلودی انجام نمی‌شود.",state);
+ if(id==="modelhub.test") return result("آزمایش موتور: قرارداد مسیریاب چندموتوره و کاتالوگ در کد میزبان اضافه شده‌اند؛ اما آداپتر اجرایی llama.cpp و ONNX Runtime هنوز در APK ثبت نشده‌اند. بنابراین هیچ مدلی فعلاً قابل اجرا اعلام نمی‌شود.",state);
+ if(id==="modelhub.open") return result("مرکز هوش آماده مدیریت مدل‌های Llama، Qwen، mT5/T5 و سایر خانواده‌هاست. برای GGUF مسیر llama.cpp و برای گراف‌های ONNX مسیر ONNX Runtime در نظر گرفته شده؛ SafeTensors و PyTorch خام به موتور یا تبدیل سازگار نیاز دارند.",state);
+ return result("فرمان مرکز هوش شناخته نشد.",state);
 }
-function reply(message, state=initialState()) {
-  return { message, conversation:{ active:true, state } };
+function onConversationMessage(input){
+ const state={...initialState(),...(input&&input.state||{})};
+ const message=clean(input&&input.message);
+ if(/^(اسکن|فهرست|مدل‌های محلی|بررسی مدل‌ها)$/.test(message)) return onCommand({commandId:"modelhub.scan",state});
+ if(/^(آزمایش|تست موتور|بررسی موتور)$/.test(message)) return onCommand({commandId:"modelhub.test",state});
+ if(/^(وضعیت|راهنمای مدل‌ها)$/.test(message)) return onCommand({commandId:"modelhub.open",state});
+ return result("می‌توانی از من بخواهی مدل‌های محلی را اسکن کنم، موتور را آزمایش کنم یا سازگاری Llama، Qwen و mT5 را بررسی کنم. در این نسخه هنوز اسکن و اجرای واقعی از رابط افزونه به پل میزبان متصل نشده است.",state);
 }
-function onCommand(input) {
-  const id = input && input.commandId;
-  const state = { ...initialState(), ...(input && input.state || {}) };
-  if (id === "modelhub.test" || id === "modelhub.open") {
-    return reply(
-      "مرکز هوش مایکل فعال است. رابط این مرکز از خود افزونه تعریف شده؛ اما میزبان هنوز باید API بومیِ فهرست‌کردن مدل‌ها، بررسی امضا، بارگذاری موتور و اجرای استنتاج را ارائه کند. در این نسخه هیچ مدل یا موتور نصب‌شده فرض نمی‌شود و هیچ فایلی دانلود نخواهد شد.",
-      state
-    );
-  }
-  return reply("فرمان مرکز هوش شناخته نشد.", state);
-}
-function onConversationMessage(input) {
-  const state = { ...initialState(), ...(input && input.state || {}) };
-  const message = clean(input && input.message);
-  if (/^(وضعیت|آزمایش|بررسی موتور|مدل‌ها)$/.test(message)) {
-    return reply("نتیجه بررسی: افزونه مرکز هوش بارگذاری شده است؛ وضعیت موتور بومی از طریق API میزبان هنوز قابل دریافت نیست. مدل زبانی، ASR و TTS تا زمان گزارش میزبان «نامشخص/نصب‌نشده» محسوب می‌شوند.", state);
-  }
-  return reply("برای بررسی مرکز هوش بگو «وضعیت موتور». برای مدیریت مدل‌ها، ابتدا باید میزبان مایکل پل بومی مدل را ارائه کند؛ این افزونه به‌تنهایی وزن مدل یا موتور native ایجاد نمی‌کند.", state);
-}
-globalThis.MichaelPlugin = Object.freeze({ onCommand, onConversationMessage });
+globalThis.MichaelPlugin=Object.freeze({onCommand,onConversationMessage});
