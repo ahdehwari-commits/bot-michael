@@ -1,5 +1,5 @@
 /*
- * Michael RoboFootball plugin v0.1.0
+ * Michael RoboFootball plugin v0.3.0
  * Main-chat workflow + guarded BLE robot intents.
  * No direct native, BLE, camera, filesystem or network access from JS.
  */
@@ -156,10 +156,26 @@ function matchConversation(input) {
     if (/^(وضعیت|وضعیت ربات|وضعیت مسابقه)$/u.test(clean)) {
       return { message: "ربات متصل و بررسی ایمنی اولیه موفق بوده است. برای حرکت، فرمان مشخص بده؛ هر حرکت نیازمند تأیید جداگانه است.", conversation: active(state) };
     }
-    if (/^(حرکت به جلو|جلو برو|ربات جلو برو)$/u.test(clean)) {
+    if (/^(بررسی زمین|اسکن زمین|دوربین را فعال کن|زمین را ببین)$/u.test(clean)) {
+      state.stage = "vision-scanning";
+      return {
+        message: "برای یک تصویر ثابت از دوربین پشت گوشی درخواست می‌فرستم؛ تصویر فقط روی گوشی تحلیل می‌شود و هنوز تشخیص تخصصی توپ یا بازیکن آموزش‌دیده نیست.",
+        conversation: active(state),
+        hardwareRequests: [{ capability: "camera.capture", operation: "analyzeObjects", arguments: { lens: "back" } }]
+      };
+    }
+    const motionCommands = [
+      [/^(حرکت به جلو|جلو برو|ربات جلو برو)$/u, { left: 18, right: 18 }, "جلو"],
+      [/^(حرکت به عقب|عقب برو)$/u, { left: -15, right: -15 }, "عقب"],
+      [/^(حرکت به چپ|به چپ برو|بپیچ چپ)$/u, { left: -12, right: 12 }, "چرخش به چپ"],
+      [/^(حرکت به راست|به راست برو|بپیچ راست)$/u, { left: 12, right: -12 }, "چرخش به راست"]
+    ];
+    const requestedMotion = motionCommands.find(([pattern]) => pattern.test(clean));
+    if (requestedMotion) {
       state.stage = "motion-confirm";
-      state.pendingMotion = { left: 18, right: 18 };
-      return { message: "درخواست حرکت کوتاه رو به جلو آماده است. فقط در صورت خالی بودن مسیر و آماده بودن زمین، بگو «تأیید حرکت».", conversation: active(state) };
+      state.pendingMotion = requestedMotion[1];
+      state.pendingMotionLabel = requestedMotion[2];
+      return { message: "درخواست حرکت کوتاه «" + requestedMotion[2] + "» آماده است. فقط با مسیر خالی و زمین ایمن، دقیقاً بگو «تأیید حرکت».", conversation: active(state) };
     }
     if (/^(توقف|ایست|ربات بایست)$/u.test(clean)) {
       return {
@@ -176,7 +192,7 @@ function matchConversation(input) {
         hardwareRequests: [{ capability: "bluetooth.connect", operation: "disconnect", arguments: {} }]
       };
     }
-    return { message: "مسابقه تنظیم شده است. بگو «وضعیت ربات»، «حرکت به جلو» یا «توقف».", conversation: active(state) };
+    return { message: "مسابقه تنظیم شده است. فرمان‌ها: «وضعیت ربات»، «بررسی زمین»، «حرکت به جلو/عقب/چپ/راست» یا «توقف».", conversation: active(state) };
   }
 
   if (state.stage === "motion-confirm") {
@@ -189,8 +205,9 @@ function matchConversation(input) {
     }
     state.stage = "ready";
     state.pendingMotion = null;
+    state.pendingMotionLabel = null;
     return {
-      message: "فرمان حرکت کوتاه به میزبان ایمن مایکل تحویل داده می‌شود.",
+      message: "فرمان حرکت کوتاه «" + (state.pendingMotionLabel || "حرکت") + "» به میزبان ایمن مایکل تحویل داده می‌شود.",
       conversation: active(state),
       hardwareRequests: [{
         capability: "robot.motion.request",
@@ -209,16 +226,22 @@ const SIM = Object.freeze({ width: 100, height: 60, stepSeconds: 1, maxSteps: 10
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function newSimulation(options = {}) {
   const mins = Number.isInteger(options.durationMinutes) && options.durationMinutes >= 1 && options.durationMinutes <= 180 ? options.durationMinutes : 5;
+  const count = Number.isInteger(options.playersPerTeam) ? clamp(options.playersPerTeam, 2, 5) : 3;
+  const makeTeam = (id, name, direction) => ({
+    id, name, direction,
+    players: Array.from({ length: count }, (_, index) => {
+      const role = index === 0 ? "goalkeeper" : index === 1 ? "attacker" : index === 2 ? "defender" : "support";
+      const x = id === "home" ? (role === "goalkeeper" ? 8 : 22 + index * 5) : (role === "goalkeeper" ? 92 : 78 - index * 5);
+      const y = count === 2 ? (index === 0 ? 30 : 30) : 12 + index * (36 / Math.max(1, count - 1));
+      return { id: id[0] + (index + 1), role, x, y };
+    })
+  });
   return {
     status: "running", elapsedSeconds: 0, durationSeconds: mins * 60,
     score: { home: 0, away: 0 }, field: { width: SIM.width, height: SIM.height, goalWidth: 14 },
+    coordination: { mode: "team-support", playersPerTeam: count, assignment: "nearest-player-chases; others-cover-lanes" },
     ball: { x: 50, y: 30, vx: 0, vy: 0 },
-    teams: [
-      { id: "home", name: options.homeName || "شاهین", direction: 1, players: [
-        { id: "h1", role: "goalkeeper", x: 8, y: 30 }, { id: "h2", role: "attacker", x: 30, y: 25 }, { id: "h3", role: "defender", x: 25, y: 40 }] },
-      { id: "away", name: options.awayName || "حریف", direction: -1, players: [
-        { id: "a1", role: "goalkeeper", x: 92, y: 30 }, { id: "a2", role: "attacker", x: 70, y: 35 }, { id: "a3", role: "defender", x: 75, y: 20 }] }
-    ],
+    teams: [makeTeam("home", options.homeName || "شاهین", 1), makeTeam("away", options.awayName || "حریف", -1)],
     events: [{ type: "kickoff", at: 0 }]
   };
 }
@@ -267,7 +290,7 @@ function simulationSummary(s) {
     "\nزمان: " + Math.floor(s.elapsedSeconds/60) + ":" + String(s.elapsedSeconds%60).padStart(2,"0") +
     "\nنتیجه: " + s.teams[0].name + " " + s.score.home + " - " + s.score.away + " " + s.teams[1].name +
     "\nموقعیت توپ: (" + s.ball.x.toFixed(1) + "، " + s.ball.y.toFixed(1) + ")" +
-    "\nبازیکنان مجازی: " + s.teams.reduce((n,t)=>n+t.players.length,0);
+    "\nبازیکنان مجازی: " + s.teams.reduce((n,t)=>n+t.players.length,0) + " | هماهنگی: " + s.coordination.playersPerTeam + " در هر تیم";
 }
 function simulationMessage(input) {
   const state = { ...(input?.state || {}) }, s = state.simulation, msg = String(input?.message || "").trim();
@@ -300,7 +323,7 @@ globalThis.MichaelPlugin = Object.freeze({
       const simulation = newSimulation(input?.options || {});
       return { message: "مسابقهٔ آزمایشی آفلاین آغاز شد؛ زمین، توپ، دو تیم و ۶ بازیکن مجازی فعال‌اند. برای پیش‌برد زمان بگو «گام بعدی».\\n" + simulationSummary(simulation), conversation: active({ stage: "simulation", simulation }) };
     }
-    if (id === "robot.status") {
+    if (id === "vision.scan") {\n      return { message: "برای تحلیل یک تصویر ثابت از زمین درخواست دوربین می‌فرستم.", conversation: active({ stage: "vision-scanning", setup: {} }), hardwareRequests: [{ capability: "camera.capture", operation: "analyzeObjects", arguments: { lens: "back" } }] };\n    }\n    if (id === "robot.status") {
       return {
         message: "وضعیت اتصال ربات بررسی می‌شود.",
         hardwareRequests: [
@@ -328,6 +351,21 @@ globalThis.MichaelPlugin = Object.freeze({
     // A match workflow's connection handshake is handled from the persisted state
     // supplied by the host in the follow-up callback. Never infer readiness from
     // a successful scan or a connected flag alone.
+    if (input?.context?.workflowStage === "vision-scanning") {
+      const camera = results.find(x => x?.capability === "camera.capture");
+      if (!camera || camera.ok !== true || !camera.data) {
+        return { message: "تصویر زمین دریافت نشد؛ مجوز دوربین، اشغال نبودن دوربین و دسترسی گوشی را بررسی کن. هیچ فرمان حرکتی ارسال نشد.", conversation: active({ stage: "ready", setup: input.context.setup || {} }) };
+      }
+      const objects = Array.isArray(camera.data.objects) ? camera.data.objects : [];
+      const labels = objects.flatMap(object => Array.isArray(object.labels) ? object.labels.map(label => label.text + " (" + Math.round((label.confidence || 0) * 100) + "%)") : []);
+      return {
+        message: "تحلیل تصویر ثابت انجام شد. اشیای عمومی شناسایی‌شده: " + objects.length +
+          (labels.length ? "\\nبرچسب‌ها: " + labels.slice(0, 12).join("، ") : "\\nمدل عمومی برچسب قابل اتکایی ارائه نکرد.") +
+          "\\nاین خروجی تشخیص اختصاصی توپ/بازیکن/دروازه نیست؛ برای آن مدل بینایی فوتبال و کالیبراسیون زمین لازم است. تصویر پس از تحلیل از حافظه موقت پاک شد.",
+        conversation: active({ stage: "ready", setup: input.context.setup || {} })
+      };
+    }
+
     if (input?.context?.workflowStage === "connecting") {
       if (robotReady(results)) {
         return {
