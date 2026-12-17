@@ -8,7 +8,7 @@ const context=vm.createContext({});
 vm.runInContext(source,context);
 const plugin=context.MichaelPlugin;
 assert.equal(manifest.api.min,"1.2.0");
-assert.equal(manifest.version,"0.2.0");
+assert.equal(manifest.version,"0.3.0");
 assert.ok(manifest.contributions.commands.some(c=>c.id==="balochi.teacher.start"));
 assert.equal(typeof plugin.onCommand,"function");
 assert.equal(typeof plugin.onContext,"function");
