@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -178,7 +179,8 @@ class MichaelVoiceService {
   /// flutter_tts/platform implementations may report language status as
   /// either a numeric Android TextToSpeech status or a boolean. Avoid a
   /// runtime bool-vs-int comparison while preserving the original semantics.
-  static bool _isUnsupportedLanguageResult(Object? result) {
+  @visibleForTesting
+  static bool isUnsupportedLanguageResult(Object? result) {
     if (result is num) return result < 0;
     if (result is bool) return !result;
     final value = result?.toString().trim().toLowerCase();
@@ -220,8 +222,8 @@ class MichaelVoiceService {
       final language = await _tts.setLanguage('fa-IR');
       _languageResult =
           'Google TTS؛ isLanguageAvailable=$languageAvailability ؛ setLanguage=$language';
-      if (_isUnsupportedLanguageResult(languageAvailability) ||
-          _isUnsupportedLanguageResult(language)) {
+      if (isUnsupportedLanguageResult(languageAvailability) ||
+          isUnsupportedLanguageResult(language)) {
         throw Exception('زبان فارسی در موتور Google TTS آماده یا پشتیبانی نمی‌شود: $_languageResult');
       }
       await _tts.setSpeechRate(0.46);
