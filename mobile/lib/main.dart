@@ -136,14 +136,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
 
   Future<bool> _isOfflinePolicyEnabled() async {
     if (!_pluginsReady) return false;
-    final plugin = _pluginPlatform.plugins.where((item) => item.enabled && item.manifest.id == 'org.michael.plugins.offline').firstOrNull;
-    if (plugin == null) return false;
+    final matchingPlugins = _pluginPlatform.plugins.where((item) => item.enabled && item.manifest.id == 'org.michael.plugins.offline').toList(growable: false);
+    if (matchingPlugins.isEmpty) return false;
+    final plugin = matchingPlugins.first;
     try {
       final values = await _pluginPlatform.loadPluginSettings();
       final configured = values['org.michael.plugins.offline::offline.globalLock'];
       if (configured is bool) return configured;
-      final field = plugin.manifest.settingsContributions.where((item) => item.id == 'offline.globalLock').firstOrNull;
-      return field?.defaultValue == true;
+      final fields = plugin.manifest.settingsContributions.where((item) => item.id == 'offline.globalLock').toList(growable: false);
+      return fields.isNotEmpty && fields.first.defaultValue == true;
     } catch (_) {
       // Fail closed once the offline policy plugin is installed and enabled.
       return true;
