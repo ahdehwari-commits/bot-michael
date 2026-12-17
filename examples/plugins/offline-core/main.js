@@ -20,7 +20,8 @@ function start() {
 }
 
 function safeCalculate(text) {
-  const match = text.match(/^\s*(?:حساب کن\s*[:：]?\s*)?(-?\d+(?:\.\d+)?)\s*([+\-*/×÷])\s*(-?\d+(?:\.\d+)?)\s*\??\s*$/);
+  const westernDigits = String(text).replace(/[۰-۹]/g, digit => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit))).replace(/[٠-٩]/g, digit => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const match = westernDigits.match(/^\s*(?:حساب کن\s*[:：]?\s*)?(-?\d+(?:\.\d+)?)\s*([+\-*/×÷])\s*(-?\d+(?:\.\d+)?)\s*\??\s*$/);
   if (!match) return null;
   const a = Number(match[1]), op = match[2], b = Number(match[3]);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return "ورودی محاسبه معتبر نیست.";
