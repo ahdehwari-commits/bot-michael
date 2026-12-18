@@ -1095,9 +1095,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   Future<void> _openAuraFullscreen() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => MichaelAuraFullscreenPage(
-          isListening: _continuousEnabled,
-          isSpeaking: _busy,
+        builder: (_) => ValueListenableBuilder<bool>(
+          valueListenable: _voice.speakingNotifier,
+          builder: (_, isSpeaking, __) => MichaelAuraFullscreenPage(
+            isListening: _continuousEnabled,
+            isSpeaking: isSpeaking,
+          ),
         ),
       ),
     );
