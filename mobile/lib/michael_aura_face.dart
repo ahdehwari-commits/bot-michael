@@ -147,13 +147,23 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
                 bottom: 0,
                 width: 64,
                 height: 64,
-                child: GestureDetector(
-                  key: const ValueKey('aura-hidden-exit'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: exitFullscreen,
-                  child: const ColoredBox(
-                    color: Color(0xFF020812),
-                    child: SizedBox.expand(),
+                child: Builder(
+                  builder: (exitContext) => GestureDetector(
+                    key: const ValueKey('aura-hidden-exit'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      final navigator = Navigator.of(
+                        exitContext,
+                        rootNavigator: true,
+                      );
+                      if (navigator.mounted && navigator.canPop()) {
+                        navigator.pop();
+                      }
+                    },
+                    child: const ColoredBox(
+                      color: Color(0xFF020812),
+                      child: SizedBox.expand(),
+                    ),
                   ),
                 ),
               ),
