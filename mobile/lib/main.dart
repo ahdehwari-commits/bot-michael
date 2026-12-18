@@ -1368,6 +1368,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               onPressed: _openAuraFullscreen,
             ),
             IconButton(
+              tooltip: 'نمایش تمام‌صفحهٔ چهرهٔ متحرک Aura',
+              icon: const Icon(Icons.animation_rounded),
+              onPressed: _openAuraFullscreen,
+            ),
+            IconButton(
               tooltip: 'مدیریت نام و شخصیت مایکل',
               icon: const Icon(Icons.face_retouching_natural),
               onPressed: _openIdentityManager,
