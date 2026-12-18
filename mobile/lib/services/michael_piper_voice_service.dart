@@ -272,7 +272,19 @@ class MichaelPiperVoiceService {
 
   Future<void> speak(String text) async {
     if (text.trim().isEmpty) return;
-    await _ensureRuntime();
+    await _registerManagedEngine();
+    final lease = await _resources.acquire(_engineId);
+    _speaking = true;
+    try {
+      await _ensureRuntime();
+      await _speakWithLoadedRuntime(text);
+    } finally {
+      _speaking = false;
+      await lease.release();
+    }
+  }
+
+  Future<void> _speakWithLoadedRuntime(String text) async {
     final phonemes = piper.PiperPhonemize.phonemize(text.trim(), voice: 'fa')
         .where((sentence) => sentence.isNotEmpty)
         .toList();
