@@ -372,98 +372,44 @@ jobs:
           echo "Verified Android compile SDK API 36: $ANDROID_JAR"
           ls -lh "$ANDROID_JAR"
 
-      - name: Align Android plugin compile SDK with app API 36
+      - name: Align Android plugin compile SDK with app API 36 before Gradle configuration
         working-directory: mobile
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
-          root_gradle = next((p for p in candidates if p.exists()), None)
-          if root_gradle is None:
-              raise SystemExit("Generated Android root Gradle file was not found")
-          content = root_gradle.read_text()
-          marker = "// MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36"
-          if marker not in content:
-              if root_gradle.suffix == ".kts":
-                  block = """
-          // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
-          // Apply after each Flutter plugin's own build script, otherwise its
-          // android { compileSdk = 34 } block can overwrite an early callback.
-          rootProject.subprojects {
-              val pluginProject = this
-              pluginProject.plugins.withId("com.android.library") {
-                  pluginProject.afterEvaluate {
-                      val androidExtension = pluginProject.extensions.findByName("android")
-                          ?: throw GradleException("Android library extension missing for ${pluginProject.name}")
-                      val numericTypes = arrayOf(Int::class.javaPrimitiveType, Int::class.javaObjectType)
-                      val setter = androidExtension.javaClass.methods.firstOrNull {
-                          (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
-                          it.parameterCount == 1 && numericTypes.contains(it.parameterTypes[0])
-                      } ?: androidExtension.javaClass.methods.firstOrNull {
-                          it.name == "compileSdkVersion" && it.parameterCount == 1 &&
-                          numericTypes.contains(it.parameterTypes[0])
-                      } ?: throw GradleException("No compileSdk setter found for Android library ${pluginProject.name}")
-                      setter.invoke(androidExtension, 36)
-                      println("MICHAEL_COMPILE_SDK_36: ${pluginProject.name} configured after evaluation")
-                  }
-              }
-          }
-          """
-              else:
-                  block = """
-          // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
-          // Apply after each Flutter plugin's own build script, otherwise its
-          // android { compileSdk = 34 } block can overwrite an early callback.
-          rootProject.subprojects { pluginProject ->
-              pluginProject.plugins.withId("com.android.library") {
-                  pluginProject.afterEvaluate {
-                      def androidExtension = pluginProject.extensions.findByName("android")
-                      if (androidExtension == null) {
-                          throw new GradleException("Android library extension missing for ${pluginProject.name}")
-                      }
-                      def numeric = [Integer.TYPE, Integer.class]
-                      def setter = androidExtension.class.methods.find {
-                          (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
-                          it.parameterCount == 1 && numeric.contains(it.parameterTypes[0])
-                      }
-                      if (setter == null) {
-                          setter = androidExtension.class.methods.find {
-                              it.name == "compileSdkVersion" && it.parameterCount == 1 &&
-                              numeric.contains(it.parameterTypes[0])
-                          }
-                      }
-                      if (setter == null) {
-                          throw new GradleException("No compileSdk setter found for Android library ${pluginProject.name}")
-                      }
-                      setter.invoke(androidExtension, 36)
-                      println("MICHAEL_COMPILE_SDK_36: ${pluginProject.name} configured after evaluation")
-                  }
-              }
-          }
-          """
-              root_gradle.write_text(content.rstrip() + "\n" + block)
-          print(f"Aligned Android plugin compile SDK to API 36 in {root_gradle}")
+          import re
 
-          # file_picker 8.x applies its own legacy Android Gradle plugin and
-          # does not receive the root plugins.withId override. Patch only the
-          # resolved package copy after pub get, before Gradle configures it.
+          # AGP 9 locks compileSdk after it is first read. The previous
+          # afterEvaluate reflection changed it too late and broke
+          # device_info_plus configuration. Patch resolved plugin build files
+          # before Gradle evaluates any Android project instead.
           pub_cache = Path.home() / ".pub-cache/hosted/pub.dev"
-          candidates = sorted(pub_cache.glob("file_picker-*/android/build.gradle"))
-          if not candidates:
-              raise SystemExit("Resolved file_picker Android Gradle script was not found")
-          for plugin_gradle in candidates:
-              plugin_content = plugin_gradle.read_text()
-              marker = "// MICHAEL_FILE_PICKER_COMPILE_SDK_36"
-              if marker not in plugin_content:
-                  plugin_content += """
-          // MICHAEL_FILE_PICKER_COMPILE_SDK_36
-          android {
-              compileSdkVersion 36
-          }
-          """
-                  plugin_gradle.write_text(plugin_content)
-              print(f"Aligned {plugin_gradle} to compileSdk 36")
+          gradle_files = list(pub_cache.glob("*/android/build.gradle"))
+          gradle_files += list(pub_cache.glob("*/android/build.gradle.kts"))
+          if not gradle_files:
+              raise SystemExit("No resolved Android plugin Gradle files found")
+
+          changed = []
+          for path in gradle_files:
+              source = path.read_text()
+              updated = re.sub(
+                  r"(\\bcompileSdkVersion\\s+)(?:[0-9]+)",
+                  r"\\g<1>36",
+                  source,
+              )
+              updated = re.sub(
+                  r"(\\bcompileSdk\\s*=\\s*)(?:[0-9]+)",
+                  r"\\g<1>36",
+                  updated,
+              )
+              if updated != source:
+                  path.write_text(updated)
+                  changed.append(str(path))
+
+          print(f"Aligned {len(changed)} Android plugin Gradle files to compile SDK 36")
+          for path in changed:
+              print(path)
           PY
 
       - name: Build one universal Android debug APK (ARM32, ARM64, x86_64)
