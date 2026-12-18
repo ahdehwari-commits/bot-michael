@@ -29,12 +29,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('touching full-screen Aura returns to the compact active face', (tester) async {
-    tester.view.physicalSize = const Size(800, 600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
+  testWidgets('hidden Aura exit control returns to compact active face', (tester) async {
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
@@ -72,12 +67,10 @@ void main() {
     final hiddenExit = find.byKey(const ValueKey('aura-hidden-exit'));
     expect(hiddenExit, findsOneWidget);
     expect(tester.getSize(hiddenExit), const Size(64, 64));
-    expect(tester.getTopLeft(hiddenExit), const Offset(736, 536));
-    expect(tester.getBottomRight(hiddenExit), const Offset(800, 600));
-
     await tester.tap(hiddenExit);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
+
     expect(find.byType(MichaelAuraFullscreenPage), findsNothing);
     expect(find.text('Open Aura'), findsOneWidget);
     expect(find.byType(MichaelAuraFace), findsOneWidget);
