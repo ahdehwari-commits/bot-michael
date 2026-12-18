@@ -632,6 +632,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     }
     if (command.type == MichaelCommandType.searchPerson ||
         command.type == MichaelCommandType.identifyScene) {
+      final device = _deviceProfile;
+      if (device == null || !device.supportsMinimumAndroid ||
+          !device.supportsFeature('camera')) {
+        return 'این قابلیت روی دستگاه فعلی پشتیبانی نمی‌شود یا سخت‌افزار دوربین شناسایی نشده است؛ سایر بخش‌های مایکل فعال می‌مانند.';
+      }
       if (mounted) {
         unawaited(Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const MichaelVisionPage()),
@@ -1314,9 +1319,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             IconButton(
               tooltip: 'بینایی واقعی دوربین و تشخیص افراد و اشیا',
               icon: const Icon(Icons.camera_alt_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const MichaelVisionPage()),
-              ),
+              onPressed: _deviceProfile != null &&
+                      _deviceProfile!.supportsMinimumAndroid &&
+                      _deviceProfile!.supportsFeature('camera')
+                  ? () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const MichaelVisionPage()),
+                      )
+                  : null,
             ),
             IconButton(
               tooltip: 'مدیریت افزونه‌ها',
