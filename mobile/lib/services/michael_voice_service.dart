@@ -25,7 +25,7 @@ class MichaelVoiceService {
   final AudioRecorder _recorder = AudioRecorder();
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _cloudPlayer = AudioPlayer();
-  final MichaelPiperVoiceService _localVoices = MichaelPiperVoiceService();
+  final MichaelPiperVoiceService _localVoices;
   Completer<void>? _nativeStarted;
   Completer<void>? _nativeFinished;
   String? _recordingPath;
