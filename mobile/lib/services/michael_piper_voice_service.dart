@@ -36,6 +36,7 @@ class MichaelPiperVoiceService {
   MichaelPiperVoiceService({
     MichaelEngineResourceManager? resourceManager,
     MichaelVoiceToneService? voiceTone,
+    this.onSpeakingChanged,
   })  : _voiceTone = voiceTone ?? MichaelVoiceToneService(),
         _resources = resourceManager ?? MichaelEngineResourceManager(
           maxEstimatedMemoryMb: 256,
@@ -44,6 +45,7 @@ class MichaelPiperVoiceService {
 
   final MichaelEngineResourceManager _resources;
   final MichaelVoiceToneService _voiceTone;
+  final void Function(bool isSpeaking)? onSpeakingChanged;
   static const String _engineId = 'michael.local.piper_tts';
   bool _engineRegistered = false;
   bool _speaking = false;
@@ -340,8 +342,13 @@ class MichaelPiperVoiceService {
       final completed = _player.onPlayerComplete.first.timeout(
         Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
       );
-      await _player.play(BytesSource(playbackWav));
-      await Future.any<void>([completed, stopSignal.future]);
+      onSpeakingChanged?.call(true);
+      try {
+        await _player.play(BytesSource(playbackWav));
+        await Future.any<void>([completed, stopSignal.future]);
+      } finally {
+        onSpeakingChanged?.call(false);
+      }
     } finally {
       if (identical(_stopSignal, stopSignal)) _stopSignal = null;
     }
