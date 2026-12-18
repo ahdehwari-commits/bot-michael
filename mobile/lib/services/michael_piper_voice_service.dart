@@ -10,6 +10,8 @@ import 'package:piper_phonemize/piper_phonemize.dart' as piper;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
+import 'michael_engine_resource_manager.dart';
+
 class MichaelVoiceOption {
   const MichaelVoiceOption({
     required this.id,
