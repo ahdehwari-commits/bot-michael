@@ -15,14 +15,14 @@ void main() {
       manager.register(MichaelEngineSpec(
         id: 'small-engine',
         estimatedMemoryMb: 300,
-        heavy: true,
+        heavy: false,
         onLoad: () async {},
         onUnload: () async {},
       ));
       manager.register(MichaelEngineSpec(
         id: 'large-engine',
-        estimatedMemoryMb: 400,
-        heavy: true,
+        estimatedMemoryMb: 100,
+        heavy: false,
         onLoad: () async {},
         onUnload: () async {},
       ));
