@@ -97,52 +97,56 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF020812),
-      body: Listener(
-        behavior: HitTestBehavior.opaque,
-        // Exit on the first touch, including drags and taps on the face.
-        onPointerDown: (_) => Navigator.of(context).pop(),
-        child: SizedBox.expand(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final faceSize =
-                  math.min(constraints.maxWidth, constraints.maxHeight) * 0.84;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: Alignment.center,
-                        radius: 0.82,
-                        colors: [Color(0xFF0B2637), Color(0xFF020812)],
-                      ),
-                    ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final faceSize =
+              math.min(constraints.maxWidth, constraints.maxHeight) * 0.84;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment.center,
+                    radius: 0.82,
+                    colors: [Color(0xFF0B2637), Color(0xFF020812)],
                   ),
-                  Center(
-                    child: MichaelAuraFace(
-                      size: faceSize,
-                      isActive: true,
-                      isListening: isListening,
-                      isSpeaking: isSpeaking,
-                    ),
+                ),
+              ),
+              Center(
+                child: IgnorePointer(
+                  child: MichaelAuraFace(
+                    size: faceSize,
+                    isActive: true,
+                    isListening: isListening,
+                    isSpeaking: isSpeaking,
                   ),
-                  const Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 28,
-                    child: IgnorePointer(
-                      child: Text(
-                        'برای بازگشت، هر جای صفحه را لمس کن',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white54, fontSize: 13),
-                      ),
-                    ),
+                ),
+              ),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 28,
+                child: IgnorePointer(
+                  child: Text(
+                    'برای بازگشت، هر جای صفحه را لمس کن',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white54, fontSize: 13),
                   ),
-                ],
-              );
-            },
-          ),
-        ),
+                ),
+              ),
+              // This transparent, topmost hit target guarantees that touches
+              // on the eyes, mouth, text, and empty background all exit Aura.
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.of(context).pop(),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
