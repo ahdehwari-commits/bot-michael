@@ -140,7 +140,10 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => Navigator.of(context).pop(),
+                  onTapDown: (_) {
+                    final navigator = Navigator.of(context);
+                    if (navigator.canPop()) navigator.pop();
+                  },
                   child: const SizedBox.expand(),
                 ),
               ),
