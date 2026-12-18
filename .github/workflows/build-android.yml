@@ -472,7 +472,7 @@ jobs:
           GRADLE_OPTS: -Dorg.gradle.logging.stacktrace=full
         run: flutter build apk --debug --verbose --target-platform android-arm,android-arm64,android-x64 --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
 
-      - name: Upload ARM64 APK artifact
+      - name: Upload universal Android APK artifact
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
