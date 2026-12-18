@@ -63,7 +63,7 @@ void main() {
       matching: find.byType(Listener),
     );
     expect(touchSurface, findsOneWidget);
-    await tester.tapAt(const Offset(400, 300));
+    await tester.tap(touchSurface);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsNothing);
