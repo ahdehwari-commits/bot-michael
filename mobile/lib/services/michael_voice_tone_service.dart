@@ -21,6 +21,7 @@ class MichaelVoiceToneService {
   bool _formantPreserve = true;
   AudioFxEngine? _engine;
   Future<void> _tail = Future<void>.value();
+  bool _loaded = false;
 
   bool get enabled => _enabled;
   double get semitones => _semitones;
@@ -32,6 +33,7 @@ class MichaelVoiceToneService {
     _enabled = prefs.getBool(_enabledKey) ?? false;
     _semitones = (prefs.getDouble(_semitonesKey) ?? 0).clamp(-12.0, 12.0);
     _formantPreserve = prefs.getBool(_formantKey) ?? true;
+    _loaded = true;
   }
 
   Future<void> update({
@@ -39,6 +41,7 @@ class MichaelVoiceToneService {
     double? semitones,
     bool? formantPreserve,
   }) async {
+    _loaded = true;
     if (enabled != null) _enabled = enabled;
     if (semitones != null) {
       _semitones = semitones.clamp(-12.0, 12.0);
@@ -52,6 +55,7 @@ class MichaelVoiceToneService {
 
   /// Returns the original bytes unchanged when the effect is disabled/neutral.
   Future<Uint8List> processWavBytes(Uint8List source) async {
+    if (!_loaded) await initialize();
     if (!shouldProcess) return source;
     if (source.length < 44 ||
         String.fromCharCodes(source.sublist(0, 4)) != 'RIFF' ||
