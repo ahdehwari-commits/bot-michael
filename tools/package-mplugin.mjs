@@ -44,13 +44,14 @@ function validateManifest(m, root) {
   if (!m.contributions || typeof m.contributions !== "object") fail("contributions are required");
   const ids = new Set();
   for (const [kind, items] of Object.entries(m.contributions)) {
-    if (!["commands", "home", "settings"].includes(kind) || !Array.isArray(items)) fail(`unsupported contribution: ${kind}`);
+    if (!["commands", "home", "settings", "context"].includes(kind) || !Array.isArray(items)) fail(`unsupported contribution: ${kind}`);
     for (const item of items) {
       if (!item || typeof item.id !== "string" || !item.id.trim() || ids.has(item.id)) fail("invalid or duplicate contribution id");
       ids.add(item.id);
-      const required = kind === "commands" ? ["skill", "phrases"] : kind === "home" ? ["kind", "title", "source"] : ["kind", "label"];
+      const required = kind === "commands" ? ["skill", "phrases"] : kind === "home" ? ["kind", "title", "source"] : kind === "settings" ? ["kind", "label"] : ["topics", "description"];
       for (const key of required) if (item[key] == null || (typeof item[key] === "string" && !item[key].trim())) fail(`missing ${key} in ${item.id}`);
       if (kind === "commands" && (!Array.isArray(item.phrases) || !item.phrases.length || item.phrases.some(x => typeof x !== "string" || !x.trim()))) fail("invalid command phrases");
+      if (kind === "context" && (!Array.isArray(item.topics) || !item.topics.length || item.topics.some(x => typeof x !== "string" || !x.trim()))) fail("invalid context topics");
     }
   }
   return m;
