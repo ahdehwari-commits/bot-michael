@@ -11,6 +11,7 @@ import 'package:record/record.dart';
 
 import 'michael_piper_voice_service.dart';
 import 'michael_engine_resource_manager.dart';
+import 'michael_voice_tone_service.dart';
 
 class MichaelVoiceService {
   MichaelVoiceService({
@@ -19,13 +20,21 @@ class MichaelVoiceService {
       defaultValue: 'https://bot-michael-ecru.vercel.app',
     ),
     MichaelEngineResourceManager? engineResources,
-  }) : _localVoices = MichaelPiperVoiceService(resourceManager: engineResources);
+  }) : _voiceTone = MichaelVoiceToneService() {
+    _localVoices = MichaelPiperVoiceService(
+      resourceManager: engineResources,
+      voiceTone: _voiceTone,
+    );
+  }
 
   final String baseUrl;
   final AudioRecorder _recorder = AudioRecorder();
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _cloudPlayer = AudioPlayer();
-  final MichaelPiperVoiceService _localVoices;
+  late final MichaelPiperVoiceService _localVoices;
+  final MichaelVoiceToneService _voiceTone;
+  MichaelVoiceToneService get voiceTone => _voiceTone;
+  final AudioPlayer _tonePlayer = AudioPlayer();
   Completer<void>? _nativeStarted;
   Completer<void>? _nativeFinished;
   String? _recordingPath;
@@ -48,7 +57,12 @@ class MichaelVoiceService {
     required void Function(double progress) onProgress,
   }) => _localVoices.downloadVoice(id, onProgress: onProgress);
 
-  Future<void> initialize() => _initialization ??= _configureSpeech();
+  Future<void> initialize() => _initialization ??= _initializeAll();
+
+  Future<void> _initializeAll() async {
+    await _voiceTone.initialize();
+    await _configureSpeech();
+  }
 
   Future<void> _configureSpeech() async {
     try {
@@ -124,6 +138,10 @@ class MichaelVoiceService {
   Future<void> speak(String text) async {
     if (text.trim().isEmpty) return;
     await initialize();
+    if (Platform.isAndroid && _voiceTone.shouldProcess) {
+      await _speakNativeTtsThroughTone(text);
+      return;
+    }
     await _tts.stop();
     _nativeStarted = Completer<void>();
     _nativeFinished = Completer<void>();
@@ -150,6 +168,38 @@ class MichaelVoiceService {
     }
   }
 
+  Future<void> _speakNativeTtsThroughTone(String text) async {
+    final directory = await getTemporaryDirectory();
+    final token = DateTime.now().microsecondsSinceEpoch;
+    final output = File('${directory.path}/michael-tts-$token.wav');
+    try {
+      await _tts.stop();
+      _ttsStatus = 'در حال ساخت صدای موتور $_engine برای پردازش تُن';
+      await _tts.awaitSynthCompletion(true);
+      await _tts.synthesizeToFile(text, output.path, true);
+      if (!await output.exists()) {
+        throw StateError('موتور $_engine فایل WAV خروجی نساخت.');
+      }
+      final source = await output.readAsBytes();
+      if (source.length < 44 ||
+          String.fromCharCodes(source.sublist(0, 4)) != 'RIFF' ||
+          String.fromCharCodes(source.sublist(8, 12)) != 'WAVE') {
+        throw const FormatException('خروجی موتور گفتار WAV معتبر نیست.');
+      }
+      final processed = await _voiceTone.processWavBytes(source);
+      await _tonePlayer.stop();
+      final completed = _tonePlayer.onPlayerComplete.first.timeout(
+        Duration(seconds: (text.length ~/ 10 + 20).clamp(25, 75).toInt()),
+      );
+      await _tonePlayer.play(BytesSource(processed));
+      await completed;
+      _ttsStatus = 'پخش $_engine با تُن تغییر‌یافته و پردازش آفلاین تأیید شد';
+      _lastEngineEvent = 'خروجی WAV موتور گفتار از Voice Tone Studio عبور کرد';
+    } finally {
+      if (await output.exists()) await output.delete();
+    }
+  }
+
   Future<void> _speakCloud(String text) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/speech'),
@@ -170,11 +220,12 @@ class MichaelVoiceService {
         String.fromCharCodes(bytes.sublist(8, 12)) != 'WAVE') {
       throw Exception('فایل WAV معتبر از سرویس گفتار ابری دریافت نشد');
     }
+    final playbackBytes = await _voiceTone.processWavBytes(bytes);
     await _cloudPlayer.stop();
     final completed = _cloudPlayer.onPlayerComplete.first.timeout(
       Duration(seconds: (text.length ~/ 10 + 20).clamp(25, 75).toInt()),
     );
-    await _cloudPlayer.play(BytesSource(bytes));
+    await _cloudPlayer.play(BytesSource(playbackBytes));
     await completed;
   }
 
@@ -564,6 +615,7 @@ class MichaelVoiceService {
   Future<void> stopSpeaking() async {
     await _tts.stop();
     await _cloudPlayer.stop();
+    await _tonePlayer.stop();
     await _localVoices.stop();
   }
 
@@ -571,6 +623,7 @@ class MichaelVoiceService {
     await _recorder.dispose();
     await _tts.stop();
     await _cloudPlayer.dispose();
+    await _tonePlayer.dispose();
     await _localVoices.dispose();
   }
 }
