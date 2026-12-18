@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
@@ -30,7 +31,6 @@ class MichaelVoiceService {
   final String baseUrl;
   final AudioRecorder _recorder = AudioRecorder();
   final FlutterTts _tts = FlutterTts();
-  final AudioPlayer _cloudPlayer = AudioPlayer();
   late final MichaelPiperVoiceService _localVoices;
   final MichaelVoiceToneService _voiceTone;
   MichaelVoiceToneService get voiceTone => _voiceTone;
@@ -186,15 +186,11 @@ class MichaelVoiceService {
           String.fromCharCodes(source.sublist(8, 12)) != 'WAVE') {
         throw const FormatException('خروجی موتور گفتار WAV معتبر نیست.');
       }
-      final processed = await _voiceTone.processWavBytes(source);
-      await _tonePlayer.stop();
-      final completed = _tonePlayer.onPlayerComplete.first.timeout(
-        Duration(seconds: (text.length ~/ 10 + 20).clamp(25, 75).toInt()),
+      await _playProcessedWav(
+        source,
+        engineLabel: _engine,
+        text: text,
       );
-      await _tonePlayer.play(BytesSource(processed));
-      await completed;
-      _ttsStatus = 'پخش $_engine با تُن تغییر‌یافته و پردازش آفلاین تأیید شد';
-      _lastEngineEvent = 'خروجی WAV موتور گفتار از Voice Tone Studio عبور کرد';
     } finally {
       if (await output.exists()) await output.delete();
     }
@@ -220,13 +216,30 @@ class MichaelVoiceService {
         String.fromCharCodes(bytes.sublist(8, 12)) != 'WAVE') {
       throw Exception('فایل WAV معتبر از سرویس گفتار ابری دریافت نشد');
     }
-    final playbackBytes = await _voiceTone.processWavBytes(bytes);
-    await _cloudPlayer.stop();
-    final completed = _cloudPlayer.onPlayerComplete.first.timeout(
+    await _playProcessedWav(
+      bytes,
+      engineLabel: 'سرویس گفتار ابری',
+      text: text,
+    );
+  }
+
+  /// The single post-TTS output gate for Android TTS and permitted cloud WAV.
+  /// Sherpa/Piper uses this same MichaelVoiceToneService instance before its
+  /// own player, so every generated voice follows the identical saved settings.
+  Future<void> _playProcessedWav(
+    Uint8List source, {
+    required String engineLabel,
+    required String text,
+  }) async {
+    final playbackBytes = await _voiceTone.processWavBytes(source);
+    await _tonePlayer.stop();
+    final completed = _tonePlayer.onPlayerComplete.first.timeout(
       Duration(seconds: (text.length ~/ 10 + 20).clamp(25, 75).toInt()),
     );
-    await _cloudPlayer.play(BytesSource(playbackBytes));
+    await _tonePlayer.play(BytesSource(playbackBytes));
     await completed;
+    _ttsStatus = 'پخش $engineLabel پس از عبور از تنظیمات Voice Tone کامل شد';
+    _lastEngineEvent = 'خروجی WAV موتور $engineLabel از دروازه مشترک Voice Tone عبور کرد';
   }
 
   /// flutter_tts/platform implementations may report language status as
@@ -614,7 +627,6 @@ class MichaelVoiceService {
 
   Future<void> stopSpeaking() async {
     await _tts.stop();
-    await _cloudPlayer.stop();
     await _tonePlayer.stop();
     await _localVoices.stop();
   }
@@ -622,7 +634,6 @@ class MichaelVoiceService {
   Future<void> dispose() async {
     await _recorder.dispose();
     await _tts.stop();
-    await _cloudPlayer.dispose();
     await _tonePlayer.dispose();
     await _localVoices.dispose();
     await _voiceTone.dispose();

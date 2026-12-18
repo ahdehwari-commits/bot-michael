@@ -7,6 +7,7 @@ import 'services/michael_ai_client.dart';
 import 'services/michael_memory_service.dart';
 import 'services/michael_continuous_voice_service.dart';
 import 'services/michael_voice_service.dart';
+import 'michael_aura_face.dart';
 import 'services/robot_command_parser.dart';
 import 'services/michael_persian_speech.dart';
 import 'services/michael_ble_transport.dart';
@@ -1962,10 +1963,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                     shape: BoxShape.circle,
                     border: Border.all(color: const Color(0xFF62D7C4).withOpacity(0.45)),
                   ),
-                  child: const Icon(
-                    Icons.smart_toy_rounded,
-                    color: Color(0xFF62D7C4),
-                    size: 29,
+                  child: MichaelAuraFace(
+                    isActive: _continuousEnabled || _busy,
+                    isListening: _continuousEnabled,
+                    isSpeaking: _busy,
                   ),
                 ),
                 const SizedBox(width: 13),
