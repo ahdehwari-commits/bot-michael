@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -41,6 +42,7 @@ class MichaelPiperVoiceService {
   static const String _engineId = 'michael.local.piper_tts';
   bool _engineRegistered = false;
   bool _speaking = false;
+  Future<void> _speechTail = Future<void>.value();
   static const voices = <MichaelVoiceOption>[
     MichaelVoiceOption(
       id: 'ganji',
@@ -270,8 +272,21 @@ class MichaelPiperVoiceService {
     _loadedVoiceId = _selectedVoiceId;
   }
 
-  Future<void> speak(String text) async {
-    if (text.trim().isEmpty) return;
+  Future<void> speak(String text) {
+    if (text.trim().isEmpty) return Future<void>.value();
+    final completer = Completer<void>();
+    _speechTail = _speechTail.then((_) async {
+      try {
+        await _speakManaged(text);
+        completer.complete();
+      } catch (error, stack) {
+        completer.completeError(error, stack);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<void> _speakManaged(String text) async {
     await _registerManagedEngine();
     final lease = await _resources.acquire(_engineId);
     _speaking = true;
