@@ -43,6 +43,8 @@ class MichaelPiperVoiceService {
   bool _engineRegistered = false;
   bool _speaking = false;
   Future<void> _speechTail = Future<void>.value();
+  bool _disposed = false;
+  Completer<void>? _stopSignal;
   static const voices = <MichaelVoiceOption>[
     MichaelVoiceOption(
       id: 'ganji',
@@ -287,6 +289,7 @@ class MichaelPiperVoiceService {
   }
 
   Future<void> _speakManaged(String text) async {
+    if (_disposed) throw StateError('سرویس گفتار محلی بسته شده است.');
     await _registerManagedEngine();
     final lease = await _resources.acquire(_engineId);
     _speaking = true;
@@ -318,12 +321,18 @@ class MichaelPiperVoiceService {
     }
 
     final wav = _encodeWav(audio.samples, audio.sampleRate);
-    await _player.stop();
-    final completed = _player.onPlayerComplete.first.timeout(
-      Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
-    );
-    await _player.play(BytesSource(wav));
-    await completed;
+    final stopSignal = Completer<void>();
+    _stopSignal = stopSignal;
+    try {
+      await _player.stop();
+      final completed = _player.onPlayerComplete.first.timeout(
+        Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
+      );
+      await _player.play(BytesSource(wav));
+      await Future.any<void>([completed, stopSignal.future]);
+    } finally {
+      if (identical(_stopSignal, stopSignal)) _stopSignal = null;
+    }
   }
 
   Uint8List _encodeWav(Float32List samples, int sampleRate) {
@@ -357,11 +366,15 @@ class MichaelPiperVoiceService {
   }
 
   Future<void> stop() async {
+    final signal = _stopSignal;
+    if (signal != null && !signal.isCompleted) signal.complete();
     await _player.stop();
   }
 
   Future<void> dispose() async {
-    await _player.stop();
+    _disposed = true;
+    await stop();
+    await _speechTail;
     if (_engineRegistered) {
       await _resources.unregister(_engineId);
       _engineRegistered = false;
