@@ -147,12 +147,13 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
                 bottom: 0,
                 width: 64,
                 height: 64,
-                child: Material(
-                  color: const Color(0xFF020812),
-                  child: InkWell(
-                    key: const ValueKey('aura-hidden-exit'),
-                    onTap: exitFullscreen,
-                    child: const SizedBox.expand(),
+                child: GestureDetector(
+                  key: const ValueKey('aura-hidden-exit'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: exitFullscreen,
+                  child: const ColoredBox(
+                    color: Color(0xFF020812),
+                    child: SizedBox.expand(),
                   ),
                 ),
               ),
