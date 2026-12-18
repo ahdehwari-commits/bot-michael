@@ -18,7 +18,8 @@ class MichaelVoiceService {
       'MICHAEL_API_BASE_URL',
       defaultValue: 'https://bot-michael-ecru.vercel.app',
     ),
-  });
+    MichaelEngineResourceManager? engineResources,
+  }) : _localVoices = MichaelPiperVoiceService(resourceManager: engineResources);
 
   final String baseUrl;
   final AudioRecorder _recorder = AudioRecorder();
