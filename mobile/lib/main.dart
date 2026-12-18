@@ -23,6 +23,7 @@ import 'michael_control_center_page.dart';
 import 'services/michael_runtime_policy.dart';
 import 'services/michael_identity_service.dart';
 import 'services/michael_universal_device_processor.dart';
+import 'services/michael_engine_resource_manager.dart';
 import 'michael_identity_manager_page.dart';
 
 void main() => runApp(const MichaelApp());
@@ -100,6 +101,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   );
   MichaelIdentityProfile _identityProfile = MichaelIdentityProfile.defaults();
   MichaelDeviceProfile? _deviceProfile;
+  final MichaelEngineResourceManager _engineResources = MichaelEngineResourceManager();
   String _deviceProfileStatus = 'در حال شناسایی سخت‌افزار دستگاه...';
   bool _pluginsReady = false;
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
@@ -424,13 +426,19 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   Future<void> _initializeUniversalDeviceProfile() async {
     try {
       final profile = await MichaelUniversalDeviceProcessor().detect();
+      if (profile != null) {
+        _engineResources.configureForDevice(
+          memoryBudgetMb: profile.recommendedMemoryBudgetMb,
+          maxHeavyEngines: profile.maxConcurrentHeavyEngines,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _deviceProfile = profile;
         _deviceProfileStatus = profile == null
             ? 'اجرای غیراندرویدی'
             : profile.supportsMinimumAndroid
-                ? '${profile.manufacturer} ${profile.model} · API ${profile.sdkInt} · ${profile.totalRamMb} MB RAM · ${profile.supportedAbis.join(", ")}'
+                ? )}'", ")}'
                 : 'نسخه اندروید پشتیبانی نمی‌شود؛ حداقل API 26 لازم است';
       });
     } catch (error) {
