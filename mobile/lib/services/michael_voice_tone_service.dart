@@ -36,7 +36,6 @@ class MichaelVoiceToneService {
   double _semitones = 0;
   bool _formantPreserve = true;
   AudioFxEngine? _engine;
-  int? _engineSampleRate;
   Future<void> _tail = Future<void>.value();
   bool _loaded = false;
 
@@ -134,7 +133,7 @@ class MichaelVoiceToneService {
     final completer = Completer<Uint8List>();
     _tail = _tail.then((_) async {
       try {
-        completer.complete(await _processSerially(source, format.sampleRate));
+        completer.complete(await _processSerially(source));
       } catch (error, stack) {
         completer.completeError(error, stack);
       }
@@ -142,34 +141,26 @@ class MichaelVoiceToneService {
     return completer.future;
   }
 
-  Future<AudioFxEngine> _engineFor(int sampleRate) async {
-    if (_engine != null && _engineSampleRate != sampleRate) {
-      final previous = _engine!;
-      _engine = null;
-      _engineSampleRate = null;
-      await previous.stop();
-    }
-
+  Future<AudioFxEngine> _engineFor() async {
     if (_engine == null) {
+      // flutter_audio_fx owns a process-wide native singleton. Keep its
+      // realtime configuration stable at 48 kHz; processFile reads each WAV's
+      // own sample rate and passes that rate to its offline DSP renderer.
       final engine = AudioFxEngine(
-        config: EngineConfig(
-          sampleRate: sampleRate,
+        config: const EngineConfig(
+          sampleRate: 48000,
           bufferSize: 512,
           channels: 1,
         ),
       );
       await engine.init();
       _engine = engine;
-      _engineSampleRate = sampleRate;
     }
     return _engine!;
   }
 
-  Future<Uint8List> _processSerially(
-    Uint8List source,
-    int sampleRate,
-  ) async {
-    final engine = await _engineFor(sampleRate);
+  Future<Uint8List> _processSerially(Uint8List source) async {
+    final engine = await _engineFor();
     engine.setChain(<AudioEffect>[
       PitchShift(
         semitones: _semitones,
@@ -199,7 +190,9 @@ class MichaelVoiceToneService {
     await _tail;
     final engine = _engine;
     _engine = null;
-    _engineSampleRate = null;
-    if (engine != null) await engine.stop();
+    if (engine != null) {
+      await engine.stop();
+      engine.dispose();
+    }
   }
 }

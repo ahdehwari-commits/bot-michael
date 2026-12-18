@@ -60,7 +60,7 @@ void main() {
     expect(restored.shouldProcess, isTrue);
   });
 
-  test('reads Sherpa WAV sample rate instead of assuming 48 kHz', () {
+  test('reads Sherpa WAV sample rate from its header', () {
     final info = MichaelVoiceToneService.inspectWavFormat(_wav());
     expect(info.sampleRate, 22050);
     expect(info.channels, 1);
