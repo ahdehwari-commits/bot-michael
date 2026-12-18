@@ -60,10 +60,11 @@ void main() {
 
     final touchSurface = find.descendant(
       of: find.byType(MichaelAuraFullscreenPage),
-      matching: find.byType(Listener),
+      matching: find.byType(GestureDetector),
     );
     expect(touchSurface, findsOneWidget);
-    await tester.tap(touchSurface);
+    expect(tester.getSize(touchSurface), const Size(800, 600));
+    await tester.tapAt(const Offset(400, 300));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsNothing);
