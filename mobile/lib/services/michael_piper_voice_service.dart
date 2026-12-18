@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import 'michael_engine_resource_manager.dart';
+import 'michael_voice_tone_service.dart';
 
 class MichaelVoiceOption {
   const MichaelVoiceOption({
@@ -32,13 +33,17 @@ class MichaelVoiceOption {
 }
 
 class MichaelPiperVoiceService {
-  MichaelPiperVoiceService({MichaelEngineResourceManager? resourceManager})
-      : _resources = resourceManager ?? MichaelEngineResourceManager(
+  MichaelPiperVoiceService({
+    MichaelEngineResourceManager? resourceManager,
+    MichaelVoiceToneService? voiceTone,
+  })  : _voiceTone = voiceTone ?? MichaelVoiceToneService(),
+        _resources = resourceManager ?? MichaelEngineResourceManager(
           maxEstimatedMemoryMb: 256,
           maxConcurrentHeavyEngines: 1,
         );
 
   final MichaelEngineResourceManager _resources;
+  final MichaelVoiceToneService _voiceTone;
   static const String _engineId = 'michael.local.piper_tts';
   bool _engineRegistered = false;
   bool _speaking = false;
@@ -325,6 +330,7 @@ class MichaelPiperVoiceService {
     }
 
     final wav = _encodeWav(audio.samples, audio.sampleRate);
+    final playbackWav = await _voiceTone.processWavBytes(wav);
     if (_disposed) return;
     final stopSignal = Completer<void>();
     _stopSignal = stopSignal;
@@ -334,7 +340,7 @@ class MichaelPiperVoiceService {
       final completed = _player.onPlayerComplete.first.timeout(
         Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
       );
-      await _player.play(BytesSource(wav));
+      await _player.play(BytesSource(playbackWav));
       await Future.any<void>([completed, stopSignal.future]);
     } finally {
       if (identical(_stopSignal, stopSignal)) _stopSignal = null;
