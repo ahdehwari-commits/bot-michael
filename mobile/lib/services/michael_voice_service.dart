@@ -43,14 +43,6 @@ class MichaelVoiceService {
     if (speakingNotifier.value != value) speakingNotifier.value = value;
   }
 
-  Future<void> _speakLocalTracked(String text) async {
-    _setSpeaking(true);
-    try {
-      await _localVoices.speak(text);
-    } finally {
-      _setSpeaking(false);
-    }
-  }
   Completer<void>? _nativeStarted;
   Completer<void>? _nativeFinished;
   String? _recordingPath;
