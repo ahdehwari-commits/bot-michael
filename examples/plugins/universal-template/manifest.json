@@ -14,7 +14,9 @@
     "min": "1.2.0"
   },
   "entrypoint": "main.js",
-  "permissions": [],
+  "permissions": [
+    "voice.registerCommand"
+  ],
   "platforms": {
     "android": { "support": "full" },
     "web": { "support": "unsupported" },
