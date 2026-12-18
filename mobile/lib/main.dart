@@ -1944,6 +1944,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     );
   }
 
+  Widget _buildAuraFace({double? size, bool isListening = false}) =>
+      ValueListenableBuilder<bool>(
+        valueListenable: _voice.speakingNotifier,
+        builder: (context, isSpeaking, _) => MichaelAuraFace(
+          size: size,
+          isActive: true,
+          isListening: isListening,
+          isSpeaking: isSpeaking,
+        ),
+      );
+
   Widget _heroPanel() => Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -1982,11 +1993,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                           ? constraints.maxWidth * 0.92
                           : constraints.maxHeight * 0.92;
                       return Center(
-                        child: MichaelAuraFace(
+                        child: _buildAuraFace(
                           size: faceSize,
-                          isActive: true,
                           isListening: _continuousEnabled,
-                          isSpeaking: _busy,
                         ),
                       );
                     },
@@ -2004,10 +2013,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                       shape: BoxShape.circle,
                       border: Border.all(color: const Color(0xFF62D7C4).withOpacity(0.45)),
                     ),
-                    child: MichaelAuraFace(
-                      isActive: true,
+                    child: _buildAuraFace(
                       isListening: _continuousEnabled,
-                      isSpeaking: _busy,
                     ),
                   ),
                 if (MediaQuery.orientationOf(context) != Orientation.portrait)
