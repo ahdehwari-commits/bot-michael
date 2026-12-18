@@ -216,6 +216,25 @@ class MichaelPiperVoiceService {
     }
   }
 
+  Future<void> _registerManagedEngine() async {
+    if (_engineRegistered) return;
+    _resources.register(MichaelEngineSpec(
+      id: _engineId,
+      estimatedMemoryMb: 256,
+      heavy: true,
+      priority: MichaelEnginePriority.interactive,
+      onLoad: _ensureRuntime,
+      onUnload: _unloadRuntime,
+    ));
+    _engineRegistered = true;
+  }
+
+  Future<void> _unloadRuntime() async {
+    _tts?.free();
+    _tts = null;
+    _loadedVoiceId = null;
+  }
+
   Future<void> _ensureRuntime() async {
     if (_loadedVoiceId == _selectedVoiceId && _tts != null) return;
     if (!await isInstalled(_selectedVoiceId)) {
