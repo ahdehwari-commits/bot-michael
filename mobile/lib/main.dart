@@ -1092,6 +1092,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     );
   }
 
+  Future<void> _openAuraFullscreen() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MichaelAuraFullscreenPage(
+          isListening: _continuousEnabled,
+          isSpeaking: _busy,
+        ),
+      ),
+    );
+  }
+
   Future<void> _openPluginSettings() async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => MichaelPluginSettingsPage(platform: _pluginPlatform),
@@ -1351,6 +1362,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'نمای تمام‌صفحه انیمیشن ایورا؛ لمس صفحه برای خروج',
+              icon: const Icon(Icons.fullscreen_rounded),
+              onPressed: _openAuraFullscreen,
+            ),
             IconButton(
               tooltip: 'مدیریت نام و شخصیت مایکل',
               icon: const Icon(Icons.face_retouching_natural),
