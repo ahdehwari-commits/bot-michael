@@ -30,32 +30,28 @@ void main() {
   });
 
   testWidgets('touching full-screen Aura exits the animation view', (tester) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const MichaelAuraFullscreenPage(),
-                  ),
-                ),
-                child: const Text('open Aura'),
-              ),
-            ),
-          ),
-        ),
+        navigatorKey: navigatorKey,
+        home: const Scaffold(body: Center(child: Text('Michael home'))),
       ),
     );
 
-    await tester.tap(find.text('open Aura'));
+    navigatorKey.currentState!.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const MichaelAuraFullscreenPage(),
+      ),
+    );
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsOneWidget);
 
+    // Touch an empty corner, not the face or the helper label.
     await tester.tapAt(const Offset(20, 20));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsNothing);
-    expect(find.text('open Aura'), findsOneWidget);
+    expect(find.text('Michael home'), findsOneWidget);
   });
 }
