@@ -35,7 +35,14 @@ void main() {
       expect(profile.supportsFeature('local_llm'), isTrue);
     });
 
-    test('high resource profile requires RAM and CPU cores', () {\n      final profile = MichaelDeviceProfile.fromSnapshot(snapshot(ram: 8192));\n      expect(profile.tier, MichaelDeviceTier.high);\n      expect(profile.cpuCores, 8);\n      expect(profile.maxConcurrentHeavyEngines, 2);\n    });\n\n    test('entry device disables memory-heavy features gracefully', () {
+    test('high resource profile requires RAM and CPU cores', () {
+      final profile = MichaelDeviceProfile.fromSnapshot(snapshot(ram: 8192));
+      expect(profile.tier, MichaelDeviceTier.high);
+      expect(profile.cpuCores, 8);
+      expect(profile.maxConcurrentHeavyEngines, 2);
+    });
+
+    test('entry device disables memory-heavy features gracefully', () {
       final profile = MichaelDeviceProfile.fromSnapshot(snapshot(ram: 1536));
       expect(profile.tier, MichaelDeviceTier.entry);
       expect(profile.supportsFeature('local_speech'), isFalse);
