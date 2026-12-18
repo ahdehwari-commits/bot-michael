@@ -102,7 +102,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   );
   MichaelIdentityProfile _identityProfile = MichaelIdentityProfile.defaults();
   MichaelDeviceProfile? _deviceProfile;
-  final MichaelEngineResourceManager _engineResources = MichaelEngineResourceManager();
   String _deviceProfileStatus = 'در حال شناسایی سخت‌افزار دستگاه...';
   bool _pluginsReady = false;
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
