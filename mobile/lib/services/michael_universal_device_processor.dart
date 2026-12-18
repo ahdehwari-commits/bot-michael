@@ -120,7 +120,7 @@ class MichaelDeviceProfile {
             : ram >= 2048
                 ? MichaelDeviceTier.balanced
                 : MichaelDeviceTier.entry;
-    final budget = (ram * 0.25).round().clamp(256, 2048);
+    final budget = (ram * 0.25).round().clamp(256, 2048).toInt();
     return MichaelDeviceProfile(
       sdkInt: s.sdkInt,
       model: s.model,
