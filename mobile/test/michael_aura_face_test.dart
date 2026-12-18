@@ -34,24 +34,40 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: navigatorKey,
-        home: const Scaffold(body: Center(child: Text('Michael home'))),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const MichaelAuraFullscreenPage(),
+                    ),
+                  );
+                },
+                child: const Text('Open Aura'),
+              ),
+            ),
+          ),
+        ),
       ),
     );
 
-    navigatorKey.currentState!.push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => const MichaelAuraFullscreenPage(),
-      ),
-    );
+    await tester.tap(find.text('Open Aura'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsOneWidget);
 
-    // Touch an empty corner, not the face or the helper label.
-    await tester.tapAt(const Offset(20, 20));
+    final gestureDetector = find.descendant(
+      of: find.byType(MichaelAuraFullscreenPage),
+      matching: find.byType(GestureDetector),
+    );
+    expect(gestureDetector, findsOneWidget);
+    await tester.tap(gestureDetector);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsNothing);
-    expect(find.text('Michael home'), findsOneWidget);
+    expect(find.text('Open Aura'), findsOneWidget);
+    expect(navigatorKey.currentState!.canPop(), isFalse);
   });
 }
