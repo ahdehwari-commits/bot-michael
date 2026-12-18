@@ -31,6 +31,16 @@ class MichaelVoiceOption {
 }
 
 class MichaelPiperVoiceService {
+  MichaelPiperVoiceService({MichaelEngineResourceManager? resourceManager})
+      : _resources = resourceManager ?? MichaelEngineResourceManager(
+          maxEstimatedMemoryMb: 256,
+          maxConcurrentHeavyEngines: 1,
+        );
+
+  final MichaelEngineResourceManager _resources;
+  static const String _engineId = 'michael.local.piper_tts';
+  bool _engineRegistered = false;
+  bool _speaking = false;
   static const voices = <MichaelVoiceOption>[
     MichaelVoiceOption(
       id: 'ganji',
