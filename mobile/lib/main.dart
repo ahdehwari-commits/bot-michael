@@ -1368,11 +1368,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               onPressed: _openAuraFullscreen,
             ),
             IconButton(
-              tooltip: 'نمایش تمام‌صفحهٔ چهرهٔ متحرک Aura',
-              icon: const Icon(Icons.animation_rounded),
-              onPressed: _openAuraFullscreen,
-            ),
-            IconButton(
               tooltip: 'مدیریت نام و شخصیت مایکل',
               icon: const Icon(Icons.face_retouching_natural),
               onPressed: _openIdentityManager,
@@ -1974,23 +1969,49 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF62D7C4).withOpacity(0.14),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFF62D7C4).withOpacity(0.45)),
-                  ),
-                  child: MichaelAuraFace(
-                    isActive: _continuousEnabled || _busy,
-                    isListening: _continuousEnabled,
-                    isSpeaking: _busy,
+            if (MediaQuery.orientationOf(context) == Orientation.portrait)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _openAuraFullscreen,
+                child: SizedBox(
+                  width: double.infinity,
+                  height: MediaQuery.sizeOf(context).height * 0.25,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final faceSize = constraints.maxWidth < constraints.maxHeight
+                          ? constraints.maxWidth * 0.92
+                          : constraints.maxHeight * 0.92;
+                      return Center(
+                        child: MichaelAuraFace(
+                          size: faceSize,
+                          isActive: true,
+                          isListening: _continuousEnabled,
+                          isSpeaking: _busy,
+                        ),
+                      );
+                    },
                   ),
                 ),
-                const SizedBox(width: 13),
+              ),
+            Row(
+              children: [
+                if (MediaQuery.orientationOf(context) != Orientation.portrait)
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF62D7C4).withOpacity(0.14),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFF62D7C4).withOpacity(0.45)),
+                    ),
+                    child: MichaelAuraFace(
+                      isActive: true,
+                      isListening: _continuousEnabled,
+                      isSpeaking: _busy,
+                    ),
+                  ),
+                if (MediaQuery.orientationOf(context) != Orientation.portrait)
+                  const SizedBox(width: 13),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
