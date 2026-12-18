@@ -141,10 +141,10 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
                 width: 64,
                 height: 64,
                 child: Builder(
-                  builder: (exitContext) => GestureDetector(
+                  builder: (exitContext) => Listener(
                     key: const ValueKey('aura-hidden-exit'),
                     behavior: HitTestBehavior.opaque,
-                    onTap: () {
+                    onPointerDown: (_) {
                       final navigator = Navigator.of(
                         exitContext,
                         rootNavigator: true,
