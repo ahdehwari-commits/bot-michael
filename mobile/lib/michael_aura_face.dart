@@ -101,7 +101,13 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
         builder: (context, constraints) {
           final faceSize =
               math.min(constraints.maxWidth, constraints.maxHeight) * 0.84;
-          return Stack(
+          return Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (_) {
+              final navigator = Navigator.of(context, rootNavigator: true);
+              if (navigator.canPop()) navigator.pop();
+            },
+            child: Stack(
             fit: StackFit.expand,
             children: [
               const DecoratedBox(
@@ -135,19 +141,8 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
                   ),
                 ),
               ),
-              // This transparent, topmost hit target guarantees that touches
-              // on the eyes, mouth, text, and empty background all exit Aura.
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapDown: (_) {
-                    final navigator = Navigator.of(context);
-                    if (navigator.canPop()) navigator.pop();
-                  },
-                  child: const SizedBox.expand(),
-                ),
-              ),
             ],
+            ),
           );
         },
       ),
