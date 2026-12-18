@@ -10,7 +10,7 @@ on:
       - "docs/PLUGIN_HOST_API_1.1.md"
       - ".github/workflows/build-android.yml"
   pull_request:
-    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-balochi-brain-plugin-20261217]
+    branches: [main, michael-language-learning-plugin-20261217, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-balochi-brain-plugin-20261217]
     paths:
       - "mobile/**"
       - "examples/plugins/**"
