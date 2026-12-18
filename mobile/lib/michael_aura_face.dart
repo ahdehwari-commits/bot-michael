@@ -99,7 +99,7 @@ class _AuraFacePainter extends CustomPainter {
     final eyePaint = Paint()
       ..color = isActive ? const Color(0xFFB8FFF2) : const Color(0xFF78BFB8)
       ..style = PaintingStyle.fill;
-    final eyeHeight = 13 * blink.clamp(0.08, 1.0);
+    final eyeHeight = 13.0 * blink.clamp(0.08, 1.0).toDouble();
     final eyeY = 24.0 - eyeHeight / 2;
     for (final x in <double>[18, 36]) {
       canvas.drawRRect(
@@ -121,7 +121,7 @@ class _AuraFacePainter extends CustomPainter {
       canvas.drawLine(const Offset(31, 11), const Offset(42, 13), browPaint);
     }
 
-    final mouthWidth = isSpeaking ? 9 + pulse * 8 : (isListening ? 12 : 9);
+    final mouthWidth = isSpeaking ? 9.0 + pulse * 8.0 : (isListening ? 12.0 : 9.0);
     final mouthHeight = isSpeaking ? 2.5 + pulse * 4.5 : 2.6;
     final mouthPaint = Paint()
       ..color = isActive ? glowColor : const Color(0xFF78BFB8)
