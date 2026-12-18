@@ -287,12 +287,12 @@ jobs:
           content = app_gradle.read_text()
           if app_gradle.suffix == ".kts":
               import re
-              content, count = re.subn(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 26", content, count=1)
+              content = content.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 26")
               if count == 0 and "minSdk = 26" not in content:
                   content = content.replace("defaultConfig {", "defaultConfig {\\n        minSdk = 26", 1)
           else:
               import re
-              content, count = re.subn(r"minSdkVersion\\s+flutter\\.minSdkVersion", "minSdkVersion 26", content, count=1)
+              content = content.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 26")
               if count == 0 and "minSdkVersion 26" not in content:
                   content = content.replace("defaultConfig {", "defaultConfig {\\n        minSdkVersion 26", 1)
           app_gradle.write_text(content)
