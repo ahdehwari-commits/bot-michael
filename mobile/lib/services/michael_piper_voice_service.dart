@@ -292,6 +292,10 @@ class MichaelPiperVoiceService {
     if (_disposed) throw StateError('سرویس گفتار محلی بسته شده است.');
     await _registerManagedEngine();
     final lease = await _resources.acquire(_engineId);
+    if (_disposed) {
+      await lease.release();
+      return;
+    }
     _speaking = true;
     try {
       await _ensureRuntime();
@@ -321,10 +325,12 @@ class MichaelPiperVoiceService {
     }
 
     final wav = _encodeWav(audio.samples, audio.sampleRate);
+    if (_disposed) return;
     final stopSignal = Completer<void>();
     _stopSignal = stopSignal;
     try {
       await _player.stop();
+      if (stopSignal.isCompleted) return;
       final completed = _player.onPlayerComplete.first.timeout(
         Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
       );
