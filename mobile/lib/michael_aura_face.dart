@@ -101,9 +101,18 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
         builder: (context, constraints) {
           final faceSize =
               math.min(constraints.maxWidth, constraints.maxHeight) * 0.84;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
+          return Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (_) {
+              final route = ModalRoute.of(context);
+              final navigator = Navigator.of(context);
+              if (route != null && route.isCurrent) {
+                navigator.removeRoute(route);
+              }
+            },
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
@@ -143,20 +152,13 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   label: 'بازگشت از حالت تمام‌صفحه',
-                  child: Material(
-                    color: const Color(0xFF020812),
-                    child: InkWell(
-                      key: const ValueKey('aura-hidden-exit'),
-                      onTap: () => Navigator.of(context).pop(),
-                      splashColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      hoverColor: Colors.transparent,
-                      child: const SizedBox.expand(),
-                    ),
+                  child: const SizedBox.expand(
+                    key: ValueKey('aura-hidden-exit'),
                   ),
                 ),
               ),
-            ],
+              ],
+            ),
           );
         },
       ),
