@@ -53,16 +53,34 @@ class MichaelEngineResourceSnapshot {
 /// by the engine adapter; Android process memory must still be profiled.
 class MichaelEngineResourceManager {
   MichaelEngineResourceManager({
-    this.maxEstimatedMemoryMb = 512,
-    this.maxConcurrentHeavyEngines = 1,
-  }) {
+    int maxEstimatedMemoryMb = 512,
+    int maxConcurrentHeavyEngines = 1,
+  })  : _maxEstimatedMemoryMb = maxEstimatedMemoryMb,
+        _maxConcurrentHeavyEngines = maxConcurrentHeavyEngines {
     if (maxEstimatedMemoryMb < 1 || maxConcurrentHeavyEngines < 1) {
       throw ArgumentError('Engine resource limits must be positive.');
     }
   }
 
-  final int maxEstimatedMemoryMb;
-  final int maxConcurrentHeavyEngines;
+  int _maxEstimatedMemoryMb;
+  int _maxConcurrentHeavyEngines;
+
+  int get maxEstimatedMemoryMb => _maxEstimatedMemoryMb;
+  int get maxConcurrentHeavyEngines => _maxConcurrentHeavyEngines;
+
+  /// Applies conservative device-derived limits. Existing active leases are
+  /// never interrupted; the lower ceiling applies to subsequent acquisitions.
+  void configureForDevice({
+    required int memoryBudgetMb,
+    required int maxHeavyEngines,
+  }) {
+    _ensureOpen();
+    if (memoryBudgetMb < 1 || maxHeavyEngines < 1) {
+      throw ArgumentError('Device resource limits must be positive.');
+    }
+    _maxEstimatedMemoryMb = memoryBudgetMb;
+    _maxConcurrentHeavyEngines = maxHeavyEngines;
+  }
   final Map<String, _EngineEntry> _entries = {};
   Future<void> _mutationTail = Future<void>.value();
   int _clock = 0;
