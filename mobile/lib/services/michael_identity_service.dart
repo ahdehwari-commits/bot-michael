@@ -117,8 +117,11 @@ class MichaelIdentityStore {
   final SharedPreferences? _providedPreferences;
   MichaelIdentityProfile? _cached;
 
-  Future<SharedPreferences> get _preferences async =>
-      _providedPreferences ?? SharedPreferences.getInstance();
+  Future<SharedPreferences> get _preferences async {
+    final provided = _providedPreferences;
+    if (provided != null) return provided;
+    return SharedPreferences.getInstance();
+  }
 
   Future<MichaelIdentityProfile> load() async {
     final cached = _cached;
