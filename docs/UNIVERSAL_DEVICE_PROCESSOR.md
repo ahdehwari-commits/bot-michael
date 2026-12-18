@@ -61,3 +61,12 @@ register a `MichaelEngineSpec` and use leases.
 `mobile/lib/services/michael_local_llm_host.dart` now defines the local inference adapter contract and a managed host. A concrete adapter must report availability, load/unload its local model, expose an estimated memory footprint and generate from prompt/history. The host registers each adapter with `MichaelEngineResourceManager`, acquires a lease before inference, and releases it in `finally`. It never performs a cloud fallback. `main.dart` routes offline chat to this host before returning the no-runtime message, so once a real adapter is installed and registered, offline chat can use it without changing the chat UI.
 
 The host is deliberately an adapter boundary, not a language model. **No concrete LLM backend is registered yet**, so this commit does not make generative offline chat operational by itself. The next implementation step is to select and integrate a supported native inference backend that fits the minimum Android/API 26 and device-memory tiers, then add model installation/verification and device tests. No model download, network access, or paid API is triggered by this change.
+
+### Backend selection notes (18 Dec 2026)
+
+The first candidate review found:
+
+- `flutter_gguf` advertises Android API 24+ and `arm64-v8a`, `armeabi-v7a` and `x86_64`, which matches the universal ABI goal. However, its current 0.1.0 release is very new, its GitHub repository has one star and no forks, and pub.dev lists an unverified publisher. It is not accepted as a production dependency until its native binaries, build reproducibility, model lifecycle, and real ARM32/ARM64 device behavior are independently tested.
+- `llamadart` has a richer maintained API surface, but its published Android support matrix currently lists arm64 and x64, not ARM32; its current release also requires Dart 3.10.7 / Flutter 3.38.6. It therefore cannot yet serve every ABI in the one universal APK.
+
+For now the repository keeps the backend-neutral host contract and does not add either dependency. This avoids silently excluding ARM32 devices or putting an unverified native library into every APK. The host can accept a tested backend later without changing chat UI or resource policy.
