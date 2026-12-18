@@ -65,9 +65,10 @@ class MichaelLocalLlmHost {
   }
 
   Future<void> unregister(String id) async {
-    final adapter = _adapters.remove(id);
+    final adapter = _adapters[id];
     if (adapter == null) return;
     await _resources.unregister(id);
+    _adapters.remove(id);
     if (_preferredAdapterId == id) {
       _preferredAdapterId = _adapters.isEmpty ? null : _adapters.keys.first;
     }
