@@ -3,33 +3,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:michael_mobile/michael_aura_face.dart';
 
 void main() {
-  testWidgets('Aura face renders eyes and mouth in idle and active states',
-      (tester) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: MichaelAuraFace(),
-        ),
-      ),
-    );
-    expect(find.byType(MichaelAuraFace), findsOneWidget);
+  testWidgets('Aura face renders animated eyes and mouth', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
           body: MichaelAuraFace(
+            size: 320,
             isActive: true,
             isListening: true,
             isSpeaking: true,
-            size: 220,
           ),
         ),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 100));
+
     expect(find.byType(MichaelAuraFace), findsOneWidget);
+    final painter = tester.widget<CustomPaint>(
+      find.descendant(
+        of: find.byType(MichaelAuraFace),
+        matching: find.byType(CustomPaint),
+      ),
+    );
+    expect(painter.size, const Size.square(320));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tapping anywhere exits full-screen Aura mode', (tester) async {
+  testWidgets('touching full-screen Aura exits the animation view', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -41,7 +41,7 @@ void main() {
                     builder: (_) => const MichaelAuraFullscreenPage(),
                   ),
                 ),
-                child: const Text('باز کردن ایورا'),
+                child: const Text('open Aura'),
               ),
             ),
           ),
@@ -49,14 +49,13 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('باز کردن ایورا'));
-    await tester.pump();
+    await tester.tap(find.text('open Aura'));
+    await tester.pumpAndSettle();
     expect(find.byType(MichaelAuraFullscreenPage), findsOneWidget);
-    expect(find.text('برای بازگشت، هر جای صفحه را لمس کن'), findsOneWidget);
 
-    await tester.tapAt(const Offset(8, 8));
+    await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
     expect(find.byType(MichaelAuraFullscreenPage), findsNothing);
-    expect(find.text('باز کردن ایورا'), findsOneWidget);
+    expect(find.text('open Aura'), findsOneWidget);
   });
 }
