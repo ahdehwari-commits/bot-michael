@@ -35,6 +35,21 @@ class MichaelVoiceService {
   final MichaelVoiceToneService _voiceTone;
   MichaelVoiceToneService get voiceTone => _voiceTone;
   final AudioPlayer _tonePlayer = AudioPlayer();
+  /// True only while an audio engine is actually playing; drives Aura's mouth.
+  final ValueNotifier<bool> speakingNotifier = ValueNotifier<bool>(false);
+
+  void _setSpeaking(bool value) {
+    if (speakingNotifier.value != value) speakingNotifier.value = value;
+  }
+
+  Future<void> _speakLocalTracked(String text) async {
+    _setSpeaking(true);
+    try {
+      await _localVoices.speak(text);
+    } finally {
+      _setSpeaking(false);
+    }
+  }
   Completer<void>? _nativeStarted;
   Completer<void>? _nativeFinished;
   String? _recordingPath;
@@ -73,21 +88,25 @@ class MichaelVoiceService {
         await _tts.awaitSpeakCompletion(true);
       }
       _tts.setStartHandler(() {
+        _setSpeaking(true);
         _lastEngineEvent = 'رویداد شروع پخش دریافت شد';
         _ttsStatus = 'در حال پخش صدا با موتور بومی';
         if (!(_nativeStarted?.isCompleted ?? true)) _nativeStarted!.complete();
       });
       _tts.setCompletionHandler(() {
+        _setSpeaking(false);
         _lastEngineEvent = 'رویداد پایان پخش دریافت شد';
         _ttsStatus = 'پخش صدا تمام شد';
         if (!(_nativeStarted?.isCompleted ?? true)) _nativeStarted!.complete();
         if (!(_nativeFinished?.isCompleted ?? true)) _nativeFinished!.complete();
       });
       _tts.setCancelHandler(() {
+        _setSpeaking(false);
         _lastEngineEvent = 'رویداد لغو پخش دریافت شد';
         _ttsStatus = 'پخش صدا متوقف شد';
       });
       _tts.setErrorHandler((message) {
+        _setSpeaking(false);
         _lastEngineEvent = 'رویداد خطای موتور دریافت شد: $message';
         _ttsStatus = 'خطای موتور گفتار: $message';
         final error = Exception('موتور $_engine خطا داد: $message');
@@ -236,8 +255,13 @@ class MichaelVoiceService {
     final completed = _tonePlayer.onPlayerComplete.first.timeout(
       Duration(seconds: (text.length ~/ 10 + 20).clamp(25, 75).toInt()),
     );
-    await _tonePlayer.play(BytesSource(playbackBytes));
-    await completed;
+    _setSpeaking(true);
+    try {
+      await _tonePlayer.play(BytesSource(playbackBytes));
+      await completed;
+    } finally {
+      _setSpeaking(false);
+    }
     _ttsStatus = 'پخش $engineLabel پس از عبور از تنظیمات Voice Tone کامل شد';
     _lastEngineEvent = 'خروجی WAV موتور $engineLabel از دروازه مشترک Voice Tone عبور کرد';
   }
@@ -626,16 +650,19 @@ class MichaelVoiceService {
   }
 
   Future<void> stopSpeaking() async {
+    _setSpeaking(false);
     await _tts.stop();
     await _tonePlayer.stop();
     await _localVoices.stop();
   }
 
   Future<void> dispose() async {
+    _setSpeaking(false);
     await _recorder.dispose();
     await _tts.stop();
     await _tonePlayer.dispose();
     await _localVoices.dispose();
     await _voiceTone.dispose();
+    speakingNotifier.dispose();
   }
 }
