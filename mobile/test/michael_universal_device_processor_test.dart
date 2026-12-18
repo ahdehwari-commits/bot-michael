@@ -26,7 +26,7 @@ void main() {
       isPhysicalDevice: true,
     );
 
-    test('detects ARM32 and ARM64 and assigns balanced defaults', () {
+    test('detects ARM32 and ARM64 and assigns capable defaults', () {
       final profile = MichaelDeviceProfile.fromSnapshot(snapshot());
       expect(profile.hasArm32, isTrue);
       expect(profile.hasArm64, isTrue);
