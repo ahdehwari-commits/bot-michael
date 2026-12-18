@@ -29,7 +29,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('touching full-screen Aura exits the animation view', (tester) async {
+  testWidgets('touching full-screen Aura returns to the compact active face', (tester) async {
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
@@ -37,7 +37,10 @@ void main() {
         home: Scaffold(
           body: Builder(
             builder: (context) => Center(
-              child: ElevatedButton(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ElevatedButton(
                 onPressed: () {
                   Navigator.of(context).push<void>(
                     MaterialPageRoute<void>(
@@ -46,6 +49,9 @@ void main() {
                   );
                 },
                 child: const Text('Open Aura'),
+                  ),
+                  const MichaelAuraFace(size: 180, isActive: true),
+                ],
               ),
             ),
           ),
@@ -69,6 +75,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsNothing);
     expect(find.text('Open Aura'), findsOneWidget);
+    expect(find.byType(MichaelAuraFace), findsOneWidget);
+    final compactFace = tester.widget<MichaelAuraFace>(find.byType(MichaelAuraFace));
+    expect(compactFace.size, 180);
+    expect(compactFace.isActive, isTrue);
     expect(navigatorKey.currentState!.canPop(), isFalse);
   });
 }
