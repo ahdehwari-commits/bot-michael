@@ -9,11 +9,13 @@ class MichaelAuraFace extends StatefulWidget {
     this.isActive = false,
     this.isListening = false,
     this.isSpeaking = false,
+    this.size = 54,
   });
 
   final bool isActive;
   final bool isListening;
   final bool isSpeaking;
+  final double size;
 
   @override
   State<MichaelAuraFace> createState() => _MichaelAuraFaceState();
@@ -47,7 +49,7 @@ class _MichaelAuraFaceState extends State<MichaelAuraFace>
         final blink = _blinkAt(phase);
         final pulse = (math.sin(phase * math.pi * 2) + 1) / 2;
         return CustomPaint(
-          size: const Size(54, 54),
+          size: Size.square(widget.size),
           painter: _AuraFacePainter(
             blink: blink,
             pulse: pulse,
@@ -66,6 +68,71 @@ class _MichaelAuraFaceState extends State<MichaelAuraFace>
     if (phase < 0.87) return 1 - ((phase - 0.82) / 0.05) * 0.92;
     if (phase < 0.89) return 0.08;
     return 0.08 + ((phase - 0.89) / 0.05) * 0.92;
+  }
+}
+
+/// Full-screen Aura mode. Any touch exits without disabling the animation.
+class MichaelAuraFullscreenPage extends StatelessWidget {
+  const MichaelAuraFullscreenPage({
+    super.key,
+    this.isListening = false,
+    this.isSpeaking = false,
+  });
+
+  final bool isListening;
+  final bool isSpeaking;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF030812),
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(context).maybePop(),
+        child: SizedBox.expand(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final faceSize =
+                  math.min(constraints.maxWidth, constraints.maxHeight) * 0.78;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment.center,
+                        radius: 0.8,
+                        colors: [Color(0xFF102B3A), Color(0xFF030812)],
+                      ),
+                    ),
+                  ),
+                  Center(
+                    child: MichaelAuraFace(
+                      size: faceSize,
+                      isActive: true,
+                      isListening: isListening,
+                      isSpeaking: isSpeaking,
+                    ),
+                  ),
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 28,
+                    child: IgnorePointer(
+                      child: Text(
+                        'برای بازگشت، هر جای صفحه را لمس کن',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white54, fontSize: 13),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -89,7 +156,9 @@ class _AuraFacePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
+    canvas.save();
+    canvas.scale(size.width / 54, size.height / 54);
+    final center = Offset(27, 27);
     final glowColor = isListening ? _blue : _mint;
     final glow = Paint()
       ..color = glowColor.withOpacity(isActive ? 0.15 + pulse * 0.13 : 0.035)
@@ -137,6 +206,7 @@ class _AuraFacePainter extends CustomPainter {
       ),
       mouthPaint,
     );
+    canvas.restore();
   }
 
   @override
