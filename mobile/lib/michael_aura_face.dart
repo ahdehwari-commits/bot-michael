@@ -101,13 +101,6 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
         builder: (context, constraints) {
           final faceSize =
               math.min(constraints.maxWidth, constraints.maxHeight) * 0.84;
-          final routeNavigator = Navigator.of(context);
-          void exitFullscreen() {
-            if (routeNavigator.mounted) {
-              routeNavigator.pop();
-            }
-          }
-
           return Stack(
             fit: StackFit.expand,
             children: [
