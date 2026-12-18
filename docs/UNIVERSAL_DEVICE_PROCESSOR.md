@@ -33,7 +33,7 @@ is set from the profile's conservative budget and its concurrent-heavy-engine
 ceiling from the CPU/RAM tier. Active engine leases are not interrupted when
 the profile is applied; new acquisitions obey the updated ceiling.
 
-The offline Persian Piper/Sherpa TTS adapter is now connected to the manager.
+The offline Persian Piper/Sherpa TTS adapter is connected to the manager.
 It registers one interactive heavy-engine entry, acquires a lease for each
 utterance, and releases it after playback; the manager invokes the adapter's
 load/unload callbacks and will not evict it while the lease is active. Ganji,
@@ -42,9 +42,16 @@ three simultaneously loaded model entries. The adapter currently uses a
 256 MB estimated footprint; this is a planning estimate, not measured Android
 PSS/RSS, and must be calibrated on real devices.
 
-Remaining limitation: a production local LLM, a dedicated local ASR model and
-vision inference are not yet registered with this manager. Android's native
-on-device speech recognizer and Android system TTS are platform services, not
-model adapters controlled by this resource manager. Their availability is
-still checked separately. Do not claim adaptive model loading for those paths
-until their own adapters register a `MichaelEngineSpec` and use leases.
+Android on-device speech recognition sessions are also represented as a
+managed heavy-engine lease. The lease is acquired only for `onDevice: true`
+sessions and released on stop, cancel, recognizer completion/error or service
+disposal. This coordinates ASR and TTS so a low-resource device does not run
+both heavy paths concurrently. Android still owns the recognizer implementation
+and language-pack loading; Michael does not unload the OS speech model itself.
+
+Remaining limitation: a production local LLM and dedicated local ASR model
+runtime (for example, Sherpa ASR) and vision inference are not yet registered.
+Android's native recognizer is session-managed, not a separately loaded model
+adapter. Android system TTS is also a platform service, not managed here.
+Do not claim adaptive model loading for those paths until their own adapters
+register a `MichaelEngineSpec` and use leases.
