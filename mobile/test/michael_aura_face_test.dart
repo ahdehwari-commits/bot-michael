@@ -41,14 +41,14 @@ void main() {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const MichaelAuraFullscreenPage(),
-                    ),
-                  );
-                },
-                child: const Text('Open Aura'),
+                    onPressed: () {
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const MichaelAuraFullscreenPage(),
+                        ),
+                      );
+                    },
+                    child: const Text('Open Aura'),
                   ),
                   const MichaelAuraFace(size: 180, isActive: true),
                 ],
@@ -67,8 +67,14 @@ void main() {
     final hiddenExit = find.byKey(const ValueKey('aura-hidden-exit'));
     expect(hiddenExit, findsOneWidget);
     expect(tester.getSize(hiddenExit), const Size(64, 64));
-    // The invisible exit target is anchored to the bottom-right screen corner.
-    expect(tester.getTopLeft(hiddenExit), const Offset(736, 536));
+    // Allow sub-pixel rounding from the test view's device-pixel ratio.
+    final topLeft = tester.getTopLeft(hiddenExit);
+    expect(topLeft.dx, closeTo(736, 2));
+    expect(topLeft.dy, closeTo(536, 1));
+    final bottomRight = tester.getBottomRight(hiddenExit);
+    expect(bottomRight.dx, closeTo(800, 1));
+    expect(bottomRight.dy, closeTo(600, 1));
+
     await tester.tap(hiddenExit);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
