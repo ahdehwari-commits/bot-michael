@@ -625,5 +625,6 @@ class MichaelVoiceService {
     await _cloudPlayer.dispose();
     await _tonePlayer.dispose();
     await _localVoices.dispose();
+    await _voiceTone.dispose();
   }
 }
