@@ -22,6 +22,7 @@ import 'michael_plugin_settings_page.dart';
 import 'michael_control_center_page.dart';
 import 'services/michael_runtime_policy.dart';
 import 'services/michael_identity_service.dart';
+import 'services/michael_universal_device_processor.dart';
 import 'michael_identity_manager_page.dart';
 
 void main() => runApp(const MichaelApp());
@@ -98,6 +99,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     ),
   );
   MichaelIdentityProfile _identityProfile = MichaelIdentityProfile.defaults();
+  MichaelDeviceProfile? _deviceProfile;
+  String _deviceProfileStatus = 'در حال شناسایی سخت‌افزار دستگاه...';
   bool _pluginsReady = false;
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
   final Map<String, Object?> _pluginSettingValues = <String, Object?>{};
@@ -409,12 +412,31 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   @override
   void initState() {
     super.initState();
+    _initializeUniversalDeviceProfile();
     _loadIdentityProfile();
     _initializeVoice();
     _initializeMemory();
     _loadWakeProfile();
     _initializePlugins();
     _messageFocusNode.addListener(_ensureChatVisibleForTyping);
+  }
+
+  Future<void> _initializeUniversalDeviceProfile() async {
+    try {
+      final profile = await MichaelUniversalDeviceProcessor().detect();
+      if (!mounted) return;
+      setState(() {
+        _deviceProfile = profile;
+        _deviceProfileStatus = profile == null
+            ? 'اجرای غیراندرویدی'
+            : profile.supportsMinimumAndroid
+                ? '${profile.manufacturer} ${profile.model} · API ${profile.sdkInt} · ${profile.totalRamMb} MB RAM · ${profile.supportedAbis.join(", ")}'
+                : 'نسخه اندروید پشتیبانی نمی‌شود؛ حداقل API 26 لازم است';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _deviceProfileStatus = 'شناسایی دستگاه ناموفق بود: $error');
+    }
   }
 
   void _ensureChatVisibleForTyping() {
@@ -1280,6 +1302,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
             children: [
               Text(_identityProfile.name, style: const TextStyle(fontWeight: FontWeight.bold)),
               Text(_identityProfile.role, style: const TextStyle(fontSize: 12)),
+              Text(_deviceProfileStatus, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.white54)),
             ],
           ),
           actions: [
