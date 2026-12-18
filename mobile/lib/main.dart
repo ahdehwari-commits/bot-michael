@@ -1951,7 +1951,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       ValueListenableBuilder<bool>(
         valueListenable: _voice.speakingNotifier,
         builder: (context, isSpeaking, _) => MichaelAuraFace(
-          size: size,
+          size: size ?? 54,
           isActive: true,
           isListening: isListening,
           isSpeaking: isSpeaking,
