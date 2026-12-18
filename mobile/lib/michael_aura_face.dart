@@ -108,13 +108,7 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
             }
           }
 
-          return Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (_) => exitFullscreen(),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: exitFullscreen,
-              child: Stack(
+          return Stack(
             fit: StackFit.expand,
             children: [
               const DecoratedBox(
@@ -142,15 +136,27 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
                 bottom: 28,
                 child: IgnorePointer(
                   child: Text(
-                    'برای بازگشت، هر جای صفحه را لمس کن',
+                    'برای بازگشت، دکمهٔ مخفی گوشهٔ پایین راست را لمس کن',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white54, fontSize: 13),
                   ),
                 ),
               ),
-            ],
+              Positioned(
+                right: 0,
+                bottom: 0,
+                width: 64,
+                height: 64,
+                child: Material(
+                  color: const Color(0xFF020812),
+                  child: InkWell(
+                    key: const ValueKey('aura-hidden-exit'),
+                    onTap: exitFullscreen,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
               ),
-            ),
+            ],
           );
         },
       ),
