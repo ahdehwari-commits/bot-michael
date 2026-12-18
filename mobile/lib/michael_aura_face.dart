@@ -101,9 +101,9 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
         builder: (context, constraints) {
           final faceSize =
               math.min(constraints.maxWidth, constraints.maxHeight) * 0.84;
-          return Listener(
+          return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onPointerDown: (_) {
+            onTapDown: (_) {
               final navigator = Navigator.of(context, rootNavigator: true);
               if (navigator.canPop()) navigator.pop();
             },
