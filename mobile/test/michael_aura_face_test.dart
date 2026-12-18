@@ -50,11 +50,11 @@ void main() {
     );
 
     await tester.tap(find.text('open Aura'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsOneWidget);
 
     await tester.tapAt(const Offset(20, 20));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsNothing);
     expect(find.text('open Aura'), findsOneWidget);
   });
