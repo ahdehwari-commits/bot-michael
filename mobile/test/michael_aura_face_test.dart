@@ -58,12 +58,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsOneWidget);
 
-    final gestureDetector = find.descendant(
+    final touchSurface = find.descendant(
       of: find.byType(MichaelAuraFullscreenPage),
-      matching: find.byType(GestureDetector),
+      matching: find.byType(Listener),
     );
-    expect(gestureDetector, findsOneWidget);
-    await tester.tap(gestureDetector);
+    expect(touchSurface, findsOneWidget);
+    await tester.tapAt(const Offset(400, 300));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsNothing);
