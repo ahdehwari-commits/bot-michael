@@ -21,6 +21,7 @@ void main() {
       hardware: 'test-hw',
       supportedAbis: abis,
       totalRamMb: ram,
+      cpuCores: 8,
       systemFeatures: features,
       isPhysicalDevice: true,
     );
@@ -34,7 +35,7 @@ void main() {
       expect(profile.supportsFeature('local_llm'), isTrue);
     });
 
-    test('entry device disables memory-heavy features gracefully', () {
+    test('high resource profile requires RAM and CPU cores', () {\n      final profile = MichaelDeviceProfile.fromSnapshot(snapshot(ram: 8192));\n      expect(profile.tier, MichaelDeviceTier.high);\n      expect(profile.cpuCores, 8);\n      expect(profile.maxConcurrentHeavyEngines, 2);\n    });\n\n    test('entry device disables memory-heavy features gracefully', () {
       final profile = MichaelDeviceProfile.fromSnapshot(snapshot(ram: 1536));
       expect(profile.tier, MichaelDeviceTier.entry);
       expect(profile.supportsFeature('local_speech'), isFalse);
