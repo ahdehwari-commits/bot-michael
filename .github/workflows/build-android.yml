@@ -394,13 +394,13 @@ jobs:
           for path in gradle_files:
               source = path.read_text()
               updated = re.sub(
-                  r"(\\bcompileSdkVersion\\s+)(?:[0-9]+)",
-                  r"\\g<1>36",
+                  r"(\bcompileSdkVersion\s+)(?:[0-9]+)",
+                  r"\g<1>36",
                   source,
               )
               updated = re.sub(
-                  r"(\\bcompileSdk\\s*=\\s*)(?:[0-9]+)",
-                  r"\\g<1>36",
+                  r"(\bcompileSdk\s*=\s*)(?:[0-9]+)",
+                  r"\g<1>36",
                   updated,
               )
               if updated != source:
