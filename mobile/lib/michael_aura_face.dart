@@ -101,10 +101,20 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
         builder: (context, constraints) {
           final faceSize =
               math.min(constraints.maxWidth, constraints.maxHeight) * 0.84;
-          return GestureDetector(
+          final routeNavigator = Navigator.of(context);
+          void exitFullscreen() {
+            if (routeNavigator.mounted && routeNavigator.canPop()) {
+              routeNavigator.pop();
+            }
+          }
+
+          return Listener(
             behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(context).pop(),
-            child: Stack(
+            onPointerDown: (_) => exitFullscreen(),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: exitFullscreen,
+              child: Stack(
             fit: StackFit.expand,
             children: [
               const DecoratedBox(
@@ -139,6 +149,7 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
                 ),
               ),
             ],
+              ),
             ),
           );
         },
