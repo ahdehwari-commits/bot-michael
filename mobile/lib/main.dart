@@ -82,7 +82,8 @@ class MichaelHomePage extends StatefulWidget {
 }
 
 class _MichaelHomePageState extends State<MichaelHomePage> {
-  final MichaelVoiceService _voice = MichaelVoiceService();
+  final MichaelEngineResourceManager _engineResources = MichaelEngineResourceManager();
+  late final MichaelVoiceService _voice = MichaelVoiceService(engineResources: _engineResources);
   final MichaelContinuousVoiceService _continuousVoice = MichaelContinuousVoiceService();
   final MichaelAiClient _ai = MichaelAiClient();
   final MichaelMemoryService _memory = MichaelMemoryService();
