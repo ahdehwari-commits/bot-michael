@@ -33,9 +33,18 @@ is set from the profile's conservative budget and its concurrent-heavy-engine
 ceiling from the CPU/RAM tier. Active engine leases are not interrupted when
 the profile is applied; new acquisitions obey the updated ceiling.
 
-Important limitation: this is the resource-management contract and adaptive
-limit wiring. The current branch does not yet register a production local LLM,
-ASR, TTS or vision model adapter with this manager. Therefore it does not
-truthfully claim to dynamically load/unload those models yet. Each engine
-adapter must register a `MichaelEngineSpec` and acquire/release a lease before
-its model lifecycle is controlled by the manager.
+The offline Persian Piper/Sherpa TTS adapter is now connected to the manager.
+It registers one interactive heavy-engine entry, acquires a lease for each
+utterance, and releases it after playback; the manager invokes the adapter's
+load/unload callbacks and will not evict it while the lease is active. Ganji,
+Amir and Gyro share this one runtime slot, so switching voice does not create
+three simultaneously loaded model entries. The adapter currently uses a
+256 MB estimated footprint; this is a planning estimate, not measured Android
+PSS/RSS, and must be calibrated on real devices.
+
+Remaining limitation: a production local LLM, a dedicated local ASR model and
+vision inference are not yet registered with this manager. Android's native
+on-device speech recognizer and Android system TTS are platform services, not
+model adapters controlled by this resource manager. Their availability is
+still checked separately. Do not claim adaptive model loading for those paths
+until their own adapters register a `MichaelEngineSpec` and use leases.
