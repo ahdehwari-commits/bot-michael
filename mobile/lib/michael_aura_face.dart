@@ -143,13 +143,15 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   label: 'بازگشت از حالت تمام‌صفحه',
-                  child: GestureDetector(
-                    key: const ValueKey('aura-hidden-exit'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => Navigator.of(context, rootNavigator: true).pop(),
-                    child: const ColoredBox(
-                      color: Color(0xFF020812),
-                      child: SizedBox.expand(),
+                  child: Material(
+                    color: const Color(0xFF020812),
+                    child: InkWell(
+                      key: const ValueKey('aura-hidden-exit'),
+                      onTap: () => Navigator.of(context).pop(),
+                      splashColor: Colors.transparent,
+                      highlightColor: Colors.transparent,
+                      hoverColor: Colors.transparent,
+                      child: const SizedBox.expand(),
                     ),
                   ),
                 ),
