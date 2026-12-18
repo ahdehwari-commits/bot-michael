@@ -438,7 +438,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         _deviceProfileStatus = profile == null
             ? 'اجرای غیراندرویدی'
             : profile.supportsMinimumAndroid
-                ? )}'", ")}'
+                ? '${profile.manufacturer} ${profile.model} · API ${profile.sdkInt} · ${profile.totalRamMb} MB RAM · ${profile.cpuCores} هسته · بودجه موتور ${_engineResources.maxEstimatedMemoryMb} MB · ${profile.supportedAbis.join(", ")}'
                 : 'نسخه اندروید پشتیبانی نمی‌شود؛ حداقل API 26 لازم است';
       });
     } catch (error) {
