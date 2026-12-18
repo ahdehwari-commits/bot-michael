@@ -1531,7 +1531,19 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               ),
             ),
             const SizedBox(height: 10),
-            MichaelBleControlPanel(transport: _bleTransport),
+            if (_deviceProfile == null)
+              _panel(
+                'تشخیص سخت‌افزار',
+                const Text('در حال بررسی قابلیت بلوتوث کم‌مصرف دستگاه هستم؛ تا پایان بررسی فرمان سخت‌افزاری فعال نمی‌شود.'),
+              )
+            else if (!_deviceProfile!.supportsMinimumAndroid ||
+                !_deviceProfile!.hasBluetoothLe)
+              _panel(
+                'کنترل ربات از طریق BLE',
+                const Text('این دستگاه بلوتوث کم‌مصرف سازگار ندارد یا نسخه اندروید آن پشتیبانی نمی‌شود؛ کنترل سخت‌افزار غیرفعال است.'),
+              )
+            else
+              MichaelBleControlPanel(transport: _bleTransport),
             const SizedBox(height: 10),
             _panel(
               'صدای فارسی و موتور گفتار',
