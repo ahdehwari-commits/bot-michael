@@ -103,7 +103,7 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
               math.min(constraints.maxWidth, constraints.maxHeight) * 0.84;
           final routeNavigator = Navigator.of(context);
           void exitFullscreen() {
-            if (routeNavigator.mounted && routeNavigator.canPop()) {
+            if (routeNavigator.mounted) {
               routeNavigator.pop();
             }
           }
