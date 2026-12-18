@@ -100,7 +100,7 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
       body: Listener(
         behavior: HitTestBehavior.opaque,
         // Exit on the first touch, including drags and taps on the face.
-        onPointerDown: (_) => Navigator.of(context).maybePop(),
+        onPointerDown: (_) => Navigator.of(context).pop(),
         child: SizedBox.expand(
           child: LayoutBuilder(
             builder: (context, constraints) {
