@@ -4,6 +4,37 @@ import '../lib/services/michael_engine_resource_manager.dart';
 
 void main() {
   group('MichaelEngineResourceManager', () {
+    test('updates limits from detected device without interrupting leases', () async {
+      final manager = MichaelEngineResourceManager(
+        maxEstimatedMemoryMb: 512,
+        maxConcurrentHeavyEngines: 2,
+      );
+      manager.configureForDevice(memoryBudgetMb: 384, maxHeavyEngines: 1);
+      expect(manager.maxEstimatedMemoryMb, 384);
+      expect(manager.maxConcurrentHeavyEngines, 1);
+      manager.register(MichaelEngineSpec(
+        id: 'small-engine',
+        estimatedMemoryMb: 300,
+        heavy: true,
+        onLoad: () async {},
+        onUnload: () async {},
+      ));
+      manager.register(MichaelEngineSpec(
+        id: 'large-engine',
+        estimatedMemoryMb: 400,
+        heavy: true,
+        onLoad: () async {},
+        onUnload: () async {},
+      ));
+      final lease = await manager.acquire('small-engine');
+      await expectLater(
+        manager.acquire('large-engine'),
+        throwsA(isA<MichaelEngineResourceException>()),
+      );
+      await lease.release();
+      await manager.close();
+    });
+
     test('enforces one active heavy engine', () async {
       final manager = MichaelEngineResourceManager(
         maxEstimatedMemoryMb: 700,
