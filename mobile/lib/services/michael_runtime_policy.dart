@@ -92,9 +92,9 @@ class MichaelRuntimePolicy {
       throw const FormatException('ساختار سیاست موتورهای مایکل معتبر نیست.');
     }
     return MichaelRuntimePolicy(
-      llmPriority: readList('llmPriority', defaults().llmPriority),
-      ttsPriority: readList('ttsPriority', defaults().ttsPriority),
-      asrPriority: readList('asrPriority', defaults().asrPriority),
+      llmPriority: readList('llmPriority', MichaelRuntimePolicy.defaults().llmPriority),
+      ttsPriority: readList('ttsPriority', MichaelRuntimePolicy.defaults().ttsPriority),
+      asrPriority: readList('asrPriority', MichaelRuntimePolicy.defaults().asrPriority),
       allowCloud: cloud as bool? ?? false,
       strictOffline: offline as bool? ?? true,
       maxConcurrentHeavyEngines: concurrent as int? ?? 1,
@@ -152,8 +152,11 @@ class MichaelRuntimePolicyStore {
   final SharedPreferences? _providedPreferences;
   MichaelRuntimePolicy? _cached;
 
-  Future<SharedPreferences> get _preferences async =>
-      _providedPreferences ?? SharedPreferences.getInstance();
+  Future<SharedPreferences> get _preferences async {
+    final provided = _providedPreferences;
+    if (provided != null) return provided;
+    return await SharedPreferences.getInstance();
+  }
 
   Future<MichaelRuntimePolicy> load() async {
     final cached = _cached;
