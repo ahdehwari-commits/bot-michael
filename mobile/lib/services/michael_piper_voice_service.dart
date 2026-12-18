@@ -102,14 +102,12 @@ class MichaelPiperVoiceService {
 
   Future<void> selectVoice(String id) async {
     voice(id);
+    if (_speaking) {
+      throw StateError('هنگام پخش صدا نمی‌توان موتور گفتار را عوض کرد.');
+    }
     _selectedVoiceId = id;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_preferenceKey, id);
-    if (_loadedVoiceId != id) {
-      _tts?.free();
-      _tts = null;
-      _loadedVoiceId = null;
-      }
   }
 
   Future<void> downloadVoice(
