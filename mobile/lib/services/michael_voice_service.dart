@@ -400,7 +400,7 @@ class MichaelVoiceService {
     if (await _localVoices.isInstalled(selected)) {
       try {
         _ttsStatus = 'گفتار کاملاً محلی با صدای ${_localVoices.selectedVoiceName}';
-        await _localVoices.speak(text);
+        await _speakLocalTracked(text);
         _lastEngineEvent = 'پخش آفلاین Sherpa-ONNX/Piper تأیید شد';
         return true;
       } catch (error) {
@@ -411,7 +411,7 @@ class MichaelVoiceService {
       try {
         await _localVoices.selectVoice('amir');
         _ttsStatus = 'در حال استفاده از صدای محلی Amir؛ بدون موتور ابری/سیستمی';
-        await _localVoices.speak(text);
+        await _speakLocalTracked(text);
         _lastEngineEvent = 'پخش آفلاین Amir تأیید شد';
         return true;
       } catch (error) {
@@ -467,7 +467,7 @@ class MichaelVoiceService {
           throw Exception('مدل صدای محلی ${_localVoices.selectedVoiceName} نصب نیست.');
         }
         _ttsStatus = 'در حال گفتار آفلاین فارسی با صدای ${_localVoices.selectedVoiceName}';
-        await _localVoices.speak(text);
+        await _speakLocalTracked(text);
       },
       google: () async {
         _ttsStatus = 'صدای محلی ناموفق بود؛ در حال انتقال به Google TTS';
@@ -482,7 +482,7 @@ class MichaelVoiceService {
         try {
           await _localVoices.selectVoice('amir');
           _ttsStatus = 'Google TTS ناموفق بود؛ در حال استفاده از صدای محلی Amir';
-          await _localVoices.speak(text);
+          await _speakLocalTracked(text);
         } finally {
           if (previousVoice != 'amir') {
             await _localVoices.selectVoice(previousVoice);
@@ -551,7 +551,7 @@ class MichaelVoiceService {
                 await _localVoices.selectVoice(engine);
               }
               _ttsStatus = 'گفتار آفلاین با صدای ' + engine + '؛ مطابق اولویت کاربر';
-              await _localVoices.speak(text);
+              await _speakLocalTracked(text);
               _lastEngineEvent = 'پخش محلی Sherpa-ONNX با ' + engine + ' تأیید شد';
               return true;
             case 'balochi_sherpa':
