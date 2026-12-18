@@ -2,10 +2,19 @@ import 'dart:async';
 
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
+import 'michael_engine_resource_manager.dart';
+
 /// Foreground, always-ready wake-word listener for the Android app.
 /// Android's speech recognizer may stop after silence or a system interruption;
 /// status/error callbacks let the owner restart listening while the session is on.
 class MichaelContinuousVoiceService {
+  MichaelContinuousVoiceService({MichaelEngineResourceManager? resourceManager})
+      : _resources = resourceManager ?? MichaelEngineResourceManager();
+
+  final MichaelEngineResourceManager _resources;
+  static const String _asrEngineId = 'michael.android.ondevice_asr';
+  bool _asrEngineRegistered = false;
+  MichaelEngineLease? _asrLease;
   final stt.SpeechToText _speech = stt.SpeechToText();
   bool _initialized = false;
   bool _disposed = false;
@@ -17,6 +26,33 @@ class MichaelContinuousVoiceService {
 
   String get localeId => _localeId;
 
+  Future<void> _registerOnDeviceAsr() async {
+    if (_asrEngineRegistered) return;
+    _resources.register(MichaelEngineSpec(
+      id: _asrEngineId,
+      estimatedMemoryMb: 96,
+      heavy: true,
+      priority: MichaelEnginePriority.interactive,
+      onLoad: () async {},
+      onUnload: () async {
+        if (_speech.isListening) await _speech.stop();
+      },
+    ));
+    _asrEngineRegistered = true;
+  }
+
+  Future<void> _acquireOnDeviceAsr() async {
+    if (_asrLease != null) return;
+    await _registerOnDeviceAsr();
+    _asrLease = await _resources.acquire(_asrEngineId);
+  }
+
+  Future<void> _releaseOnDeviceAsr() async {
+    final lease = _asrLease;
+    _asrLease = null;
+    await lease?.release();
+  }
+
   bool get isListening => _speech.isListening;
 
   Future<bool> initialize({
@@ -26,7 +62,13 @@ class MichaelContinuousVoiceService {
     if (_disposed) return false;
     if (_initialized) return true;
     _initialized = await _speech.initialize(
-      onStatus: onStatus,
+      onStatus: (status) {
+        final normalized = status.toLowerCase();
+        if (normalized == 'done' || normalized == 'notlistening') {
+          unawaited(_releaseOnDeviceAsr());
+        }
+        onStatus(status);
+      },
       onError: (error) {
         _offlineBalochiErrorHandler?.call(error.errorMsg);
         onError(error.errorMsg);
@@ -55,16 +97,22 @@ class MichaelContinuousVoiceService {
     bool onDevice = false,
   }) async {
     if (_disposed || !_initialized || _speech.isListening) return;
-    await _speech.listen(
-      localeId: _localeId,
-      onDevice: onDevice,
-      listenFor: const Duration(seconds: 50),
-      pauseFor: const Duration(seconds: 3),
-      partialResults: true,
-      cancelOnError: false,
-      listenMode: stt.ListenMode.dictation,
-      onResult: (result) => onResult(result.recognizedWords, result.finalResult),
-    );
+    if (onDevice) await _acquireOnDeviceAsr();
+    try {
+      await _speech.listen(
+        localeId: _localeId,
+        onDevice: onDevice,
+        listenFor: const Duration(seconds: 50),
+        pauseFor: const Duration(seconds: 3),
+        partialResults: true,
+        cancelOnError: false,
+        listenMode: stt.ListenMode.dictation,
+        onResult: (result) => onResult(result.recognizedWords, result.finalResult),
+      );
+    } catch (_) {
+      await _releaseOnDeviceAsr();
+      rethrow;
+    }
   }
 
 
@@ -98,6 +146,7 @@ class MichaelContinuousVoiceService {
       if (!available) throw StateError('موتور تشخیص گفتار دستگاه در دسترس نیست.');
     }
     if (_speech.isListening) await _speech.stop();
+    await _releaseOnDeviceAsr();
     final availableLocales = await _speech.locales();
     final localeId = findOfflineBalochiLocale(
       availableLocales.map((locale) => locale.localeId),
@@ -118,6 +167,7 @@ class MichaelContinuousVoiceService {
       }
     };
     try {
+      await _acquireOnDeviceAsr();
       await _speech.listen(
         localeId: localeId,
         onDevice: true,
@@ -144,6 +194,7 @@ class MichaelContinuousVoiceService {
     } catch (_) {
       _offlineBalochiResult = null;
       _offlineBalochiErrorHandler = null;
+      await _releaseOnDeviceAsr();
       rethrow;
     }
   }
@@ -161,6 +212,7 @@ class MichaelContinuousVoiceService {
     } finally {
       _offlineBalochiResult = null;
       _offlineBalochiErrorHandler = null;
+      await _releaseOnDeviceAsr();
     }
   }
 
@@ -173,16 +225,19 @@ class MichaelContinuousVoiceService {
     _offlineBalochiResult = null;
     _offlineBalochiErrorHandler = null;
     _lastOfflineBalochiText = '';
+    await _releaseOnDeviceAsr();
   }
 
   String? get offlineBalochiLocaleId => _offlineBalochiLocaleId;
 
   Future<void> stop() async {
     if (_speech.isListening) await _speech.stop();
+    await _releaseOnDeviceAsr();
   }
 
   Future<void> cancel() async {
     if (_speech.isListening) await _speech.cancel();
+    await _releaseOnDeviceAsr();
   }
 
   Future<void> dispose() async {
