@@ -346,8 +346,13 @@ class MichaelPiperVoiceService {
   }
 
   Future<void> dispose() async {
-    _tts?.free();
-    _tts = null;
+    await _player.stop();
+    if (_engineRegistered) {
+      await _resources.unregister(_engineId);
+      _engineRegistered = false;
+    } else {
+      await _unloadRuntime();
+    }
     await _player.dispose();
   }
 }
