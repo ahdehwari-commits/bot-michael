@@ -70,6 +70,7 @@ class MichaelContinuousVoiceService {
         onStatus(status);
       },
       onError: (error) {
+        unawaited(_releaseOnDeviceAsr());
         _offlineBalochiErrorHandler?.call(error.errorMsg);
         onError(error.errorMsg);
       },
@@ -243,5 +244,9 @@ class MichaelContinuousVoiceService {
   Future<void> dispose() async {
     _disposed = true;
     await cancel();
+    if (_asrEngineRegistered) {
+      await _resources.unregister(_asrEngineId);
+      _asrEngineRegistered = false;
+    }
   }
 }
