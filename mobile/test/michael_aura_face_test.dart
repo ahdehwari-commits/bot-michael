@@ -64,13 +64,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsOneWidget);
 
-    final touchSurface = find.descendant(
-      of: find.byType(MichaelAuraFullscreenPage),
-      matching: find.byType(GestureDetector),
-    );
-    expect(touchSurface, findsOneWidget);
-    expect(tester.getSize(touchSurface), const Size(800, 600));
-    await tester.tapAt(const Offset(400, 300));
+    final hiddenExit = find.byKey(const ValueKey('aura-hidden-exit'));
+    expect(hiddenExit, findsOneWidget);
+    expect(tester.getSize(hiddenExit), const Size(64, 64));
+    // The invisible exit target is anchored to the bottom-right screen corner.
+    expect(tester.getTopLeft(hiddenExit), const Offset(736, 536));
+    await tester.tap(hiddenExit);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MichaelAuraFullscreenPage), findsNothing);
