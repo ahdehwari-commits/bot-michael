@@ -97,9 +97,10 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF020812),
-      body: GestureDetector(
+      body: Listener(
         behavior: HitTestBehavior.opaque,
-        onTap: () => Navigator.of(context).maybePop(),
+        // Exit on the first touch, including drags and taps on the face.
+        onPointerDown: (_) => Navigator.of(context).maybePop(),
         child: SizedBox.expand(
           child: LayoutBuilder(
             builder: (context, constraints) {
