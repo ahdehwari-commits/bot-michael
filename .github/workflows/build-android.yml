@@ -288,11 +288,11 @@ jobs:
           if app_gradle.suffix == ".kts":
               content = content.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
               if "minSdk = 26" not in content:
-                  content = content.replace("defaultConfig {", "defaultConfig {\\n        minSdk = 26", 1)
+                  content = content.replace("defaultConfig {", "defaultConfig {\n        minSdk = 26", 1)
           else:
               content = content.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 26")
               if "minSdkVersion 26" not in content:
-                  content = content.replace("defaultConfig {", "defaultConfig {\\n        minSdkVersion 26", 1)
+                  content = content.replace("defaultConfig {", "defaultConfig {\n        minSdkVersion 26", 1)
           app_gradle.write_text(content)
           print(f"Configured minimum Android API 26 in {app_gradle}")
           PY
