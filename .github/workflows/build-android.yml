@@ -274,6 +274,31 @@ jobs:
               generated_test.unlink()
           PY
 
+      - name: Enforce universal Android package settings
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
+          app_gradle = next((p for p in candidates if p.exists()), None)
+          if app_gradle is None:
+              raise SystemExit("Generated Android app Gradle file was not found")
+          content = app_gradle.read_text()
+          if app_gradle.suffix == ".kts":
+              import re
+              content, count = re.subn(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 26", content, count=1)
+              if count == 0 and "minSdk = 26" not in content:
+                  content = content.replace("defaultConfig {", "defaultConfig {\\n        minSdk = 26", 1)
+          else:
+              import re
+              content, count = re.subn(r"minSdkVersion\\s+flutter\\.minSdkVersion", "minSdkVersion 26", content, count=1)
+              if count == 0 and "minSdkVersion 26" not in content:
+                  content = content.replace("defaultConfig {", "defaultConfig {\\n        minSdkVersion 26", 1)
+          app_gradle.write_text(content)
+          print(f"Configured minimum Android API 26 in {app_gradle}")
+          PY
+
       - name: Resolve Flutter dependencies
         working-directory: mobile
         run: flutter pub get
@@ -443,18 +468,18 @@ jobs:
               print(f"Aligned {plugin_gradle} to compileSdk 36")
           PY
 
-      - name: Build compact ARM64 debug APK for Galaxy A55
+      - name: Build one universal Android debug APK (ARM32, ARM64, x86_64)
         working-directory: mobile
         env:
           GRADLE_OPTS: -Dorg.gradle.logging.stacktrace=full
-        run: flutter build apk --debug --verbose --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+        run: flutter build apk --debug --verbose --target-platform android-arm,android-arm64,android-x64 --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
 
       - name: Upload ARM64 APK artifact
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: michael-android-arm64-debug-apk
-          path: mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
+          name: michael-android-universal-debug-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
           # GitHub artifact storage can be exhausted independently of repository storage.
