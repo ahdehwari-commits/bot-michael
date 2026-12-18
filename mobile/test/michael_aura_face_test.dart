@@ -30,6 +30,11 @@ void main() {
   });
 
   testWidgets('touching full-screen Aura returns to the compact active face', (tester) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
@@ -67,13 +72,8 @@ void main() {
     final hiddenExit = find.byKey(const ValueKey('aura-hidden-exit'));
     expect(hiddenExit, findsOneWidget);
     expect(tester.getSize(hiddenExit), const Size(64, 64));
-    // Allow sub-pixel rounding from the test view's device-pixel ratio.
-    final topLeft = tester.getTopLeft(hiddenExit);
-    expect(topLeft.dx, closeTo(736, 2));
-    expect(topLeft.dy, closeTo(536, 1));
-    final bottomRight = tester.getBottomRight(hiddenExit);
-    expect(bottomRight.dx, closeTo(800, 1));
-    expect(bottomRight.dy, closeTo(600, 1));
+    expect(tester.getTopLeft(hiddenExit), const Offset(736, 536));
+    expect(tester.getBottomRight(hiddenExit), const Offset(800, 600));
 
     await tester.tap(hiddenExit);
     await tester.pump();
