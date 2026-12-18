@@ -43,6 +43,49 @@ jobs:
           node --check --input-type=module < examples/plugins/footballer/main.js
           node examples/plugins/footballer/test-conversation.mjs
 
+      - name: Validate and package offline Language Coach plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLUGIN="examples/plugins/language-coach"
+          OUT="dist/language-coach"
+          mkdir -p "$OUT"
+          node --check --input-type=module < "$PLUGIN/main.js"
+          node "$PLUGIN/test.mjs"
+          node tools/package-mplugin.mjs --check "$PLUGIN"
+          # Create a one-build Ed25519 publisher key. The private key stays in
+          # the ephemeral runner and is never uploaded or committed.
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import crypto from "node:crypto";
+          const {publicKey, privateKey} = crypto.generateKeyPairSync("ed25519");
+          fs.writeFileSync("/tmp/michael-language-coach-publisher.pem",
+            privateKey.export({type:"pkcs8",format:"pem"}), {mode:0o600, flag:"wx"});
+          const der = publicKey.export({type:"spki",format:"der"});
+          fs.writeFileSync("dist/language-coach/publisher-public-key.hex",
+            der.subarray(-32).toString("hex") + "\n", {flag:"wx"});
+          NODE
+          node tools/package-mplugin.mjs "$PLUGIN" "$OUT/michael-language-coach-0.3.0.mplugin" /tmp/michael-language-coach-publisher.pem
+          sha256sum "$OUT/michael-language-coach-0.3.0.mplugin" > "$OUT/SHA256SUMS.txt"
+          cat > "$OUT/INSTALL-FA.txt" <<'TXT'
+          افزونه: مربی آموزش زبان مایکل
+          نسخه: 0.3.0
+          1) فایل publisher-public-key.hex را در بخش کلیدهای ناشر Web Lab / Michael وارد و ثبت کنید.
+          2) سپس فایل michael-language-coach-0.3.0.mplugin را از بخش نصب افزونه انتخاب کنید.
+          3) این افزونه رمز عبور ندارد؛ امضای Ed25519 و کلید عمومی ناشر جایگزین رمز ساختگی است.
+          4) فایل SHA256SUMS.txt برای کنترل سلامت بسته است.
+          کلید خصوصی داخل بسته نیست و در CI نیز منتشر نمی‌شود.
+          توجه: کلید عمومی این ساخت موقت است؛ برای به‌روزرسانی با کلید ثابت باید کلید ناشر پایدار و امن تعریف شود.
+          TXT
+
+      - name: Upload signed Language Coach plugin package
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-language-coach-plugin-0.3.0
+          path: dist/language-coach/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Set up Java 17 for Android Gradle builds
         uses: actions/setup-java@v4
         with:
