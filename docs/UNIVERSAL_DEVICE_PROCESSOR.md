@@ -55,3 +55,9 @@ Android's native recognizer is session-managed, not a separately loaded model
 adapter. Android system TTS is also a platform service, not managed here.
 Do not claim adaptive model loading for those paths until their own adapters
 register a `MichaelEngineSpec` and use leases.
+
+## Local LLM integration boundary
+
+`mobile/lib/services/michael_local_llm_host.dart` now defines the local inference adapter contract and a managed host. A concrete adapter must report availability, load/unload its local model, expose an estimated memory footprint and generate from prompt/history. The host registers each adapter with `MichaelEngineResourceManager`, acquires a lease before inference, and releases it in `finally`. It never performs a cloud fallback. `main.dart` routes offline chat to this host before returning the no-runtime message, so once a real adapter is installed and registered, offline chat can use it without changing the chat UI.
+
+The host is deliberately an adapter boundary, not a language model. **No concrete LLM backend is registered yet**, so this commit does not make generative offline chat operational by itself. The next implementation step is to select and integrate a supported native inference backend that fits the minimum Android/API 26 and device-memory tiers, then add model installation/verification and device tests. No model download, network access, or paid API is triggered by this change.
