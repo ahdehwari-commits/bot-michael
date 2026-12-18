@@ -19,6 +19,7 @@ import 'plugins/michael_plugin_home_card.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
 import 'michael_plugin_settings_page.dart';
+import 'michael_voice_tone_settings_page.dart';
 import 'michael_control_center_page.dart';
 import 'services/michael_runtime_policy.dart';
 import 'services/michael_identity_service.dart';
@@ -1080,6 +1081,16 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
     ));
   }
 
+  Future<void> _openVoiceToneSettings() async {
+    await _voice.voiceTone.initialize();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MichaelVoiceToneSettingsPage(service: _voice.voiceTone),
+      ),
+    );
+  }
+
   Future<void> _openPluginSettings() async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => MichaelPluginSettingsPage(platform: _pluginPlatform),
@@ -1364,6 +1375,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
               tooltip: 'مرکز کنترل موتورهای مایکل',
               icon: const Icon(Icons.settings_suggest_outlined),
               onPressed: _openControlCenter,
+            ),
+            IconButton(
+              tooltip: 'استودیوی تغییر تُن صدا',
+              icon: const Icon(Icons.graphic_eq_rounded),
+              onPressed: _openVoiceToneSettings,
             ),
             IconButton(
               tooltip: 'تنظیمات افزونه‌ها',
