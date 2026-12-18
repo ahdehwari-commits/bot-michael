@@ -144,14 +144,8 @@ class MichaelAuraFullscreenPage extends StatelessWidget {
                   builder: (exitContext) => Listener(
                     key: const ValueKey('aura-hidden-exit'),
                     behavior: HitTestBehavior.opaque,
-                    onPointerDown: (_) {
-                      final navigator = Navigator.of(
-                        exitContext,
-                        rootNavigator: true,
-                      );
-                      if (navigator.mounted && navigator.canPop()) {
-                        navigator.pop();
-                      }
+                    onPointerUp: (_) {
+                      Navigator.of(exitContext).pop();
                     },
                     child: const ColoredBox(
                       color: Color(0xFF020812),
