@@ -69,7 +69,7 @@ class MichaelLocalLlmHost {
     if (adapter == null) return;
     await _resources.unregister(id);
     if (_preferredAdapterId == id) {
-      _preferredAdapterId = _adapters.keys.firstOrNull;
+      _preferredAdapterId = _adapters.isEmpty ? null : _adapters.keys.first;
     }
   }
 
