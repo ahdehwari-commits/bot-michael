@@ -18,6 +18,7 @@ class MichaelAndroidSnapshot {
     required this.hardware,
     required this.supportedAbis,
     required this.totalRamMb,
+    required this.cpuCores,
     required this.systemFeatures,
     required this.isPhysicalDevice,
   });
@@ -28,6 +29,7 @@ class MichaelAndroidSnapshot {
   final String hardware;
   final List<String> supportedAbis;
   final int totalRamMb;
+  final int cpuCores;
   final Set<String> systemFeatures;
   final bool isPhysicalDevice;
 }
@@ -40,6 +42,7 @@ class MichaelDeviceProfile {
     required this.hardware,
     required this.supportedAbis,
     required this.totalRamMb,
+    required this.cpuCores,
     required this.tier,
     required this.isPhysicalDevice,
     required this.hasArm32,
@@ -58,6 +61,7 @@ class MichaelDeviceProfile {
   final String hardware;
   final List<String> supportedAbis;
   final int totalRamMb;
+  final int cpuCores;
   final MichaelDeviceTier tier;
   final bool isPhysicalDevice;
   final bool hasArm32;
@@ -113,7 +117,8 @@ class MichaelDeviceProfile {
 
   static MichaelDeviceProfile fromSnapshot(MichaelAndroidSnapshot s) {
     final ram = s.totalRamMb < 0 ? 0 : s.totalRamMb;
-    final tier = ram >= 8192
+    final cores = s.cpuCores < 1 ? 1 : s.cpuCores;
+    final tier = ram >= 8192 && cores >= 8
         ? MichaelDeviceTier.high
         : ram >= 4096
             ? MichaelDeviceTier.capable
@@ -128,6 +133,7 @@ class MichaelDeviceProfile {
       hardware: s.hardware,
       supportedAbis: List.unmodifiable(s.supportedAbis),
       totalRamMb: ram,
+      cpuCores: cores,
       tier: tier,
       isPhysicalDevice: s.isPhysicalDevice,
       hasArm32: s.supportedAbis.any((abi) => abi == 'armeabi-v7a' || abi == 'armeabi'),
@@ -137,7 +143,7 @@ class MichaelDeviceProfile {
       hasBluetooth: s.systemFeatures.contains('android.hardware.bluetooth'),
       hasBluetoothLe: s.systemFeatures.contains('android.hardware.bluetooth_le'),
       recommendedMemoryBudgetMb: budget,
-      maxConcurrentHeavyEngines: ram >= 8192 ? 2 : 1,
+      maxConcurrentHeavyEngines: ram >= 8192 && cores >= 8 ? 2 : 1,
     );
   }
 }
@@ -158,6 +164,7 @@ class MichaelUniversalDeviceProcessor {
       hardware: info.hardware,
       supportedAbis: info.supportedAbis,
       totalRamMb: info.physicalRamSize,
+      cpuCores: Platform.numberOfProcessors,
       systemFeatures: info.systemFeatures.toSet(),
       isPhysicalDevice: info.isPhysicalDevice,
     ));
