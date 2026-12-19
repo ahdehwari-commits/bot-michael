@@ -20,7 +20,8 @@ void main() {
     if (await root.exists()) await root.delete(recursive: true);
   });
 
-  Uint8List buildPackage({String script = 'globalThis.plugin = true;', Uint8List signature = const [1, 2, 3]}) {
+  Uint8List buildPackage({String script = 'globalThis.plugin = true;', Uint8List? signature}) {
+    final signatureBytes = signature ?? Uint8List.fromList([1, 2, 3]);
     const manifest = '''
     {
       "schemaVersion": 1,
@@ -46,7 +47,7 @@ void main() {
       ..addFile(ArchiveFile.string('manifest.json', manifest))
       ..addFile(ArchiveFile.string('runtime/main.js', script))
       ..addFile(ArchiveFile.string('checksums.json', checksums))
-      ..addFile(ArchiveFile.bytes('signature.ed25519', signature));
+      ..addFile(ArchiveFile.bytes('signature.ed25519', signatureBytes));
     return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
