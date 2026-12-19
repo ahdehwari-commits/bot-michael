@@ -526,7 +526,7 @@ jobs:
               for i in hit:
                   start, end = max(0, i-14), min(len(lines), i+9)
                   report.extend(f"{n+1}: {lines[n]}" for n in range(start, end))
-          (out / "native-interop-factory-audit.txt").write_text("\\n".join(report))
+          (out / "native-interop-factory-audit.txt").write_text("\n".join(report))
           print(f"Captured {len(matches)} package Dart files with Native Interop factory calls")
           PY
           cp android/settings.gradle.kts "$OUT/" 2>/dev/null || true
@@ -540,14 +540,6 @@ jobs:
             echo "JNI package and parent path:"
             grep -n -B 10 -A 12 -E 'jni_flutter|^[[:space:]]*jni ' "$RUNNER_TEMP/michael-pub-deps.txt" || true
           } > "$OUT/audit-summary.txt"
-      - name: Upload generated Android JNI registration diagnostics
-        uses: actions/upload-artifact@v4
-        with:
-          name: michael-jni-registration-audit
-          path: ${{ runner.temp }}/michael-jni-audit/
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Upload generated Android JNI registration diagnostics
         uses: actions/upload-artifact@v4
         with:
