@@ -418,13 +418,32 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   @override
   void initState() {
     super.initState();
-    _initializeUniversalDeviceProfile();
-    _loadIdentityProfile();
-    _initializeVoice();
-    _initializeMemory();
-    _loadWakeProfile();
-    _initializePlugins();
+    _initializeStartupSequence();
     _messageFocusNode.addListener(_ensureChatVisibleForTyping);
+  }
+
+  /// Startup order is intentional: device capabilities first, then identity,
+  /// signed plugins, and finally audio. These platform-channel/native
+  /// operations must not race each other during the first app frame.
+  Future<void> _initializeStartupSequence() async {
+    await _initializeUniversalDeviceProfile();
+    if (!mounted) return;
+
+    await _loadIdentityProfile();
+    if (!mounted) return;
+
+    await _initializePlugins();
+    if (!mounted) return;
+
+    await _initializeVoice();
+    if (!mounted) return;
+
+    // Non-critical persistence and wake phrase setup run after the four
+    // ordered startup stages above.
+    await _initializeMemory();
+    if (!mounted) return;
+
+    await _loadWakeProfile();
   }
 
   Future<void> _initializeUniversalDeviceProfile() async {
