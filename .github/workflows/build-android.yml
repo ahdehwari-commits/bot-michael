@@ -379,13 +379,12 @@ jobs:
           done
           # Preserve source for every resolved package containing a JNI
           # Native Interop factory call; this lets us audit eager construction.
+          export MICHAEL_JNI_AUDIT_OUT="$OUT"
           python3 - <<'PY'
-          import json
+          import os
           from pathlib import Path
-          import re
-          lock = Path("pubspec.lock").read_text()
           cache = Path.home() / ".pub-cache/hosted/pub.dev"
-          out = Path("$OUT")
+          out = Path(os.environ["MICHAEL_JNI_AUDIT_OUT"])
           matches = []
           for source in cache.glob("*/lib/**/*.dart"):
               try:
