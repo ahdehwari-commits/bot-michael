@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.esp32hardware",
+  "name": "کنترلر سخت‌افزار ESP32 مایکل",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "local-dev-2026"
+  },
+  "host": {
+    "minVersion": "0.1.0"
+  },
+  "api": {
+    "min": "1.2.0"
+  },
+  "entrypoint": "main.js",
+  "permissions": [
+    "voice.registerCommand",
+    "home.registerWidget",
+    "bluetooth.scan",
+    "bluetooth.connect",
+    "robot.motion.request"
+  ],
+  "platforms": {
+    "android": {
+      "support": "partial"
+    },
+    "web": {
+      "support": "unsupported"
+    },
+    "ios": {
+      "support": "unsupported"
+    }
+  },
+  "hardware": {
+    "required": [
+      "bluetooth.connect",
+      "robot.motion.request"
+    ],
+    "optional": [
+      "bluetooth.scan"
+    ],
+    "useCases": {
+      "bluetooth.connect": "اتصال BLE به کنترلر ESP32 ربات Michael",
+      "bluetooth.scan": "پیدا کردن کنترلر BLE مایکل در محدوده گوشی",
+      "robot.motion.request": "ارسال فرمان توقف اضطراری یا فرمان حرکتی تأییدشده به ربات"
+    }
+  },
+  "contributions": {
+    "commands": [
+      {
+        "id": "esp32.connect",
+        "skill": "robot.esp32.connect",
+        "phrases": [
+          "به ربات مایکل وصل شو",
+          "کنترلر ESP32 را متصل کن"
+        ]
+      },
+      {
+        "id": "esp32.status",
+        "skill": "robot.esp32.status",
+        "phrases": [
+          "وضعیت ربات مایکل",
+          "وضعیت اتصال ESP32"
+        ]
+      },
+      {
+        "id": "esp32.stop",
+        "skill": "robot.esp32.stop",
+        "phrases": [
+          "ربات را متوقف کن"
+        ]
+      },
+      {
+        "id": "esp32.emergency-stop",
+        "skill": "robot.esp32.emergency-stop",
+        "phrases": [
+          "توقف اضطراری ربات",
+          "قفل اضطراری موتورها"
+        ]
+      },
+      {
+        "id": "esp32.forward",
+        "skill": "robot.esp32.forward",
+        "phrases": ["ربات برو جلو", "حرکت به جلو"]
+      },
+      {
+        "id": "esp32.reverse",
+        "skill": "robot.esp32.reverse",
+        "phrases": ["ربات برو عقب", "حرکت به عقب"]
+      },
+      {
+        "id": "esp32.left",
+        "skill": "robot.esp32.left",
+        "phrases": ["ربات به چپ بچرخ", "به چپ حرکت کن"]
+      },
+      {
+        "id": "esp32.right",
+        "skill": "robot.esp32.right",
+        "phrases": ["ربات به راست بچرخ", "به راست حرکت کن"]
+      },
+      {
+        "id": "esp32.arm-up",
+        "skill": "robot.esp32.arm-up",
+        "phrases": ["بازوی ربات را بالا ببر", "بازو بالا"]
+      },
+      {
+        "id": "esp32.arm-down",
+        "skill": "robot.esp32.arm-down",
+        "phrases": ["بازوی ربات را پایین بیاور", "بازو پایین"]
+      }
+    ],
+    "home": [
+      {
+        "id": "esp32.hardware.status",
+        "kind": "status",
+        "title": "کنترلر ESP32 ربات",
+        "description": "اتصال BLE، وضعیت firmware و فرمان توقف از طریق رابط اصلی مایکل.",
+        "icon": "robot",
+        "actionLabel": "بررسی وضعیت",
+        "components": [
+          {
+            "type": "badge",
+            "text": "BLE فقط؛ بدون HC-05"
+          },
+          {
+            "type": "button",
+            "label": "بررسی اتصال",
+            "actionId": "esp32.status"
+          }
+        ]
+      }
+    ],
+    "settings": []
+  }
+}

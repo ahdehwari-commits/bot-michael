@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.example.universal",
+  "name": "افزونه نمونه عمومی مایکل",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "replace-with-your-publisher-key-id"
+  },
+  "host": {
+    "minVersion": "0.3.0"
+  },
+  "api": {
+    "min": "1.2.0"
+  },
+  "entrypoint": "main.js",
+  "permissions": [
+    "voice.registerCommand"
+  ],
+  "platforms": {
+    "android": { "support": "full" },
+    "web": { "support": "unsupported" },
+    "ios": { "support": "unsupported" }
+  },
+  "contributions": {
+    "commands": [
+      {
+        "id": "example.start",
+        "skill": "example.start",
+        "phrases": ["شروع نمونه عمومی", "نمونه عمومی را اجرا کن"]
+      }
+    ],
+    "context": [],
+    "home": [],
+    "settings": []
+  }
+}

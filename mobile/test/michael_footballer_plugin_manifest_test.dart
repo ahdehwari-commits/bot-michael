@@ -33,7 +33,7 @@ void main() {
   testWidgets('renders plugin-defined dashboard and routes declared UI actions', (tester) async {
     final manifestFile = File('../examples/plugins/footballer/manifest.json');
     final manifest = MichaelPluginManifest.decode(
-      await manifestFile.readAsString(),
+      manifestFile.readAsStringSync(),
     );
     final contribution = manifest.homeContributions.single;
     String? selectedAction;

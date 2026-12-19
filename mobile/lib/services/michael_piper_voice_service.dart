@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,6 +10,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:piper_phonemize/piper_phonemize.dart' as piper;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
+
+import 'michael_engine_resource_manager.dart';
+import 'michael_voice_tone_service.dart';
 
 class MichaelVoiceOption {
   const MichaelVoiceOption({
@@ -29,6 +33,25 @@ class MichaelVoiceOption {
 }
 
 class MichaelPiperVoiceService {
+  MichaelPiperVoiceService({
+    MichaelEngineResourceManager? resourceManager,
+    MichaelVoiceToneService? voiceTone,
+    this.onSpeakingChanged,
+  })  : _voiceTone = voiceTone ?? MichaelVoiceToneService(),
+        _resources = resourceManager ?? MichaelEngineResourceManager(
+          maxEstimatedMemoryMb: 256,
+          maxConcurrentHeavyEngines: 1,
+        );
+
+  final MichaelEngineResourceManager _resources;
+  final MichaelVoiceToneService _voiceTone;
+  final void Function(bool isSpeaking)? onSpeakingChanged;
+  static const String _engineId = 'michael.local.piper_tts';
+  bool _engineRegistered = false;
+  bool _speaking = false;
+  Future<void> _speechTail = Future<void>.value();
+  bool _disposed = false;
+  Completer<void>? _stopSignal;
   static const voices = <MichaelVoiceOption>[
     MichaelVoiceOption(
       id: 'ganji',
@@ -90,14 +113,12 @@ class MichaelPiperVoiceService {
 
   Future<void> selectVoice(String id) async {
     voice(id);
+    if (_speaking) {
+      throw StateError('هنگام پخش صدا نمی‌توان موتور گفتار را عوض کرد.');
+    }
     _selectedVoiceId = id;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_preferenceKey, id);
-    if (_loadedVoiceId != id) {
-      _tts?.free();
-      _tts = null;
-      _loadedVoiceId = null;
-      }
   }
 
   Future<void> downloadVoice(
@@ -206,6 +227,25 @@ class MichaelPiperVoiceService {
     }
   }
 
+  Future<void> _registerManagedEngine() async {
+    if (_engineRegistered) return;
+    _resources.register(MichaelEngineSpec(
+      id: _engineId,
+      estimatedMemoryMb: 256,
+      heavy: true,
+      priority: MichaelEnginePriority.interactive,
+      onLoad: _ensureRuntime,
+      onUnload: _unloadRuntime,
+    ));
+    _engineRegistered = true;
+  }
+
+  Future<void> _unloadRuntime() async {
+    _tts?.free();
+    _tts = null;
+    _loadedVoiceId = null;
+  }
+
   Future<void> _ensureRuntime() async {
     if (_loadedVoiceId == _selectedVoiceId && _tts != null) return;
     if (!await isInstalled(_selectedVoiceId)) {
@@ -241,9 +281,39 @@ class MichaelPiperVoiceService {
     _loadedVoiceId = _selectedVoiceId;
   }
 
-  Future<void> speak(String text) async {
-    if (text.trim().isEmpty) return;
-    await _ensureRuntime();
+  Future<void> speak(String text) {
+    if (text.trim().isEmpty) return Future<void>.value();
+    final completer = Completer<void>();
+    _speechTail = _speechTail.then((_) async {
+      try {
+        await _speakManaged(text);
+        completer.complete();
+      } catch (error, stack) {
+        completer.completeError(error, stack);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<void> _speakManaged(String text) async {
+    if (_disposed) throw StateError('سرویس گفتار محلی بسته شده است.');
+    await _registerManagedEngine();
+    final lease = await _resources.acquire(_engineId);
+    if (_disposed) {
+      await lease.release();
+      return;
+    }
+    _speaking = true;
+    try {
+      await _ensureRuntime();
+      await _speakWithLoadedRuntime(text);
+    } finally {
+      _speaking = false;
+      await lease.release();
+    }
+  }
+
+  Future<void> _speakWithLoadedRuntime(String text) async {
     final phonemes = piper.PiperPhonemize.phonemize(text.trim(), voice: 'fa')
         .where((sentence) => sentence.isNotEmpty)
         .toList();
@@ -262,12 +332,26 @@ class MichaelPiperVoiceService {
     }
 
     final wav = _encodeWav(audio.samples, audio.sampleRate);
-    await _player.stop();
-    final completed = _player.onPlayerComplete.first.timeout(
-      Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
-    );
-    await _player.play(BytesSource(wav));
-    await completed;
+    final playbackWav = await _voiceTone.processWavBytes(wav);
+    if (_disposed) return;
+    final stopSignal = Completer<void>();
+    _stopSignal = stopSignal;
+    try {
+      await _player.stop();
+      if (stopSignal.isCompleted) return;
+      final completed = _player.onPlayerComplete.first.timeout(
+        Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
+      );
+      onSpeakingChanged?.call(true);
+      try {
+        await _player.play(BytesSource(playbackWav));
+        await Future.any<void>([completed, stopSignal.future]);
+      } finally {
+        onSpeakingChanged?.call(false);
+      }
+    } finally {
+      if (identical(_stopSignal, stopSignal)) _stopSignal = null;
+    }
   }
 
   Uint8List _encodeWav(Float32List samples, int sampleRate) {
@@ -301,12 +385,21 @@ class MichaelPiperVoiceService {
   }
 
   Future<void> stop() async {
+    final signal = _stopSignal;
+    if (signal != null && !signal.isCompleted) signal.complete();
     await _player.stop();
   }
 
   Future<void> dispose() async {
-    _tts?.free();
-    _tts = null;
+    _disposed = true;
+    await stop();
+    await _speechTail;
+    if (_engineRegistered) {
+      await _resources.unregister(_engineId);
+      _engineRegistered = false;
+    } else {
+      await _unloadRuntime();
+    }
     await _player.dispose();
   }
 }

@@ -1,0 +1,43 @@
+{
+  "id": "org.michael.hardware.esp32-robot.v1",
+  "displayName": "Michael Robot ESP32 BLE",
+  "vendor": "Michael",
+  "model": "ESP32",
+  "revision": "v1",
+  "transport": "ble",
+  "driverId": "michael.ble.gatt.v1",
+  "protocolId": "michael.robot.v1",
+  "protocolVersion": 1,
+  "minimumHostApi": 1,
+  "capabilities": [
+    "bluetooth.scan",
+    "bluetooth.connect",
+    "robot.motion.request"
+  ],
+  "actuators": [
+    {
+      "id": "left_wheel",
+      "kind": "dc_motor",
+      "unit": "percent",
+      "minimum": -100,
+      "maximum": 100,
+      "command": "drive.left"
+    },
+    {
+      "id": "right_wheel",
+      "kind": "dc_motor",
+      "unit": "percent",
+      "minimum": -100,
+      "maximum": 100,
+      "command": "drive.right"
+    },
+    {
+      "id": "arm_lift",
+      "kind": "dc_motor",
+      "unit": "percent",
+      "minimum": -100,
+      "maximum": 100,
+      "command": "arm.speed"
+    }
+  ]
+}

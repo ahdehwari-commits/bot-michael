@@ -41,6 +41,13 @@ void main() {
       expect(MichaelCommandParser.parse('برو جلو و بعد وایسا')?.type, MichaelCommandType.stop);
     });
 
+    test('football mode command', () {
+      expect(MichaelCommandParser.parse('حالت فوتبال')?.type,
+          MichaelCommandType.footballMode);
+      expect(MichaelCommandParser.parse('مایکل فوتبال بازی کن')?.type,
+          MichaelCommandType.footballMode);
+    });
+
     test('person search and scene scan', () {
       expect(MichaelCommandParser.parse('دنبال من بگرد')?.type, MichaelCommandType.searchPerson);
       expect(MichaelCommandParser.parse('یه نفر پیدا کن')?.type, MichaelCommandType.searchPerson);
