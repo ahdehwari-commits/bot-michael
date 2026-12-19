@@ -367,6 +367,44 @@ jobs:
           REGISTRANT="android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java"
           test -f "$REGISTRANT"
           cp "$REGISTRANT" "$OUT/"
+          # Capture the Dart-side registrant too: dartPluginClass registration
+          # runs before main(), unlike the Java GeneratedPluginRegistrant.
+          for candidate in \
+            .dart_tool/flutter_build/dart_plugin_registrant.dart \
+            .dart_tool/flutter_build/dart_plugin_registrant.dart.d \
+            .flutter-plugins-dependencies; do
+            if [ -f "$candidate" ]; then
+              cp --parents "$candidate" "$OUT/"
+            fi
+          done
+          # Preserve source for every resolved package containing a JNI
+          # Native Interop factory call; this lets us audit eager construction.
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          import re
+          lock = Path("pubspec.lock").read_text()
+          cache = Path.home() / ".pub-cache/hosted/pub.dev"
+          out = Path("$OUT")
+          matches = []
+          for source in cache.glob("*/lib/**/*.dart"):
+              try:
+                  content = source.read_text(errors="replace")
+              except OSError:
+                  continue
+              if "createWithNativeInteropApi" in content:
+                  matches.append((source, content))
+          report = []
+          for source, content in matches:
+              report.append(f"===== {source} =====")
+              lines = content.splitlines()
+              hit = [i for i, line in enumerate(lines) if "createWithNativeInteropApi" in line]
+              for i in hit:
+                  start, end = max(0, i-14), min(len(lines), i+9)
+                  report.extend(f"{n+1}: {lines[n]}" for n in range(start, end))
+          (out / "native-interop-factory-audit.txt").write_text("\\n".join(report))
+          print(f"Captured {len(matches)} package Dart files with Native Interop factory calls")
+          PY
           cp android/settings.gradle.kts "$OUT/" 2>/dev/null || true
           cp android/app/build.gradle.kts "$OUT/" 2>/dev/null || true
           grep -n -E 'registerWith|path_provider|jni|audio|voice|sherpa|piper|mlkit|camera|speech' "$REGISTRANT" > "$OUT/registrant-plugin-order.txt" || true
