@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,7 +30,37 @@ import 'services/michael_engine_resource_manager.dart';
 import 'services/michael_local_llm_host.dart';
 import 'michael_identity_manager_page.dart';
 
-void main() => runApp(const MichaelApp());
+void main() {
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    developer.log(
+      'Flutter framework error',
+      name: 'MICHAEL_CRASH_DIAG',
+      error: details.exception,
+      stackTrace: details.stack,
+      level: 1000,
+    );
+  };
+
+  developer.log(
+    'APP_PROCESS_START version=0.3.0+3 startup_sequence=v2',
+    name: 'MICHAEL_STARTUP',
+    level: 800,
+  );
+
+  runZonedGuarded(
+    () => runApp(const MichaelApp()),
+    (error, stackTrace) {
+      developer.log(
+        'UNCAUGHT_DART_ERROR',
+        name: 'MICHAEL_CRASH_DIAG',
+        error: error,
+        stackTrace: stackTrace,
+        level: 1000,
+      );
+    },
+  );
+}
 
 class MichaelApp extends StatelessWidget {
   const MichaelApp({super.key});
@@ -425,25 +456,65 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
   /// Startup order is intentional: device capabilities first, then identity,
   /// signed plugins, and finally audio. These platform-channel/native
   /// operations must not race each other during the first app frame.
+  static const Duration _startupStageGap = Duration(milliseconds: 300);
+
+  void _startupTrace(String message, {Object? error, StackTrace? stackTrace}) {
+    developer.log(
+      message,
+      name: 'MICHAEL_STARTUP',
+      error: error,
+      stackTrace: stackTrace,
+      level: error == null ? 800 : 1000,
+    );
+  }
+
+  Future<void> _runStartupStage(
+    String stage,
+    Future<void> Function() action,
+  ) async {
+    final watch = Stopwatch()..start();
+    _startupTrace('STAGE_START name=$stage');
+    try {
+      await action();
+      _startupTrace('STAGE_DONE name=$stage duration_ms=${watch.elapsedMilliseconds}');
+    } catch (error, stackTrace) {
+      // Keep later stages available, but make the failure visible in Android
+      // logcat / the Android system bug report.
+      _startupTrace(
+        'STAGE_FAILED name=$stage duration_ms=${watch.elapsedMilliseconds}',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+    watch.stop();
+    if (!mounted) return;
+    _startupTrace('STAGE_GAP_START name=$stage gap_ms=300');
+    await Future<void>.delayed(_startupStageGap);
+    _startupTrace('STAGE_GAP_DONE name=$stage');
+  }
+
   Future<void> _initializeStartupSequence() async {
-    await _initializeUniversalDeviceProfile();
+    final total = Stopwatch()..start();
+    _startupTrace('SEQUENCE_START order=device>identity>plugins>voice gap_ms=300');
+
+    await _runStartupStage('device_detection', _initializeUniversalDeviceProfile);
     if (!mounted) return;
 
-    await _loadIdentityProfile();
+    await _runStartupStage('identity_load', _loadIdentityProfile);
     if (!mounted) return;
 
-    await _initializePlugins();
+    await _runStartupStage('plugin_manager', _initializePlugins);
     if (!mounted) return;
 
-    await _initializeVoice();
+    await _runStartupStage('voice_audio', _initializeVoice);
     if (!mounted) return;
 
-    // Non-critical persistence and wake phrase setup run after the four
-    // ordered startup stages above.
-    await _initializeMemory();
+    // These are deliberately after the four requested startup stages.
+    await _runStartupStage('memory', _initializeMemory);
     if (!mounted) return;
 
-    await _loadWakeProfile();
+    await _runStartupStage('wake_profile', _loadWakeProfile);
+    _startupTrace('SEQUENCE_DONE total_ms=${total.elapsedMilliseconds}');
   }
 
   Future<void> _initializeUniversalDeviceProfile() async {
