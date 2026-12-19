@@ -354,6 +354,38 @@ jobs:
           grep -n -B 8 -A 8 -E 'jni_flutter|^[[:space:]]*jni ' "$RUNNER_TEMP/michael-pub-deps.txt" || true
           echo "::endgroup::"
 
+      - name: Capture generated Android JNI registration diagnostics
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/michael-jni-audit"
+          mkdir -p "$OUT"
+          cp pubspec.yaml "$OUT/"
+          cp pubspec.lock "$OUT/"
+          cp "$RUNNER_TEMP/michael-pub-deps.txt" "$OUT/"
+          REGISTRANT="android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java"
+          test -f "$REGISTRANT"
+          cp "$REGISTRANT" "$OUT/"
+          cp android/settings.gradle.kts "$OUT/" 2>/dev/null || true
+          cp android/app/build.gradle.kts "$OUT/" 2>/dev/null || true
+          grep -n -E 'registerWith|path_provider|jni|audio|voice|sherpa|piper|mlkit|camera|speech' "$REGISTRANT" > "$OUT/registrant-plugin-order.txt" || true
+          {
+            echo "Commit: $GITHUB_SHA"
+            echo "Flutter version:"
+            flutter --version
+            echo
+            echo "JNI package and parent path:"
+            grep -n -B 10 -A 12 -E 'jni_flutter|^[[:space:]]*jni ' "$RUNNER_TEMP/michael-pub-deps.txt" || true
+          } > "$OUT/audit-summary.txt"
+      - name: Upload generated Android JNI registration diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-jni-registration-audit
+          path: ${{ runner.temp }}/michael-jni-audit/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Run Dart and Flutter static analysis
         working-directory: mobile
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
