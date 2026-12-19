@@ -290,6 +290,50 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Audit startup JNI and Dart plugin registration
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, re
+          from pathlib import Path
+          config = json.loads(Path(".dart_tool/package_config.json").read_text())
+          report = []
+          for package in config.get("packages", []):
+              root_uri = package["rootUri"]
+              root = (Path(".dart_tool") / root_uri).resolve()
+              manifest = root / "pubspec.yaml"
+              if not manifest.exists():
+                  continue
+              manifest_text = manifest.read_text(errors="replace")
+              dart_class = re.search(r"^\\s*dartPluginClass:\\s*([A-Za-z0-9_]+)", manifest_text, re.M)
+              lib = root / "lib"
+              native_calls, jni_imports = [], []
+              if lib.exists():
+                  for source in lib.rglob("*.dart"):
+                      try:
+                          body = source.read_text(errors="replace")
+                      except OSError:
+                          continue
+                      if "createWithNativeInteropApi" in body:
+                          native_calls.append(str(source.relative_to(root)))
+                      if "package:jni/jni.dart" in body:
+                          jni_imports.append(str(source.relative_to(root)))
+              if dart_class or native_calls or jni_imports:
+                  report.append({
+                      "package": package["name"],
+                      "dartPluginClass": dart_class.group(1) if dart_class else None,
+                      "createWithNativeInteropApi": native_calls,
+                      "jniImports": jni_imports,
+                  })
+          Path("startup-jni-audit.json").write_text(json.dumps(report, indent=2))
+          for item in report:
+              print(json.dumps(item, ensure_ascii=False))
+          print(f"Audited {len(config.get('packages', []))} resolved packages; "
+                f"{len(report)} packages require plugin/JNI review.")
+          PY
+
       - name: Verify plugin manager import workflow source
         working-directory: mobile
         shell: bash
@@ -466,6 +510,15 @@ jobs:
           retention-days: 14
           # GitHub artifact storage can be exhausted independently of repository storage.
           # The release asset below is the durable fallback download path.
+
+      - name: Upload startup JNI audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-startup-jni-audit
+          path: mobile/startup-jni-audit.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload signed RoboFootball plugin artifact
         uses: actions/upload-artifact@v4
