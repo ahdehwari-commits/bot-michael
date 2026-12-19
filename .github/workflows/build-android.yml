@@ -298,11 +298,15 @@ jobs:
           python3 - <<'PY'
           import json, re
           from pathlib import Path
+          from urllib.parse import urlparse, unquote
           config = json.loads(Path(".dart_tool/package_config.json").read_text())
           report = []
           for package in config.get("packages", []):
               root_uri = package["rootUri"]
-              root = (Path(".dart_tool") / root_uri).resolve()
+              if root_uri.startswith("file:"):
+                  root = Path(unquote(urlparse(root_uri).path))
+              else:
+                  root = (Path(".dart_tool") / root_uri).resolve()
               manifest = root / "pubspec.yaml"
               if not manifest.exists():
                   continue
