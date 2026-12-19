@@ -344,6 +344,20 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Audit resolved dependency tree and JNI packages
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub deps --style=tree | tee "$RUNNER_TEMP/michael-pub-deps.txt"
+          echo "::group::JNI dependency path"
+          grep -n -B 8 -A 8 -E 'jni_flutter|^[[:space:]]*jni ' "$RUNNER_TEMP/michael-pub-deps.txt" || true
+          echo "::endgroup::"
+
+      - name: Run Dart and Flutter static analysis
+        working-directory: mobile
+        run: flutter analyze --no-pub
+
       - name: Verify plugin manager import workflow source
         working-directory: mobile
         shell: bash
