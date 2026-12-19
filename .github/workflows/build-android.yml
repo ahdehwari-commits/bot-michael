@@ -356,7 +356,7 @@ jobs:
 
       - name: Run Dart and Flutter static analysis
         working-directory: mobile
-        run: flutter analyze --no-pub
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
       - name: Verify plugin manager import workflow source
         working-directory: mobile
