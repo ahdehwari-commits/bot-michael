@@ -535,7 +535,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
                 ? '${profile.manufacturer} ${profile.model} · API ${profile.sdkInt} · ${profile.totalRamMb} MB RAM · ${profile.cpuCores} هسته · بودجه موتور ${_engineResources.maxEstimatedMemoryMb} MB · ${profile.supportedAbis.join(", ")}'
                 : 'نسخه اندروید پشتیبانی نمی‌شود؛ حداقل API 26 لازم است';
       });
-    } catch (error) {
+    } catch (error, stackTrace) {
+      _startupTrace('DEVICE_DETECTION_ERROR', error: error, stackTrace: stackTrace);
       if (!mounted) return;
       setState(() => _deviceProfileStatus = 'شناسایی دستگاه ناموفق بود: $error');
     }
@@ -598,7 +599,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
         _pluginsReady = true;
         _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه بارگذاری شد';
       });
-    } catch (error) {
+    } catch (error, stackTrace) {
+      _startupTrace('PLUGIN_MANAGER_ERROR', error: error, stackTrace: stackTrace);
       if (mounted) setState(() => _pluginStatus = 'مدیر افزونه آماده نشد: $error');
     }
   }
@@ -802,7 +804,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
           _voiceDiagnostic = _voice.ttsStatus;
         });
       }
-    } catch (error) {
+    } catch (error, stackTrace) {
+      _startupTrace('VOICE_INITIALIZATION_ERROR', error: error, stackTrace: stackTrace);
       if (mounted) setState(() => _voiceDiagnostic = 'خطای آماده‌سازی صدا: $error');
     }
   }
@@ -1154,7 +1157,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> {
       final profile = await MichaelIdentityStore().load();
       if (!mounted) return;
       setState(() => _identityProfile = profile);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      _startupTrace('IDENTITY_LOAD_ERROR', error: error, stackTrace: stackTrace);
       // Keep the built-in identity if persisted data cannot be read.
     }
   }
