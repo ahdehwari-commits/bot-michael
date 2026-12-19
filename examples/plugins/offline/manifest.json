@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.offline",
+  "name": "حالت آفلاین مایکل",
+  "version": "0.1.0",
+  "publisher": {"id": "org.michael.examples", "keyId": "local-dev-2026"},
+  "host": {"minVersion": "0.1.0"},
+  "api": {"min": "1.2.0"},
+  "entrypoint": "main.js",
+  "permissions": ["home.registerWidget", "settings.registerField", "voice.registerCommand"],
+  "platforms": {
+    "android": {"support": "partial"},
+    "web": {"support": "partial"},
+    "ios": {"support": "partial"}
+  },
+  "hardware": {"required": [], "optional": [], "useCases": {}},
+  "contributions": {
+    "commands": [
+      {"id":"offline.status","skill":"offline.status","phrases":["وضعیت آفلاین مایکل","آیا مایکل کاملا آفلاین است"]},
+      {"id":"offline.explain","skill":"offline.explain","phrases":["حالت آفلاین را توضیح بده","قفل اینترنت مایکل"]}
+    ],
+    "home": [{
+      "id":"offline.dashboard","kind":"status","title":"حفاظت آفلاین","description":"کنترل مسیر پاسخ‌گویی و جلوگیری از fallback ابری در گفت‌وگوهای مایکل.","icon":"settings","actionLabel":"بررسی سیاست آفلاین",
+      "components":[
+        {"type":"badge","text":"قفل شبکه در سطح درخواست هوش مصنوعی"},
+        {"type":"metric","label":"پیش‌فرض قفل ابری","value":"روشن"},
+        {"type":"list","items":["عدم ارسال متن بلوچی به API ابری","عدم fallback خودکار به سرویس اینترنتی","بسته‌های به‌روزرسانی فقط با اقدام دستی","موتور محلیِ ناموجود به‌عنوان ناموجود گزارش می‌شود"]},
+        {"type":"button","label":"گزارش وضعیت آفلاین","actionId":"offline.status"}
+      ]
+    }],
+    "settings": [
+      {"id":"offline.globalLock","kind":"toggle","label":"قفل سراسری درخواست‌های ابری","description":"وقتی روشن است، مایکل درخواست گفت‌وگوی عمومی را به API ابری نمی‌فرستد. تا زمان اتصال موتور محلی، پاسخ عمومیِ مولد در دسترس نخواهد بود.","defaultValue":true},
+      {"id":"offline.manualUpdatesOnly","kind":"toggle","label":"به‌روزرسانی فقط با تأیید دستی","description":"هیچ به‌روزرسانی یا دریافت خودکاری آغاز نشود.","defaultValue":true}
+    ]
+  }
+}

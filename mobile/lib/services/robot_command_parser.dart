@@ -13,6 +13,7 @@ enum MichaelCommandType {
   searchPerson,
   identifyScene,
   followLine,
+  footballMode,
   pluginSkill,
 }
 
@@ -90,6 +91,11 @@ class MichaelCommandParser {
       'خط رو دنبال کن', 'خط را دنبال کن', 'دنبال خط برو',
       'مسیر خطی را دنبال کن', 'مسیر رو دنبال کن', 'دنبال کردن خط',
     ])) return const MichaelCommand(MichaelCommandType.followLine);
+
+    if (_matches(text, const [
+      'حالت فوتبال', 'حالت فوتبالیست', 'فوتبال بازی کن',
+      'برو فوتبال', 'شروع فوتبال', 'وارد حالت فوتبال شو',
+    ])) return const MichaelCommand(MichaelCommandType.footballMode);
 
     if (_matches(text, const [
       'بازو بالا', 'دست بالا', 'بازو را بالا', 'بازوتو بالا',

@@ -3,14 +3,14 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216]
+    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-balochi-brain-plugin-20261217]
     paths:
       - "mobile/**"
       - "examples/plugins/**"
       - "docs/PLUGIN_HOST_API_1.1.md"
       - ".github/workflows/build-android.yml"
   pull_request:
-    branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214]
+    branches: [main, michael-language-learning-plugin-20261217, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-balochi-brain-plugin-20261217]
     paths:
       - "mobile/**"
       - "examples/plugins/**"
@@ -42,6 +42,49 @@ jobs:
         run: |
           node --check --input-type=module < examples/plugins/footballer/main.js
           node examples/plugins/footballer/test-conversation.mjs
+
+      - name: Validate and package offline Language Coach plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLUGIN="examples/plugins/language-coach"
+          OUT="dist/language-coach"
+          mkdir -p "$OUT"
+          node --check --input-type=module < "$PLUGIN/main.js"
+          node "$PLUGIN/test.mjs"
+          node tools/package-mplugin.mjs --check "$PLUGIN"
+          # Create a one-build Ed25519 publisher key. The private key stays in
+          # the ephemeral runner and is never uploaded or committed.
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import crypto from "node:crypto";
+          const {publicKey, privateKey} = crypto.generateKeyPairSync("ed25519");
+          fs.writeFileSync("/tmp/michael-language-coach-publisher.pem",
+            privateKey.export({type:"pkcs8",format:"pem"}), {mode:0o600, flag:"wx"});
+          const der = publicKey.export({type:"spki",format:"der"});
+          fs.writeFileSync("dist/language-coach/publisher-public-key.hex",
+            der.subarray(-32).toString("hex") + "\n", {flag:"wx"});
+          NODE
+          node tools/package-mplugin.mjs "$PLUGIN" "$OUT/michael-language-coach-0.3.0.mplugin" /tmp/michael-language-coach-publisher.pem
+          sha256sum "$OUT/michael-language-coach-0.3.0.mplugin" > "$OUT/SHA256SUMS.txt"
+          cat > "$OUT/INSTALL-FA.txt" <<'TXT'
+          افزونه: مربی آموزش زبان مایکل
+          نسخه: 0.3.0
+          1) فایل publisher-public-key.hex را در بخش کلیدهای ناشر Web Lab / Michael وارد و ثبت کنید.
+          2) سپس فایل michael-language-coach-0.3.0.mplugin را از بخش نصب افزونه انتخاب کنید.
+          3) این افزونه رمز عبور ندارد؛ امضای Ed25519 و کلید عمومی ناشر جایگزین رمز ساختگی است.
+          4) فایل SHA256SUMS.txt برای کنترل سلامت بسته است.
+          کلید خصوصی داخل بسته نیست و در CI نیز منتشر نمی‌شود.
+          توجه: کلید عمومی این ساخت موقت است؛ برای به‌روزرسانی با کلید ثابت باید کلید ناشر پایدار و امن تعریف شود.
+          TXT
+
+      - name: Upload signed Language Coach plugin package
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-language-coach-plugin-0.3.0
+          path: dist/language-coach/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Set up Java 17 for Android Gradle builds
         uses: actions/setup-java@v4
@@ -274,9 +317,46 @@ jobs:
               generated_test.unlink()
           PY
 
+      - name: Enforce universal Android package settings
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
+          app_gradle = next((p for p in candidates if p.exists()), None)
+          if app_gradle is None:
+              raise SystemExit("Generated Android app Gradle file was not found")
+          content = app_gradle.read_text()
+          if app_gradle.suffix == ".kts":
+              content = content.replace("minSdk = flutter.minSdkVersion", "minSdk = 26")
+              if "minSdk = 26" not in content:
+                  content = content.replace("defaultConfig {", "defaultConfig {\n        minSdk = 26", 1)
+          else:
+              content = content.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 26")
+              if "minSdkVersion 26" not in content:
+                  content = content.replace("defaultConfig {", "defaultConfig {\n        minSdkVersion 26", 1)
+          app_gradle.write_text(content)
+          print(f"Configured minimum Android API 26 in {app_gradle}")
+          PY
+
       - name: Resolve Flutter dependencies
         working-directory: mobile
         run: flutter pub get
+
+      - name: Audit resolved dependency tree and JNI packages
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub deps --style=tree | tee "$RUNNER_TEMP/michael-pub-deps.txt"
+          echo "::group::JNI dependency path"
+          grep -n -B 8 -A 8 -E 'jni_flutter|^[[:space:]]*jni ' "$RUNNER_TEMP/michael-pub-deps.txt" || true
+          echo "::endgroup::"
+
+      - name: Run Dart and Flutter static analysis
+        working-directory: mobile
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
       - name: Verify plugin manager import workflow source
         working-directory: mobile
@@ -349,112 +429,64 @@ jobs:
           echo "Verified Android compile SDK API 36: $ANDROID_JAR"
           ls -lh "$ANDROID_JAR"
 
-      - name: Align Android plugin compile SDK with app API 36
+      - name: Align Android plugin compile SDK with app API 36 before Gradle configuration
         working-directory: mobile
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
-          root_gradle = next((p for p in candidates if p.exists()), None)
-          if root_gradle is None:
-              raise SystemExit("Generated Android root Gradle file was not found")
-          content = root_gradle.read_text()
-          marker = "// MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36"
-          if marker not in content:
-              if root_gradle.suffix == ".kts":
-                  block = """
-          // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
-          // Apply after each Flutter plugin's own build script, otherwise its
-          // android { compileSdk = 34 } block can overwrite an early callback.
-          rootProject.subprojects {
-              val pluginProject = this
-              pluginProject.plugins.withId("com.android.library") {
-                  pluginProject.afterEvaluate {
-                      val androidExtension = pluginProject.extensions.findByName("android")
-                          ?: throw GradleException("Android library extension missing for ${pluginProject.name}")
-                      val numericTypes = arrayOf(Int::class.javaPrimitiveType, Int::class.javaObjectType)
-                      val setter = androidExtension.javaClass.methods.firstOrNull {
-                          (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
-                          it.parameterCount == 1 && numericTypes.contains(it.parameterTypes[0])
-                      } ?: androidExtension.javaClass.methods.firstOrNull {
-                          it.name == "compileSdkVersion" && it.parameterCount == 1 &&
-                          numericTypes.contains(it.parameterTypes[0])
-                      } ?: throw GradleException("No compileSdk setter found for Android library ${pluginProject.name}")
-                      setter.invoke(androidExtension, 36)
-                      println("MICHAEL_COMPILE_SDK_36: ${pluginProject.name} configured after evaluation")
-                  }
-              }
-          }
-          """
-              else:
-                  block = """
-          // MICHAEL_ALIGN_ANDROID_SUBPROJECT_COMPILE_SDK_36
-          // Apply after each Flutter plugin's own build script, otherwise its
-          // android { compileSdk = 34 } block can overwrite an early callback.
-          rootProject.subprojects { pluginProject ->
-              pluginProject.plugins.withId("com.android.library") {
-                  pluginProject.afterEvaluate {
-                      def androidExtension = pluginProject.extensions.findByName("android")
-                      if (androidExtension == null) {
-                          throw new GradleException("Android library extension missing for ${pluginProject.name}")
-                      }
-                      def numeric = [Integer.TYPE, Integer.class]
-                      def setter = androidExtension.class.methods.find {
-                          (it.name == "setCompileSdk" || it.name == "setCompileSdkVersion") &&
-                          it.parameterCount == 1 && numeric.contains(it.parameterTypes[0])
-                      }
-                      if (setter == null) {
-                          setter = androidExtension.class.methods.find {
-                              it.name == "compileSdkVersion" && it.parameterCount == 1 &&
-                              numeric.contains(it.parameterTypes[0])
-                          }
-                      }
-                      if (setter == null) {
-                          throw new GradleException("No compileSdk setter found for Android library ${pluginProject.name}")
-                      }
-                      setter.invoke(androidExtension, 36)
-                      println("MICHAEL_COMPILE_SDK_36: ${pluginProject.name} configured after evaluation")
-                  }
-              }
-          }
-          """
-              root_gradle.write_text(content.rstrip() + "\n" + block)
-          print(f"Aligned Android plugin compile SDK to API 36 in {root_gradle}")
+          import re
 
-          # file_picker 8.x applies its own legacy Android Gradle plugin and
-          # does not receive the root plugins.withId override. Patch only the
-          # resolved package copy after pub get, before Gradle configures it.
+          # AGP 9 locks compileSdk after it is first read. The previous
+          # afterEvaluate reflection changed it too late and broke
+          # device_info_plus configuration. Patch resolved plugin build files
+          # before Gradle evaluates any Android project instead.
           pub_cache = Path.home() / ".pub-cache/hosted/pub.dev"
-          candidates = sorted(pub_cache.glob("file_picker-*/android/build.gradle"))
-          if not candidates:
-              raise SystemExit("Resolved file_picker Android Gradle script was not found")
-          for plugin_gradle in candidates:
-              plugin_content = plugin_gradle.read_text()
-              marker = "// MICHAEL_FILE_PICKER_COMPILE_SDK_36"
-              if marker not in plugin_content:
-                  plugin_content += """
-          // MICHAEL_FILE_PICKER_COMPILE_SDK_36
-          android {
-              compileSdkVersion 36
-          }
-          """
-                  plugin_gradle.write_text(plugin_content)
-              print(f"Aligned {plugin_gradle} to compileSdk 36")
+          gradle_files = list(pub_cache.glob("*/android/build.gradle"))
+          gradle_files += list(pub_cache.glob("*/android/build.gradle.kts"))
+          if not gradle_files:
+              raise SystemExit("No resolved Android plugin Gradle files found")
+
+          changed = []
+          for path in gradle_files:
+              source = path.read_text()
+              updated = re.sub(
+                  r"(\bcompileSdkVersion\s+)(?:[0-9]+)",
+                  r"\g<1>36",
+                  source,
+              )
+              updated = re.sub(
+                  r"(\bcompileSdk\s*=\s*)(?:[0-9]+)",
+                  r"\g<1>36",
+                  updated,
+              )
+              # file_picker 8.3.7 uses Groovy shorthand: compileSdk 34
+              updated = re.sub(
+                  r"(\bcompileSdk\s+)(?:[0-9]+)",
+                  r"\g<1>36",
+                  updated,
+              )
+              if updated != source:
+                  path.write_text(updated)
+                  changed.append(str(path))
+
+          print(f"Aligned {len(changed)} Android plugin Gradle files to compile SDK 36")
+          for path in changed:
+              print(path)
           PY
 
-      - name: Build compact ARM64 debug APK for Galaxy A55
+      - name: Build one universal Android debug APK (ARM32, ARM64, x86_64)
         working-directory: mobile
         env:
           GRADLE_OPTS: -Dorg.gradle.logging.stacktrace=full
-        run: flutter build apk --debug --verbose --target-platform android-arm64 --split-per-abi --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+        run: flutter build apk --debug --verbose --target-platform android-arm,android-arm64,android-x64 --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
 
-      - name: Upload ARM64 APK artifact
+      - name: Upload universal Android APK artifact
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
-          name: michael-android-arm64-debug-apk
-          path: mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
+          name: michael-android-universal-debug-apk
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
           # GitHub artifact storage can be exhausted independently of repository storage.

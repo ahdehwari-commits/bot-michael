@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import 'michael_piper_voice_service.dart';
+import 'michael_engine_resource_manager.dart';
+import 'michael_voice_tone_service.dart';
 
 class MichaelVoiceService {
   MichaelVoiceService({
@@ -17,13 +20,29 @@ class MichaelVoiceService {
       'MICHAEL_API_BASE_URL',
       defaultValue: 'https://bot-michael-ecru.vercel.app',
     ),
-  });
+    MichaelEngineResourceManager? engineResources,
+  }) : _voiceTone = MichaelVoiceToneService() {
+    _localVoices = MichaelPiperVoiceService(
+      resourceManager: engineResources,
+      voiceTone: _voiceTone,
+      onSpeakingChanged: _setSpeaking,
+    );
+  }
 
   final String baseUrl;
   final AudioRecorder _recorder = AudioRecorder();
   final FlutterTts _tts = FlutterTts();
-  final AudioPlayer _cloudPlayer = AudioPlayer();
-  final MichaelPiperVoiceService _localVoices = MichaelPiperVoiceService();
+  late final MichaelPiperVoiceService _localVoices;
+  final MichaelVoiceToneService _voiceTone;
+  MichaelVoiceToneService get voiceTone => _voiceTone;
+  final AudioPlayer _tonePlayer = AudioPlayer();
+  /// True only while an audio engine is actually playing; drives Aura's mouth.
+  final ValueNotifier<bool> speakingNotifier = ValueNotifier<bool>(false);
+
+  void _setSpeaking(bool value) {
+    if (speakingNotifier.value != value) speakingNotifier.value = value;
+  }
+
   Completer<void>? _nativeStarted;
   Completer<void>? _nativeFinished;
   String? _recordingPath;
@@ -46,7 +65,12 @@ class MichaelVoiceService {
     required void Function(double progress) onProgress,
   }) => _localVoices.downloadVoice(id, onProgress: onProgress);
 
-  Future<void> initialize() => _initialization ??= _configureSpeech();
+  Future<void> initialize() => _initialization ??= _initializeAll();
+
+  Future<void> _initializeAll() async {
+    await _voiceTone.initialize();
+    await _configureSpeech();
+  }
 
   Future<void> _configureSpeech() async {
     try {
@@ -57,21 +81,25 @@ class MichaelVoiceService {
         await _tts.awaitSpeakCompletion(true);
       }
       _tts.setStartHandler(() {
+        _setSpeaking(true);
         _lastEngineEvent = 'رویداد شروع پخش دریافت شد';
         _ttsStatus = 'در حال پخش صدا با موتور بومی';
         if (!(_nativeStarted?.isCompleted ?? true)) _nativeStarted!.complete();
       });
       _tts.setCompletionHandler(() {
+        _setSpeaking(false);
         _lastEngineEvent = 'رویداد پایان پخش دریافت شد';
         _ttsStatus = 'پخش صدا تمام شد';
         if (!(_nativeStarted?.isCompleted ?? true)) _nativeStarted!.complete();
         if (!(_nativeFinished?.isCompleted ?? true)) _nativeFinished!.complete();
       });
       _tts.setCancelHandler(() {
+        _setSpeaking(false);
         _lastEngineEvent = 'رویداد لغو پخش دریافت شد';
         _ttsStatus = 'پخش صدا متوقف شد';
       });
       _tts.setErrorHandler((message) {
+        _setSpeaking(false);
         _lastEngineEvent = 'رویداد خطای موتور دریافت شد: $message';
         _ttsStatus = 'خطای موتور گفتار: $message';
         final error = Exception('موتور $_engine خطا داد: $message');
@@ -122,6 +150,10 @@ class MichaelVoiceService {
   Future<void> speak(String text) async {
     if (text.trim().isEmpty) return;
     await initialize();
+    if (Platform.isAndroid && _voiceTone.shouldProcess) {
+      await _speakNativeTtsThroughTone(text);
+      return;
+    }
     await _tts.stop();
     _nativeStarted = Completer<void>();
     _nativeFinished = Completer<void>();
@@ -148,6 +180,34 @@ class MichaelVoiceService {
     }
   }
 
+  Future<void> _speakNativeTtsThroughTone(String text) async {
+    final directory = await getTemporaryDirectory();
+    final token = DateTime.now().microsecondsSinceEpoch;
+    final output = File('${directory.path}/michael-tts-$token.wav');
+    try {
+      await _tts.stop();
+      _ttsStatus = 'در حال ساخت صدای موتور $_engine برای پردازش تُن';
+      await _tts.awaitSynthCompletion(true);
+      await _tts.synthesizeToFile(text, output.path, true);
+      if (!await output.exists()) {
+        throw StateError('موتور $_engine فایل WAV خروجی نساخت.');
+      }
+      final source = await output.readAsBytes();
+      if (source.length < 44 ||
+          String.fromCharCodes(source.sublist(0, 4)) != 'RIFF' ||
+          String.fromCharCodes(source.sublist(8, 12)) != 'WAVE') {
+        throw const FormatException('خروجی موتور گفتار WAV معتبر نیست.');
+      }
+      await _playProcessedWav(
+        source,
+        engineLabel: _engine,
+        text: text,
+      );
+    } finally {
+      if (await output.exists()) await output.delete();
+    }
+  }
+
   Future<void> _speakCloud(String text) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/speech'),
@@ -168,12 +228,35 @@ class MichaelVoiceService {
         String.fromCharCodes(bytes.sublist(8, 12)) != 'WAVE') {
       throw Exception('فایل WAV معتبر از سرویس گفتار ابری دریافت نشد');
     }
-    await _cloudPlayer.stop();
-    final completed = _cloudPlayer.onPlayerComplete.first.timeout(
+    await _playProcessedWav(
+      bytes,
+      engineLabel: 'سرویس گفتار ابری',
+      text: text,
+    );
+  }
+
+  /// The single post-TTS output gate for Android TTS and permitted cloud WAV.
+  /// Sherpa/Piper uses this same MichaelVoiceToneService instance before its
+  /// own player, so every generated voice follows the identical saved settings.
+  Future<void> _playProcessedWav(
+    Uint8List source, {
+    required String engineLabel,
+    required String text,
+  }) async {
+    final playbackBytes = await _voiceTone.processWavBytes(source);
+    await _tonePlayer.stop();
+    final completed = _tonePlayer.onPlayerComplete.first.timeout(
       Duration(seconds: (text.length ~/ 10 + 20).clamp(25, 75).toInt()),
     );
-    await _cloudPlayer.play(BytesSource(bytes));
-    await completed;
+    _setSpeaking(true);
+    try {
+      await _tonePlayer.play(BytesSource(playbackBytes));
+      await completed;
+    } finally {
+      _setSpeaking(false);
+    }
+    _ttsStatus = 'پخش $engineLabel پس از عبور از تنظیمات Voice Tone کامل شد';
+    _lastEngineEvent = 'خروجی WAV موتور $engineLabel از دروازه مشترک Voice Tone عبور کرد';
   }
 
   /// flutter_tts/platform implementations may report language status as
@@ -263,6 +346,43 @@ class MichaelVoiceService {
       }
     }
     return false;
+  }
+
+  Future<void> _speakWithGoogleOfflineVoice(String text) async {
+    const engineId = 'com.google.android.tts';
+    final engines = await _tts.getEngines;
+    if (engines is! List ||
+        !engines.any((engine) => engine.toString() == engineId)) {
+      throw StateError('موتور Google Android TTS نصب نیست.');
+    }
+    if ((await _tts.getDefaultEngine)?.toString() != engineId) {
+      final result = await _tts.setEngine(engineId);
+      if (result == -1) throw StateError('فعال‌سازی Google Android TTS ناموفق بود.');
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+    }
+    final voices = await _tts.getVoices;
+    if (voices is! List) {
+      throw StateError('فهرست صداهای آفلاین Google قابل بررسی نیست.');
+    }
+    Map<String, String>? offlinePersian;
+    for (final item in voices) {
+      if (item is! Map) continue;
+      final locale = (item['locale'] ?? '').toString().toLowerCase().replaceAll('_', '-');
+      final networkRequired = item['network_required'] ?? item['networkRequired'];
+      if ((locale == 'fa-ir' || locale == 'fa') && networkRequired == false) {
+        final name = item['name']?.toString();
+        final voiceLocale = item['locale']?.toString();
+        if (name != null && voiceLocale != null) {
+          offlinePersian = <String, String>{'name': name, 'locale': voiceLocale};
+          break;
+        }
+      }
+    }
+    if (offlinePersian == null) {
+      throw StateError('صدای فارسی آفلاین Google روی دستگاه نصب نیست؛ برای حفظ آفلاین بودن از آن عبور کردم.');
+    }
+    await _tts.setVoice(offlinePersian);
+    await _speakWithGoogleTts(text);
   }
 
   /// Strictly local TTS for offline learning sessions. This deliberately
@@ -387,6 +507,78 @@ class MichaelVoiceService {
     }
   }
 
+
+  /// Uses the user's live priority policy. Unsupported or missing engines are
+  /// skipped; cloud speech is never attempted unless explicitly permitted.
+  Future<bool> speakWithPriorityPolicy(
+    String text, {
+    required List<String> priority,
+    required bool allowCloud,
+    bool localOnly = false,
+  }) async {
+    if (text.trim().isEmpty) return true;
+    final previousVoice = _localVoices.selectedVoiceId;
+    final failures = <String>[];
+    try {
+      for (final engine in priority) {
+        try {
+          switch (engine) {
+            case 'android_google':
+              if (localOnly) {
+                await initialize();
+                await _speakWithGoogleOfflineVoice(text);
+              } else {
+                await initialize();
+                await _speakWithGoogleTts(text);
+              }
+              _ttsStatus = 'گفتار با Google Android TTS موفق بود';
+              _lastEngineEvent = 'انتخاب موتور براساس اولویت تنظیم‌شده';
+              return true;
+            case 'ganji':
+            case 'amir':
+            case 'gyro':
+              if (!await _localVoices.isInstalled(engine)) {
+                throw StateError('مدل صدای ' + engine + ' نصب نیست.');
+              }
+              if (_localVoices.selectedVoiceId != engine) {
+                await _localVoices.selectVoice(engine);
+              }
+              _ttsStatus = 'گفتار آفلاین با صدای ' + engine + '؛ مطابق اولویت کاربر';
+              await _localVoices.speak(text);
+              _lastEngineEvent = 'پخش محلی Sherpa-ONNX با ' + engine + ' تأیید شد';
+              return true;
+            case 'balochi_sherpa':
+              throw StateError('مدل گفتار مکرانی هنوز نصب و اعتبارسنجی نشده است.');
+            case 'cloud':
+              if (localOnly || !allowCloud) {
+                throw StateError('موتور ابری طبق سیاست فعلی غیرفعال است.');
+              }
+              await _speakCloud(text);
+              _ttsStatus = 'گفتار ابری با اجازه تنظیمات فعال شد';
+              _lastEngineEvent = 'Cloud TTS صریحاً توسط کاربر مجاز شده بود';
+              return true;
+            case 'text':
+              _ttsStatus = 'موتور صوتی دیگری در دسترس نیست؛ پاسخ متنی حفظ شد.';
+              _lastEngineEvent = 'fallback نهایی فقط متن';
+              return false;
+            default:
+              failures.add(engine + ': موتور ناشناخته');
+          }
+        } catch (error) {
+          failures.add(engine + ': ' + error.toString());
+        }
+      }
+      _ttsStatus = 'هیچ موتور گفتار انتخاب‌شده‌ای در دسترس نبود؛ متن ادامه دارد. ' +
+          failures.join(' ؛ ');
+      _lastEngineEvent = 'تمام موتورهای اولویت‌بندی‌شده ناموفق بودند';
+      return false;
+    } finally {
+      if (_localVoices.selectedVoiceId != previousVoice) {
+        await _localVoices.selectVoice(previousVoice);
+      }
+    }
+  }
+
   Future<void> startListening() async {
     if (!await _recorder.hasPermission()) {
       throw Exception('اجازه دسترسی به میکروفون داده نشده است');
@@ -451,15 +643,19 @@ class MichaelVoiceService {
   }
 
   Future<void> stopSpeaking() async {
+    _setSpeaking(false);
     await _tts.stop();
-    await _cloudPlayer.stop();
+    await _tonePlayer.stop();
     await _localVoices.stop();
   }
 
   Future<void> dispose() async {
+    _setSpeaking(false);
     await _recorder.dispose();
     await _tts.stop();
-    await _cloudPlayer.dispose();
+    await _tonePlayer.dispose();
     await _localVoices.dispose();
+    await _voiceTone.dispose();
+    speakingNotifier.dispose();
   }
 }

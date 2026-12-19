@@ -14,6 +14,8 @@ import 'michael_plugin_js_runtime.dart';
 import 'michael_plugin_manifest.dart';
 import 'michael_plugin_registry.dart';
 import 'michael_plugin_zip_guard.dart';
+import 'michael_hardware_profile.dart';
+import '../services/michael_identity_service.dart';
 
 class MichaelManagedPlugin {
   const MichaelManagedPlugin({
@@ -38,6 +40,7 @@ class MichaelPluginPlatform {
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final Map<String, MichaelManagedPlugin> _installed = {};
   final Map<String, MichaelPluginJsRuntime> _runtimes = {};
+  final Map<String, Future<MichaelPluginJsRuntime?>> _runtimeLoads = {};
   late Directory _root;
   late MichaelPluginInstaller _installer;
   bool _initialized = false;
@@ -264,6 +267,7 @@ class MichaelPluginPlatform {
           value: base64.encode(keyBytes),
         );
       }
+      await _registerPluginHardwareProfile(managed);
 
       // Keep the previous signed version on disk as a recovery point. The
       // active registry points only at the new version; user settings remain
@@ -327,6 +331,96 @@ class MichaelPluginPlatform {
     }
   }
 
+
+  /// Activates a persona supplied by an enabled, already signature-verified
+  /// plugin. The profile is data-only and must be covered by checksums.json.
+  /// It cannot change host permissions, safety policy or network policy.
+  Future<MichaelIdentityProfile> activateIdentityProfile(String pluginId) async {
+    _ensureInitialized();
+    final plugin = _installed[pluginId];
+    if (plugin == null || !plugin.enabled) {
+      throw StateError('افزونهٔ شخصیت نصب یا فعال نیست.');
+    }
+    if (!plugin.manifest.permissions.contains('identity.profile.apply')) {
+      throw StateError('افزونه مجوز identity.profile.apply را اعلام نکرده است.');
+    }
+    final profileFile = File('${plugin.directory.path}/identity-profile.json');
+    if (!await profileFile.exists() || await profileFile.length() > 16 * 1024) {
+      throw const FormatException('پروفایل هویت افزونه وجود ندارد یا بیش از حد بزرگ است.');
+    }
+    final checksumsFile = File('${plugin.directory.path}/checksums.json');
+    if (!await checksumsFile.exists()) {
+      throw const FormatException('فهرست checksum افزونه وجود ندارد.');
+    }
+    final checksums = jsonDecode(await checksumsFile.readAsString());
+    if (checksums is! Map<String, dynamic> ||
+        checksums['identity-profile.json'] is! String) {
+      throw const FormatException('پروفایل هویت در checksum بستهٔ امضاشده ثبت نشده است.');
+    }
+    final actual = sha256.convert(await profileFile.readAsBytes()).toString();
+    if (actual != (checksums['identity-profile.json'] as String).toLowerCase()) {
+      throw const FormatException('صحت‌سنجی پروفایل هویت افزونه ناموفق بود.');
+    }
+    final decoded = jsonDecode(await profileFile.readAsString());
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('ساختار پروفایل هویت افزونه معتبر نیست.');
+    }
+    final profile = MichaelIdentityProfile.fromJson(decoded);
+    await MichaelIdentityStore().apply(profile);
+    return profile;
+  }
+
+  /// Restores the built-in identity without changing plugin installation.
+  Future<void> resetIdentityProfile() async {
+    await MichaelIdentityStore().reset();
+  }
+
+  Future<void> _registerPluginHardwareProfile(MichaelManagedPlugin plugin) async {
+    if (!plugin.enabled || hardwareHost == null) return;
+    final profileFile = File('${plugin.directory.path}/hardware-profile.json');
+    if (!await profileFile.exists()) return;
+    if (await profileFile.length() > 64 * 1024) {
+      throw const FormatException('Hardware profile افزونه بیش از حد بزرگ است.');
+    }
+    final checksumsFile = File('${plugin.directory.path}/checksums.json');
+    if (!await checksumsFile.exists()) {
+      throw const FormatException('فهرست checksum افزونه وجود ندارد.');
+    }
+    final checksums = jsonDecode(await checksumsFile.readAsString());
+    if (checksums is! Map<String, dynamic> ||
+        !checksums.containsKey('hardware-profile.json')) {
+      throw const FormatException('Hardware profile در امضای بسته افزونه ثبت نشده است.');
+    }
+    final profile = MichaelHardwareProfile.decode(await profileFile.readAsString());
+    final declared = <String>{
+      ...plugin.manifest.hardware.requiredCapabilities,
+      ...plugin.manifest.hardware.optionalCapabilities,
+    };
+    if (!profile.capabilities.every(declared.contains)) {
+      throw const FormatException('Hardware profile قابلیتی خارج از manifest افزونه اعلام کرده است.');
+    }
+    final result = hardwareHost!.registerHardwareProfile(
+      await profileFile.readAsString(),
+    );
+    if (result['ok'] != true) {
+      // The plugin remains usable for non-hardware features. The missing
+      // driver/capability is reported by the host and no motion is enabled.
+      return;
+    }
+  }
+
+  Future<void> _unregisterPluginHardwareProfile(MichaelManagedPlugin plugin) async {
+    if (hardwareHost == null) return;
+    final profileFile = File('${plugin.directory.path}/hardware-profile.json');
+    if (!await profileFile.exists() || await profileFile.length() > 64 * 1024) return;
+    try {
+      final profile = MichaelHardwareProfile.decode(await profileFile.readAsString());
+      hardwareHost!.unregisterHardwareProfile(profile.id);
+    } catch (_) {
+      // Invalid profile is never registered; continue plugin lifecycle cleanup.
+    }
+  }
+
   Future<void> _loadInstalledDirectory(Directory directory) async {
     final manifestFile = File('${directory.path}/manifest.json');
     final checksumsFile = File('${directory.path}/checksums.json');
@@ -375,32 +469,59 @@ class MichaelPluginPlatform {
     }
 
     final enabled = await _secureStorage.read(key: _enabledStorageId(manifest.id)) != 'false';
-    MichaelPluginJsRuntime? runtime;
-    if (enabled) {
-      runtime = MichaelPluginJsRuntime();
-      try {
-        // Validate and load code before publishing the plugin to the registry.
-        // A broken newest version must not leave a ghost registration that
-        // prevents the previous valid version from being considered.
-        await runtime.load(manifest: manifest, packageDirectory: directory);
-        await _restorePluginSettings(manifest, runtime);
-      } catch (_) {
-        await runtime.dispose();
-        rethrow;
-      }
-    }
-    try {
-      registry.register(manifest, enabled: enabled);
-    } catch (_) {
-      await runtime?.dispose();
-      rethrow;
-    }
-    if (runtime != null) _runtimes[manifest.id] = runtime;
-    _installed[manifest.id] = MichaelManagedPlugin(
+    // Verify the signed package and all file checksums at startup, but do
+    // not allocate a JavaScript VM for every enabled plugin. The VM is created
+    // only when the user invokes that plugin.
+    registry.register(manifest, enabled: enabled);
+    final managed = MichaelManagedPlugin(
       manifest: manifest,
       directory: directory,
       enabled: enabled,
     );
+    _installed[manifest.id] = managed;
+    await _registerPluginHardwareProfile(managed);
+  }
+
+  Future<MichaelPluginJsRuntime> _ensureRuntime(
+    MichaelManagedPlugin plugin,
+  ) async {
+    final existing = _runtimes[plugin.manifest.id];
+    if (existing != null) return existing;
+    if (!plugin.enabled) throw StateError('افزونه فعال نیست.');
+
+    final pending = _runtimeLoads[plugin.manifest.id];
+    if (pending != null) {
+      final loaded = await pending;
+      if (loaded != null) return loaded;
+    }
+
+    final future = () async {
+      final runtime = MichaelPluginJsRuntime();
+      try {
+        await runtime.load(
+          manifest: plugin.manifest,
+          packageDirectory: plugin.directory,
+        );
+        await _restorePluginSettings(plugin.manifest, runtime);
+        final current = _installed[plugin.manifest.id];
+        if (current == null ||
+            !current.enabled ||
+            current.directory.path != plugin.directory.path) {
+          throw StateError('افزونه هنگام بارگذاری غیرفعال یا جایگزین شد.');
+        }
+        _runtimes[plugin.manifest.id] = runtime;
+        return runtime;
+      } catch (_) {
+        await runtime.dispose();
+        rethrow;
+      } finally {
+        _runtimeLoads.remove(plugin.manifest.id);
+      }
+    }();
+    _runtimeLoads[plugin.manifest.id] = future;
+    final loaded = await future;
+    if (loaded == null) throw StateError('موتور افزونه بارگذاری نشد.');
+    return loaded;
   }
 
   Future<String> executeCommand({
@@ -409,11 +530,11 @@ class MichaelPluginPlatform {
   }) async {
     _ensureInitialized();
     final plugin = _installed[pluginId];
-    final runtime = _runtimes[pluginId];
-    if (plugin == null || !plugin.enabled || runtime == null) {
+    if (plugin == null || !plugin.enabled) {
       return 'این افزونه نصب یا فعال نیست.';
     }
     try {
+      final runtime = await _ensureRuntime(plugin);
       final result = runtime.invokeCommand(
         commandId,
         const {'source': 'michael.voice', 'locale': 'fa-IR'},
@@ -481,9 +602,8 @@ class MichaelPluginPlatform {
             component.type == 'button' && component.actionId == selectedAction)) {
       return 'این فرمان در رابط امضاشده افزونه تعریف نشده است.';
     }
-    final runtime = _runtimes[plugin.manifest.id];
-    if (runtime == null) return 'موتور افزونه فعال نیست.';
     try {
+      final runtime = await _ensureRuntime(plugin);
       final result = runtime.invokeHomeAction(
         contributionId: contribution.id,
         source: contribution.source,
@@ -555,8 +675,7 @@ class MichaelPluginPlatform {
     if (!_isValidSettingValue(setting, value)) {
       throw FormatException('مقدار تنظیم «${setting.label}» با نوع یا گزینه‌های مجاز سازگار نیست.');
     }
-    final runtime = _runtimes[pluginId];
-    if (runtime == null) throw StateError('موتور افزونه فعال نیست.');
+    final runtime = await _ensureRuntime(plugin);
     final currentSettings = await _pluginSettings(pluginId);
     currentSettings[settingId] = value;
     final result = runtime.invokeSettingChanged(
@@ -755,12 +874,11 @@ class MichaelPluginPlatform {
     var remaining = 8000;
     for (final plugin in _installed.values) {
       if (!plugin.enabled || plugin.manifest.contextContributions.isEmpty) continue;
-      final runtime = _runtimes[plugin.manifest.id];
-      if (runtime == null) continue;
       final normalized = message.toLowerCase();
       final relevant = plugin.manifest.contextContributions.any((item) => item.topics.any((topic) => normalized.contains(topic.toLowerCase())));
       if (!relevant) continue;
       try {
+        final runtime = await _ensureRuntime(plugin);
         final result = runtime.invokeContext(message);
         final context = result?['context'];
         if (context is! String || context.trim().isEmpty) continue;
@@ -815,10 +933,11 @@ class MichaelPluginPlatform {
         await _secureStorage.delete(key: _conversationStorageKey); return null;
       }
       final pluginId = decoded['pluginId'] as String;
-      final plugin = _installed[pluginId]; final runtime = _runtimes[pluginId];
-      if (plugin == null || !plugin.enabled || runtime == null) {
+      final plugin = _installed[pluginId];
+      if (plugin == null || !plugin.enabled) {
         await _secureStorage.delete(key: _conversationStorageKey); return null;
       }
+      final runtime = await _ensureRuntime(plugin);
       final result = runtime.invokeConversationMessage(
         message,
         Map<String, dynamic>.from(decoded['state'] as Map),
@@ -851,16 +970,9 @@ class MichaelPluginPlatform {
     final storageKey = _enabledStorageId(pluginId);
     final previousStored = await _secureStorage.read(key: storageKey);
     final previousRuntime = _runtimes[pluginId];
-    MichaelPluginJsRuntime? candidate;
     try {
-      if (enabled && previousRuntime == null) {
-        candidate = MichaelPluginJsRuntime();
-        await candidate.load(
-          manifest: plugin.manifest,
-          packageDirectory: plugin.directory,
-        );
-        await _restorePluginSettings(plugin.manifest, candidate);
-      }
+      // Enabling is metadata-only. The signed JS package is loaded on its
+      // first command or UI action, not while the settings switch is toggled.
 
       // Persist first. If storage fails, the in-memory registry/runtime remain
       // unchanged and the caller can safely retry.
@@ -870,9 +982,7 @@ class MichaelPluginPlatform {
       );
       registry.setEnabled(pluginId, enabled);
 
-      if (enabled) {
-        if (candidate != null) _runtimes[pluginId] = candidate;
-      } else {
+      if (!enabled) {
         final activeConversation = await _secureStorage.read(key: _conversationStorageKey);
         if (activeConversation != null && activeConversation.contains('"pluginId":"$pluginId"')) {
           await _secureStorage.delete(key: _conversationStorageKey);
@@ -888,13 +998,18 @@ class MichaelPluginPlatform {
         await previousRuntime?.dispose();
       }
 
-      _installed[pluginId] = MichaelManagedPlugin(
+      final updated = MichaelManagedPlugin(
         manifest: plugin.manifest,
         directory: plugin.directory,
         enabled: enabled,
       );
+      _installed[pluginId] = updated;
+      if (enabled) {
+        await _registerPluginHardwareProfile(updated);
+      } else {
+        await _unregisterPluginHardwareProfile(updated);
+      }
     } catch (_) {
-      await candidate?.dispose();
       // Restore persisted state if the registry/runtime transition failed.
       if (previousStored == null) {
         await _secureStorage.delete(key: storageKey);
@@ -917,6 +1032,7 @@ class MichaelPluginPlatform {
     try {
       await hardwareHost?.releasePluginResources(pluginId);
       await hardwareHost?.revokePluginGrants(pluginId);
+      await _unregisterPluginHardwareProfile(plugin);
     } catch (_) {
       // Continue cleanup; individual host drivers must also observe app lifecycle.
     }
@@ -1001,5 +1117,6 @@ class MichaelPluginPlatform {
       await runtime.dispose();
     }
     _runtimes.clear();
+    _runtimeLoads.clear();
   }
 }
