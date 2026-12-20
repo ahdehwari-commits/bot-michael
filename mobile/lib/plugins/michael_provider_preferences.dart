@@ -245,6 +245,24 @@ class MichaelProviderPreferences {
     await _save();
   }
 
+  /// Move a row within its capability list and persist contiguous priorities.
+  /// This is a user action, not a plugin registration operation.
+  Future<void> moveProvider(String id, int offset) async {
+    final current = _profiles[id];
+    if (current == null || (offset != -1 && offset != 1)) return;
+    final ordered = forCapability(current.capability);
+    final from = ordered.indexWhere((p) => p.id == id);
+    final to = from + offset;
+    if (from < 0 || to < 0 || to >= ordered.length) return;
+    final moved = ordered.removeAt(from);
+    ordered.insert(to, moved);
+    for (var i = 0; i < ordered.length; i++) {
+      final profile = ordered[i];
+      _profiles[profile.id] = profile.copyWith(priority: i + 1);
+    }
+    await _save();
+  }
+
   Future<void> unregisterPlugin(String pluginId) async {
     _profiles.removeWhere((_, profile) => profile.ownerPluginId == pluginId);
     await _save();
