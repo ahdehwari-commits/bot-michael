@@ -10,6 +10,8 @@ import 'package:piper_phonemize/piper_phonemize.dart' as piper;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
+import 'michael_voice_tone_service.dart';
+
 class MichaelVoiceOption {
   const MichaelVoiceOption({
     required this.id,
@@ -58,6 +60,7 @@ class MichaelPiperVoiceService {
 
   static const _preferenceKey = 'michael_local_persian_voice';
   final AudioPlayer _player = AudioPlayer();
+  final MichaelVoiceToneService voiceTone = MichaelVoiceToneService();
   String _selectedVoiceId = 'ganji';
   sherpa.OfflineTts? _tts;
   String? _loadedVoiceId;
@@ -68,6 +71,7 @@ class MichaelPiperVoiceService {
       voices.firstWhere((v) => v.id == _selectedVoiceId).name;
 
   Future<void> initialize() async {
+    await voiceTone.initialize();
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_preferenceKey);
     if (voices.any((v) => v.id == saved)) _selectedVoiceId = saved!;
@@ -267,11 +271,12 @@ class MichaelPiperVoiceService {
     }
 
     final wav = _encodeWav(audio.samples, audio.sampleRate);
+    final playbackWav = await voiceTone.processWavBytes(wav);
     await _player.stop();
     final completed = _player.onPlayerComplete.first.timeout(
       Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
     );
-    await _player.play(BytesSource(wav));
+    await _player.play(BytesSource(playbackWav));
     await completed;
   }
 
@@ -312,6 +317,7 @@ class MichaelPiperVoiceService {
   Future<void> dispose() async {
     _tts?.free();
     _tts = null;
+    await voiceTone.dispose();
     await _player.dispose();
   }
 }
