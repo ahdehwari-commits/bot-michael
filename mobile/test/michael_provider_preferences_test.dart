@@ -72,8 +72,20 @@ void main() {
     final manager = MichaelProviderPreferences();
     await manager.initialize();
     final ganji = manager.profiles.singleWhere((p) => p.id == 'michael.tts.ganji');
-    await expectLater(manager.update(ganji.copyWith(priority: 2)),
-        throwsA(isA<StateError>()));
+    final forged = MichaelProviderProfile(
+      id: ganji.id,
+      displayName: ganji.displayName,
+      capability: ganji.capability,
+      priority: 2,
+      enabled: ganji.enabled,
+      responseTimeoutMs: ganji.responseTimeoutMs,
+      availabilityTimeoutMs: ganji.availabilityTimeoutMs,
+      listenDurationMs: ganji.listenDurationMs,
+      pauseDurationMs: ganji.pauseDurationMs,
+      startupTimeoutMs: ganji.startupTimeoutMs,
+      ownerPluginId: 'unrelated-plugin',
+    );
+    await expectLater(manager.update(forged), throwsA(isA<StateError>()));
     await manager.unregisterPlugin('unrelated-plugin');
     expect(manager.profiles.any((p) => p.id == ganji.id), isTrue);
   });
