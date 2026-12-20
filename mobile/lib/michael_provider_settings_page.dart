@@ -60,6 +60,9 @@ class _MichaelProviderSettingsPageState
           ? ''
           : (profile.pauseDurationMs! / 1000).toString(),
     );
+    final startup = TextEditingController(
+      text: profile.startupTimeoutMs == null ? '' : (profile.startupTimeoutMs! / 1000).toString(),
+    );
     var enabled = profile.enabled;
 
     final updated = await showDialog<MichaelProviderProfile>(
@@ -86,7 +89,7 @@ class _MichaelProviderSettingsPageState
                 if (profile.pauseDurationMs != null)
                   _numberField(pause, 'مکث تشخیص گفتار (ثانیه)'),
                 if (profile.startupTimeoutMs != null)
-                  Text('مهلت شروع موتور: ${profile.startupTimeoutMs! ~/ 1000} ثانیه'),
+                  _numberField(startup, 'مهلت شروع موتور (ثانیه)'),
               ],
             ),
           ),
@@ -108,10 +111,13 @@ class _MichaelProviderSettingsPageState
                 final pauseValue = pause.text.trim().isEmpty
                     ? null
                     : double.tryParse(pause.text.trim());
+                final startupValue = startup.text.trim().isEmpty
+                    ? null : double.tryParse(startup.text.trim());
                 if (p == null || p < 1 || t == null || t <= 0 ||
                     (availability.text.trim().isNotEmpty && (a == null || a <= 0)) ||
                     (listen.text.trim().isNotEmpty && (l == null || l <= 0)) ||
-                    (pause.text.trim().isNotEmpty && (pauseValue == null || pauseValue <= 0))) {
+                    (pause.text.trim().isNotEmpty && (pauseValue == null || pauseValue <= 0)) ||
+                    (startup.text.trim().isNotEmpty && (startupValue == null || startupValue <= 0))) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('مقادیر عددی معتبر وارد کن.')),
                   );
@@ -121,6 +127,7 @@ class _MichaelProviderSettingsPageState
                   dialogContext,
                   profile.copyWith(
                     priority: p,
+                    startupTimeoutMs: startupValue == null ? null : (startupValue * 1000).round(),
                     enabled: enabled,
                     responseTimeoutMs: (t * 1000).round(),
                     availabilityTimeoutMs:
@@ -150,9 +157,14 @@ class _MichaelProviderSettingsPageState
         child: TextField(
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(labelText: label, suffixText: 'ثانیه'),
+          decoration: InputDecoration(labelText: label),
         ),
       );
+
+  Future<void> _move(MichaelProviderProfile profile, int offset) async {
+    await widget.preferences.moveProvider(profile.id, offset);
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +201,23 @@ class _MichaelProviderSettingsPageState
                     '\n${profile.enabled ? 'فعال' : 'غیرفعال'} • شناسه: ${profile.id}',
                   ),
                   isThreeLine: true,
-                  trailing: const Icon(Icons.edit_outlined),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'انتقال به بالا',
+                        icon: const Icon(Icons.arrow_upward),
+                        onPressed: profile.id == widget.preferences.forCapability(capability).first.id
+                            ? null : () => _move(profile, -1),
+                      ),
+                      IconButton(
+                        tooltip: 'انتقال به پایین',
+                        icon: const Icon(Icons.arrow_downward),
+                        onPressed: profile.id == widget.preferences.forCapability(capability).last.id
+                            ? null : () => _move(profile, 1),
+                      ),
+                    ],
+                  ),
                   onTap: () => _edit(profile),
                 ),
               ),
