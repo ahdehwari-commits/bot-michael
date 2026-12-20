@@ -25,6 +25,7 @@ import 'michael_plugin_manager_page.dart';
 import 'michael_plugin_settings_page.dart';
 import 'plugins/michael_provider_preferences.dart';
 import 'michael_provider_settings_page.dart';
+import 'michael_voice_tone_settings_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -1852,6 +1853,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                   )),
                   icon: const Icon(Icons.tune_rounded, size: 17),
                   label: const Text('اولویت موتورها'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => MichaelVoiceToneSettingsPage(
+                      service: _voice.voiceTone,
+                    ),
+                  )),
+                  icon: const Icon(Icons.graphic_eq_rounded, size: 17),
+                  label: const Text('تغییر تن صدا'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(
