@@ -256,7 +256,7 @@ class MichaelProviderPreferences {
     // Treat a priority edit as a reorder, never as an arbitrary duplicate rank.
     final ordered = forCapability(current.capability)
       ..removeWhere((item) => item.id == profile.id);
-    final targetIndex = (profile.priority - 1).clamp(0, ordered.length);
+    final targetIndex = (profile.priority - 1).clamp(0, ordered.length).toInt();
     ordered.insert(targetIndex, profile);
     for (var index = 0; index < ordered.length; index++) {
       final item = ordered[index];
