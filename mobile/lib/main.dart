@@ -23,6 +23,8 @@ import 'plugins/michael_plugin_home_card.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
 import 'michael_plugin_settings_page.dart';
+import 'plugins/michael_provider_preferences.dart';
+import 'michael_provider_settings_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -85,6 +87,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   final MichaelAiClient _ai = MichaelAiClient();
   final MichaelPersonalityEngine _personality = const MichaelPersonalityEngine();
   final MichaelModelEngineRegistry _modelEngines = MichaelModelEngineRegistry();
+  final MichaelProviderPreferences _providerPreferences = MichaelProviderPreferences();
   static const bool _allowLegacyCloudAi = bool.fromEnvironment(
     'MICHAEL_ALLOW_LEGACY_CLOUD_AI',
     defaultValue: false,
@@ -352,6 +355,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     WidgetsBinding.instance.addObserver(this);
     unawaited(_refreshDeviceProfile());
     _initializeVoice();
+    unawaited(_providerPreferences.initialize());
     _initializeMemory();
     _loadWakeProfile();
     _initializePlugins();
@@ -496,15 +500,38 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     }
     final pluginContext = _pluginsReady ? await _pluginPlatform.buildContextForMessage(text) : '';
     final prompt = _personality.composePrompt(text, pluginContext: pluginContext);
+    final activeEngine = _modelEngines.activeEngine;
+    final activeProfiles = activeEngine == null
+        ? <MichaelProviderProfile>[]
+        : _providerPreferences.profiles.where(
+            (profile) => profile.id == activeEngine.id &&
+                profile.capability == MichaelProviderCapability.chat,
+          ).toList();
+    final activeProfile = activeProfiles.isEmpty ? null : activeProfiles.first;
     final localAnswer = await _modelEngines.generate(
       prompt: prompt,
       history: _conversationHistory,
-    );
+    ).timeout(Duration(
+      milliseconds: activeProfile?.responseTimeoutMs ?? 35000,
+    ));
     if (localAnswer != null) return localAnswer;
     // Cloud inference is opt-in only. A missing model-engine plugin must never
     // silently send the user's conversation to a remote service.
     if (_allowLegacyCloudAi) {
-      return _ai.ask(prompt, history: _conversationHistory, memories: _memory.memories);
+      final apiProfiles = _providerPreferences.forCapability(
+        MichaelProviderCapability.chat,
+      ).where((profile) => profile.id == 'michael.chat.legacy_api' && profile.enabled)
+       .toList();
+      final apiProfile = apiProfiles.isEmpty ? null : apiProfiles.first;
+      if (apiProfile == null) {
+        return 'استفاده از API گفتگو در تنظیمات غیرفعال است.';
+      }
+      return _ai.ask(
+        prompt,
+        history: _conversationHistory,
+        memories: _memory.memories,
+        timeout: Duration(milliseconds: apiProfile.responseTimeoutMs),
+      );
     }
     return 'هسته شخصیت مایکل فعال است، اما افزونه موتور مدل هوش مصنوعی هنوز نصب و فعال نشده است. از بخش افزونه‌ها یک موتور مدل محلیِ سازگار نصب و فعال کن. تا آن زمان فرمان‌های داخلی و افزونه‌های مستقل همچنان کار می‌کنند.';
   }
@@ -1816,6 +1843,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                   )),
                   icon: const Icon(Icons.extension_rounded, size: 17),
                   label: const Text('افزونه‌ها'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => MichaelProviderSettingsPage(
+                      preferences: _providerPreferences,
+                    ),
+                  )),
+                  icon: const Icon(Icons.tune_rounded, size: 17),
+                  label: const Text('اولویت موتورها'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(

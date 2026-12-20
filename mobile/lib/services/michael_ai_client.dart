@@ -16,7 +16,7 @@ class MichaelAiClient {
   bool lastFallback = false;
   String? lastFallbackReason;
 
-  Future<String> ask(String message, {List<Map<String, String>> history = const [], List<String> memories = const []}) async {
+  Future<String> ask(String message, {List<Map<String, String>> history = const [], List<String> memories = const [], Duration timeout = const Duration(seconds: 35)}) async {
     // Keep compatibility with the currently deployed chat endpoint, which may
     // ignore the optional "memories" field. Put a bounded memory preface in the
     // user message so older deployments can still use the saved context.
@@ -41,7 +41,7 @@ class MichaelAiClient {
         'memories': memories,
         'memoryContextMode': 'client',
       }),
-    ).timeout(const Duration(seconds: 35));
+    ).timeout(timeout);
 
     Map<String, dynamic> payload = {};
     try {
