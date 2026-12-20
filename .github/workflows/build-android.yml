@@ -3,7 +3,7 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217]
+    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217, fix/michael-lazy-plugin-startup-20261220]
     paths:
       - "mobile/**"
       - "docs/PLUGIN_HOST_API_1.1.md"
@@ -478,7 +478,7 @@ jobs:
           compression-level: 0
 
       - name: Publish Universal ARM32 and ARM64 APK as GitHub Release asset
-        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/michael-universal-android-runtime-20261217'
+        if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/michael-universal-android-runtime-20261217' || github.ref == 'refs/heads/fix/michael-lazy-plugin-startup-20261220')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -495,7 +495,7 @@ jobs:
             --prerelease
 
       - name: Publish signed RoboFootball plugin and matching public key
-        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/michael-universal-android-runtime-20261217'
+        if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/michael-universal-android-runtime-20261217' || github.ref == 'refs/heads/fix/michael-lazy-plugin-startup-20261220')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
