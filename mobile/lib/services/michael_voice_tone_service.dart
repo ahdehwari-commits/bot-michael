@@ -3,45 +3,30 @@ import 'dart:typed_data';
 
 import 'package:flutter_audio_fx/flutter_audio_fx.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'michael_voice_tone_preferences.dart';
 
 /// Core offline WAV pitch processor. The settings UI is only a controller;
 /// this service remains part of Michael's core and can be reused by any TTS
 /// provider that can supply PCM WAV bytes.
 class MichaelVoiceToneService {
-  static const String _enabledKey = 'michael.voice_tone.enabled.v1';
-  static const String _semitonesKey = 'michael.voice_tone.semitones.v1';
-  static const String _formantsKey = 'michael.voice_tone.formants.v1';
-
-  bool _enabled = false;
-  double _semitones = 0;
-  bool _preserveFormants = true;
-  bool _initialized = false;
+  final MichaelVoiceTonePreferences _preferences = MichaelVoiceTonePreferences();
+  MichaelVoiceToneSettings _settings = const MichaelVoiceToneSettings();
   Future<void>? _initialization;
   Future<AudioFxEngine>? _engineInitialization;
   AudioFxEngine? _engine;
   bool _disposed = false;
   String? _lastError;
 
-  bool get enabled => _enabled;
-  double get semitones => _semitones;
-  bool get preserveFormants => _preserveFormants;
+  bool get enabled => _settings.enabled;
+  double get semitones => _settings.semitones;
+  bool get preserveFormants => _settings.preserveFormants;
   String? get lastError => _lastError;
   bool get hasEffect => _enabled && _semitones.abs() >= 0.01;
 
   Future<void> initialize() => _initialization ??= _load();
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    _enabled = prefs.getBool(_enabledKey) ?? false;
-    _semitones = normalizeSemitones(prefs.getDouble(_semitonesKey) ?? 0);
-    _preserveFormants = prefs.getBool(_formantsKey) ?? true;
-    _initialized = true;
-  }
-
-  static double normalizeSemitones(double value) {
-    if (!value.isFinite) return 0;
-    return value.clamp(-12.0, 12.0).toDouble();
+    _settings = await _preferences.load();
   }
 
   Future<void> update({
@@ -51,14 +36,11 @@ class MichaelVoiceToneService {
   }) async {
     await initialize();
     if (_disposed) throw StateError('Voice tone processor is disposed.');
-    final normalized = normalizeSemitones(semitones);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_enabledKey, enabled);
-    await prefs.setDouble(_semitonesKey, normalized);
-    await prefs.setBool(_formantsKey, preserveFormants);
-    _enabled = enabled;
-    _semitones = normalized;
-    _preserveFormants = preserveFormants;
+    _settings = await _preferences.save(
+      enabled: enabled,
+      semitones: semitones,
+      preserveFormants: preserveFormants,
+    );
     _lastError = null;
   }
 
@@ -94,8 +76,8 @@ class MichaelVoiceToneService {
       final engine = await _getEngine();
       engine.setChain([
         PitchShift(
-          semitones: _semitones,
-          formantPreserve: _preserveFormants,
+          semitones: semitones,
+          formantPreserve: preserveFormants,
         ),
       ]);
       await engine.processFile(
