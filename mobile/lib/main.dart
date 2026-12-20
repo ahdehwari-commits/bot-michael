@@ -500,15 +500,36 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     }
     final pluginContext = _pluginsReady ? await _pluginPlatform.buildContextForMessage(text) : '';
     final prompt = _personality.composePrompt(text, pluginContext: pluginContext);
+    final activeEngine = _modelEngines.activeEngine;
+    final activeProfile = activeEngine == null
+        ? null
+        : _providerPreferences.profiles.where(
+            (profile) => profile.id == activeEngine.id &&
+                profile.capability == MichaelProviderCapability.chat,
+          ).firstOrNull;
     final localAnswer = await _modelEngines.generate(
       prompt: prompt,
       history: _conversationHistory,
-    );
+    ).timeout(Duration(
+      milliseconds: activeProfile?.responseTimeoutMs ?? 35000,
+    ));
     if (localAnswer != null) return localAnswer;
     // Cloud inference is opt-in only. A missing model-engine plugin must never
     // silently send the user's conversation to a remote service.
     if (_allowLegacyCloudAi) {
-      return _ai.ask(prompt, history: _conversationHistory, memories: _memory.memories);
+      final apiProfile = _providerPreferences.forCapability(
+        MichaelProviderCapability.chat,
+      ).where((profile) => profile.id == 'michael.chat.legacy_api' && profile.enabled)
+       .firstOrNull;
+      if (apiProfile == null) {
+        return 'استفاده از API گفتگو در تنظیمات غیرفعال است.';
+      }
+      return _ai.ask(
+        prompt,
+        history: _conversationHistory,
+        memories: _memory.memories,
+        timeout: Duration(milliseconds: apiProfile.responseTimeoutMs),
+      );
     }
     return 'هسته شخصیت مایکل فعال است، اما افزونه موتور مدل هوش مصنوعی هنوز نصب و فعال نشده است. از بخش افزونه‌ها یک موتور مدل محلیِ سازگار نصب و فعال کن. تا آن زمان فرمان‌های داخلی و افزونه‌های مستقل همچنان کار می‌کنند.';
   }
