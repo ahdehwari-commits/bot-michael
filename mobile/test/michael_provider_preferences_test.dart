@@ -77,4 +77,21 @@ void main() {
     await manager.unregisterPlugin('unrelated-plugin');
     expect(manager.profiles.any((p) => p.id == ganji.id), isTrue);
   });
+
+  test('arrow moves persist and renumber only the selected capability', () async {
+    final manager = MichaelProviderPreferences();
+    await manager.initialize();
+    await manager.moveProvider('michael.tts.amir', -1);
+    expect(manager.forCapability(MichaelProviderCapability.textToSpeech).first.id,
+        'michael.tts.amir');
+    await manager.moveProvider('michael.tts.amir', -1); // boundary: no change
+    await manager.moveProvider('michael.tts.ganji', 1);
+    final restored = MichaelProviderPreferences();
+    await restored.initialize();
+    final tts = restored.forCapability(MichaelProviderCapability.textToSpeech);
+    expect(tts.map((p) => p.id).take(3).toList(),
+        ['michael.tts.amir', 'michael.tts.gyro', 'michael.tts.ganji']);
+    expect(tts.map((p) => p.priority).toList(), [1, 2, 3, 4, 5]);
+    expect(restored.forCapability(MichaelProviderCapability.chat).single.priority, 1);
+  });
 }
