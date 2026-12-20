@@ -106,4 +106,34 @@ void main() {
     expect(tts.map((p) => p.priority).toList(), [1, 2, 3, 4, 5]);
     expect(restored.forCapability(MichaelProviderCapability.chat).single.priority, 1);
   });
+
+  test('clearing optional timeout values persists null instead of retaining old values', () async {
+    final manager = MichaelProviderPreferences();
+    await manager.initialize();
+    final ganji = manager.profiles.singleWhere((p) => p.id == 'michael.tts.ganji');
+    await manager.update(ganji.copyWith(availabilityTimeoutMs: null));
+    final restored = MichaelProviderPreferences();
+    await restored.initialize();
+    expect(restored.profiles.singleWhere((p) => p.id == ganji.id).availabilityTimeoutMs, isNull);
+  });
+
+  test('concurrent initialization shares one stable load operation', () async {
+    final manager = MichaelProviderPreferences();
+    await Future.wait(List.generate(8, (_) => manager.initialize()));
+    expect(manager.profiles.map((p) => p.id).toSet().length, manager.profiles.length);
+    expect(manager.forCapability(MichaelProviderCapability.textToSpeech).length, 5);
+  });
+
+  test('editing a numeric priority reorders the list without duplicate ranks', () async {
+    final manager = MichaelProviderPreferences();
+    await manager.initialize();
+    final ganji = manager.profiles.singleWhere((p) => p.id == 'michael.tts.ganji');
+    await manager.update(ganji.copyWith(priority: 4));
+    final priorities = manager.forCapability(MichaelProviderCapability.textToSpeech)
+        .map((p) => p.priority).toList();
+    expect(priorities, [1, 2, 3, 4, 5]);
+    expect(manager.forCapability(MichaelProviderCapability.textToSpeech)[3].id,
+        'michael.tts.ganji');
+  });
+
 }
