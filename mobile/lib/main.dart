@@ -501,12 +501,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     final pluginContext = _pluginsReady ? await _pluginPlatform.buildContextForMessage(text) : '';
     final prompt = _personality.composePrompt(text, pluginContext: pluginContext);
     final activeEngine = _modelEngines.activeEngine;
-    final activeProfile = activeEngine == null
-        ? null
+    final activeProfiles = activeEngine == null
+        ? <MichaelProviderProfile>[]
         : _providerPreferences.profiles.where(
             (profile) => profile.id == activeEngine.id &&
                 profile.capability == MichaelProviderCapability.chat,
-          ).firstOrNull;
+          ).toList();
+    final activeProfile = activeProfiles.isEmpty ? null : activeProfiles.first;
     final localAnswer = await _modelEngines.generate(
       prompt: prompt,
       history: _conversationHistory,
@@ -517,10 +518,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     // Cloud inference is opt-in only. A missing model-engine plugin must never
     // silently send the user's conversation to a remote service.
     if (_allowLegacyCloudAi) {
-      final apiProfile = _providerPreferences.forCapability(
+      final apiProfiles = _providerPreferences.forCapability(
         MichaelProviderCapability.chat,
       ).where((profile) => profile.id == 'michael.chat.legacy_api' && profile.enabled)
-       .firstOrNull;
+       .toList();
+      final apiProfile = apiProfiles.isEmpty ? null : apiProfiles.first;
       if (apiProfile == null) {
         return 'استفاده از API گفتگو در تنظیمات غیرفعال است.';
       }
