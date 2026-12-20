@@ -23,6 +23,8 @@ import 'plugins/michael_plugin_home_card.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
 import 'michael_plugin_settings_page.dart';
+import 'plugins/michael_provider_preferences.dart';
+import 'michael_provider_settings_page.dart';
 
 void main() => runApp(const MichaelApp());
 
@@ -85,6 +87,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   final MichaelAiClient _ai = MichaelAiClient();
   final MichaelPersonalityEngine _personality = const MichaelPersonalityEngine();
   final MichaelModelEngineRegistry _modelEngines = MichaelModelEngineRegistry();
+  final MichaelProviderPreferences _providerPreferences = MichaelProviderPreferences();
   static const bool _allowLegacyCloudAi = bool.fromEnvironment(
     'MICHAEL_ALLOW_LEGACY_CLOUD_AI',
     defaultValue: false,
@@ -352,6 +355,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     WidgetsBinding.instance.addObserver(this);
     unawaited(_refreshDeviceProfile());
     _initializeVoice();
+    unawaited(_providerPreferences.initialize());
     _initializeMemory();
     _loadWakeProfile();
     _initializePlugins();
@@ -1816,6 +1820,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                   )),
                   icon: const Icon(Icons.extension_rounded, size: 17),
                   label: const Text('افزونه‌ها'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => MichaelProviderSettingsPage(
+                      preferences: _providerPreferences,
+                    ),
+                  )),
+                  icon: const Icon(Icons.tune_rounded, size: 17),
+                  label: const Text('اولویت موتورها'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(
