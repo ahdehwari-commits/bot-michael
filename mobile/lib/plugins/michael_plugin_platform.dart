@@ -38,6 +38,7 @@ class MichaelPluginPlatform {
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final Map<String, MichaelManagedPlugin> _installed = {};
   final Map<String, MichaelPluginJsRuntime> _runtimes = {};
+  final Map<String, Future<MichaelPluginJsRuntime>> _runtimeLoads = {};
   late Directory _root;
   late MichaelPluginInstaller _installer;
   bool _initialized = false;
@@ -327,6 +328,45 @@ class MichaelPluginPlatform {
     }
   }
 
+  /// Load a plugin interpreter only when the user actually invokes that plugin.
+  /// Native JavaScript runtimes are deliberately excluded from app startup:
+  /// a plugin's native engine or entrypoint must never take down Michael's
+  /// main screen before the user has asked to use the plugin.
+  Future<MichaelPluginJsRuntime> _runtimeFor(MichaelManagedPlugin plugin) async {
+    if (!plugin.enabled) throw StateError('Plugin is disabled.');
+    final pluginId = plugin.manifest.id;
+    final loaded = _runtimes[pluginId];
+    if (loaded != null) return loaded;
+    final pending = _runtimeLoads[pluginId];
+    if (pending != null) return pending;
+
+    final future = _createRuntime(plugin);
+    _runtimeLoads[pluginId] = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_runtimeLoads[pluginId], future)) {
+        _runtimeLoads.remove(pluginId);
+      }
+    }
+  }
+
+  Future<MichaelPluginJsRuntime> _createRuntime(MichaelManagedPlugin plugin) async {
+    final runtime = MichaelPluginJsRuntime();
+    try {
+      await runtime.load(
+        manifest: plugin.manifest,
+        packageDirectory: plugin.directory,
+      );
+      await _restorePluginSettings(plugin.manifest, runtime);
+      _runtimes[plugin.manifest.id] = runtime;
+      return runtime;
+    } catch (_) {
+      await runtime.dispose();
+      rethrow;
+    }
+  }
+
   Future<void> _loadInstalledDirectory(Directory directory) async {
     final manifestFile = File('${directory.path}/manifest.json');
     final checksumsFile = File('${directory.path}/checksums.json');
@@ -375,27 +415,10 @@ class MichaelPluginPlatform {
     }
 
     final enabled = await _secureStorage.read(key: _enabledStorageId(manifest.id)) != 'false';
-    MichaelPluginJsRuntime? runtime;
-    if (enabled) {
-      runtime = MichaelPluginJsRuntime();
-      try {
-        // Validate and load code before publishing the plugin to the registry.
-        // A broken newest version must not leave a ghost registration that
-        // prevents the previous valid version from being considered.
-        await runtime.load(manifest: manifest, packageDirectory: directory);
-        await _restorePluginSettings(manifest, runtime);
-      } catch (_) {
-        await runtime.dispose();
-        rethrow;
-      }
-    }
-    try {
-      registry.register(manifest, enabled: enabled);
-    } catch (_) {
-      await runtime?.dispose();
-      rethrow;
-    }
-    if (runtime != null) _runtimes[manifest.id] = runtime;
+    // Startup verifies the signed manifest and every file checksum above, but
+    // does not create a native JavaScript interpreter or execute plugin code.
+    // The interpreter is created on first command/context/home action instead.
+    registry.register(manifest, enabled: enabled);
     _installed[manifest.id] = MichaelManagedPlugin(
       manifest: manifest,
       directory: directory,
@@ -409,11 +432,11 @@ class MichaelPluginPlatform {
   }) async {
     _ensureInitialized();
     final plugin = _installed[pluginId];
-    final runtime = _runtimes[pluginId];
-    if (plugin == null || !plugin.enabled || runtime == null) {
+    if (plugin == null || !plugin.enabled) {
       return 'این افزونه نصب یا فعال نیست.';
     }
     try {
+      final runtime = await _runtimeFor(plugin);
       final result = runtime.invokeCommand(
         commandId,
         const {'source': 'michael.voice', 'locale': 'fa-IR'},
@@ -481,9 +504,8 @@ class MichaelPluginPlatform {
             component.type == 'button' && component.actionId == selectedAction)) {
       return 'این فرمان در رابط امضاشده افزونه تعریف نشده است.';
     }
-    final runtime = _runtimes[plugin.manifest.id];
-    if (runtime == null) return 'موتور افزونه فعال نیست.';
     try {
+      final runtime = await _runtimeFor(plugin);
       final result = runtime.invokeHomeAction(
         contributionId: contribution.id,
         source: contribution.source,
@@ -555,8 +577,7 @@ class MichaelPluginPlatform {
     if (!_isValidSettingValue(setting, value)) {
       throw FormatException('مقدار تنظیم «${setting.label}» با نوع یا گزینه‌های مجاز سازگار نیست.');
     }
-    final runtime = _runtimes[pluginId];
-    if (runtime == null) throw StateError('موتور افزونه فعال نیست.');
+    final runtime = await _runtimeFor(plugin);
     final currentSettings = await _pluginSettings(pluginId);
     currentSettings[settingId] = value;
     final result = runtime.invokeSettingChanged(
@@ -753,14 +774,13 @@ class MichaelPluginPlatform {
     _ensureInitialized();
     final contributions = <String>[];
     var remaining = 8000;
+    final normalized = message.toLowerCase();
     for (final plugin in _installed.values) {
       if (!plugin.enabled || plugin.manifest.contextContributions.isEmpty) continue;
-      final runtime = _runtimes[plugin.manifest.id];
-      if (runtime == null) continue;
-      final normalized = message.toLowerCase();
       final relevant = plugin.manifest.contextContributions.any((item) => item.topics.any((topic) => normalized.contains(topic.toLowerCase())));
       if (!relevant) continue;
       try {
+        final runtime = await _runtimeFor(plugin);
         final result = runtime.invokeContext(message);
         final context = result?['context'];
         if (context is! String || context.trim().isEmpty) continue;
@@ -797,10 +817,11 @@ class MichaelPluginPlatform {
         await _secureStorage.delete(key: _conversationStorageKey); return null;
       }
       final pluginId = decoded['pluginId'] as String;
-      final plugin = _installed[pluginId]; final runtime = _runtimes[pluginId];
-      if (plugin == null || !plugin.enabled || runtime == null) {
+      final plugin = _installed[pluginId];
+      if (plugin == null || !plugin.enabled) {
         await _secureStorage.delete(key: _conversationStorageKey); return null;
       }
+      final runtime = await _runtimeFor(plugin);
       final result = runtime.invokeConversationMessage(
         message,
         Map<String, dynamic>.from(decoded['state'] as Map),
@@ -846,17 +867,9 @@ class MichaelPluginPlatform {
     final storageKey = _enabledStorageId(pluginId);
     final previousStored = await _secureStorage.read(key: storageKey);
     final previousRuntime = _runtimes[pluginId];
-    MichaelPluginJsRuntime? candidate;
     try {
-      if (enabled && previousRuntime == null) {
-        candidate = MichaelPluginJsRuntime();
-        await candidate.load(
-          manifest: plugin.manifest,
-          packageDirectory: plugin.directory,
-        );
-        await _restorePluginSettings(plugin.manifest, candidate);
-      }
-
+      // Enabling is metadata-only. The native JavaScript runtime is loaded
+      // only when a command or contribution is first invoked.
       // Persist first. If storage fails, the in-memory registry/runtime remain
       // unchanged and the caller can safely retry.
       await _secureStorage.write(
@@ -865,9 +878,7 @@ class MichaelPluginPlatform {
       );
       registry.setEnabled(pluginId, enabled);
 
-      if (enabled) {
-        if (candidate != null) _runtimes[pluginId] = candidate;
-      } else {
+      if (!enabled) {
         final activeConversation = await _secureStorage.read(key: _conversationStorageKey);
         if (activeConversation != null && activeConversation.contains('"pluginId":"$pluginId"')) {
           await _secureStorage.delete(key: _conversationStorageKey);
@@ -889,7 +900,6 @@ class MichaelPluginPlatform {
         enabled: enabled,
       );
     } catch (_) {
-      await candidate?.dispose();
       // Restore persisted state if the registry/runtime transition failed.
       if (previousStored == null) {
         await _secureStorage.delete(key: storageKey);
@@ -918,6 +928,10 @@ class MichaelPluginPlatform {
     final activeConversation = await _secureStorage.read(key: _conversationStorageKey);
     if (activeConversation != null && activeConversation.contains('"pluginId":"$pluginId"')) {
       await _secureStorage.delete(key: _conversationStorageKey);
+    }
+    final pendingRuntime = _runtimeLoads.remove(pluginId);
+    if (pendingRuntime != null) {
+      try { await pendingRuntime; } catch (_) { /* failed lazy load is already isolated */ }
     }
     await _runtimes.remove(pluginId)?.dispose();
     registry.unregister(pluginId);
@@ -992,6 +1006,11 @@ class MichaelPluginPlatform {
   }
 
   Future<void> dispose() async {
+    final pending = _runtimeLoads.values.toList(growable: false);
+    _runtimeLoads.clear();
+    for (final load in pending) {
+      try { await load; } catch (_) { /* startup/chat teardown must continue */ }
+    }
     for (final runtime in _runtimes.values) {
       await runtime.dispose();
     }
