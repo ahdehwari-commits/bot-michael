@@ -9,7 +9,8 @@ import 'michael_voice_tone_preferences.dart';
 /// this service remains part of Michael's core and can be reused by any TTS
 /// provider that can supply PCM WAV bytes.
 class MichaelVoiceToneService {
-  final MichaelVoiceTonePreferences _preferences = MichaelVoiceTonePreferences();
+  final MichaelVoiceTonePreferences _preferences =
+      MichaelVoiceTonePreferences();
   MichaelVoiceToneSettings _settings = const MichaelVoiceToneSettings();
   Future<void>? _initialization;
   Future<AudioFxEngine>? _engineInitialization;
@@ -21,7 +22,7 @@ class MichaelVoiceToneService {
   double get semitones => _settings.semitones;
   bool get preserveFormants => _settings.preserveFormants;
   String? get lastError => _lastError;
-  bool get hasEffect => _enabled && _semitones.abs() >= 0.01;
+  bool get hasEffect => enabled && semitones.abs() >= 0.01;
 
   Future<void> initialize() => _initialization ??= _load();
 
