@@ -72,7 +72,7 @@ void main() {
     final manager = MichaelProviderPreferences();
     await manager.initialize();
     final ganji = manager.profiles.singleWhere((p) => p.id == 'michael.tts.ganji');
-    expect(() => manager.update(ganji.copyWith(priority: 2)),
+    await expectLater(manager.update(ganji.copyWith(priority: 2)),
         throwsA(isA<StateError>()));
     await manager.unregisterPlugin('unrelated-plugin');
     expect(manager.profiles.any((p) => p.id == ganji.id), isTrue);
