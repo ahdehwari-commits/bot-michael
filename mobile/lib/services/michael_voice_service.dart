@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import 'michael_piper_voice_service.dart';
+import 'michael_voice_tone_service.dart';
 
 class MichaelVoiceService {
   MichaelVoiceService({
@@ -37,6 +38,7 @@ class MichaelVoiceService {
   String get ttsStatus => _ttsStatus;
   List<MichaelVoiceOption> get localVoices => MichaelPiperVoiceService.voices;
   String get selectedLocalVoiceId => _localVoices.selectedVoiceId;
+  MichaelVoiceToneService get voiceTone => _localVoices.voiceTone;
 
   Future<void> initializeLocalVoices() => _localVoices.initialize();
   Future<bool> isLocalVoiceInstalled(String id) => _localVoices.isInstalled(id);
