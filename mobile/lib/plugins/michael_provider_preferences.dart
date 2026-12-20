@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum MichaelProviderCapability { chat, speechToText, textToSpeech }
 
 class MichaelProviderProfile {
+  static const Object _keep = Object();
   const MichaelProviderProfile({
     required this.id,
     required this.displayName,
@@ -40,10 +41,10 @@ class MichaelProviderProfile {
     int? priority,
     bool? enabled,
     int? responseTimeoutMs,
-    int? availabilityTimeoutMs,
-    int? listenDurationMs,
-    int? pauseDurationMs,
-    int? startupTimeoutMs,
+    Object? availabilityTimeoutMs = _keep,
+    Object? listenDurationMs = _keep,
+    Object? pauseDurationMs = _keep,
+    Object? startupTimeoutMs = _keep,
   }) => MichaelProviderProfile(
         id: id,
         displayName: displayName ?? this.displayName,
@@ -51,10 +52,10 @@ class MichaelProviderProfile {
         priority: priority ?? this.priority,
         enabled: enabled ?? this.enabled,
         responseTimeoutMs: responseTimeoutMs ?? this.responseTimeoutMs,
-        availabilityTimeoutMs: availabilityTimeoutMs ?? this.availabilityTimeoutMs,
-        listenDurationMs: listenDurationMs ?? this.listenDurationMs,
-        pauseDurationMs: pauseDurationMs ?? this.pauseDurationMs,
-        startupTimeoutMs: startupTimeoutMs ?? this.startupTimeoutMs,
+        availabilityTimeoutMs: identical(availabilityTimeoutMs, _keep) ? this.availabilityTimeoutMs : availabilityTimeoutMs as int?,
+        listenDurationMs: identical(listenDurationMs, _keep) ? this.listenDurationMs : listenDurationMs as int?,
+        pauseDurationMs: identical(pauseDurationMs, _keep) ? this.pauseDurationMs : pauseDurationMs as int?,
+        startupTimeoutMs: identical(startupTimeoutMs, _keep) ? this.startupTimeoutMs : startupTimeoutMs as int?,
         ownerPluginId: ownerPluginId,
       );
 
@@ -102,6 +103,7 @@ class MichaelProviderPreferences {
   final SharedPreferences? _providedPreferences;
   SharedPreferences? _preferences;
   final Map<String, MichaelProviderProfile> _profiles = {};
+  Future<void>? _initialization;
 
   /// Defaults copied from the existing Universal runtime. They are editable;
   /// these are not newly invented timeout recommendations.
@@ -185,7 +187,9 @@ class MichaelProviderPreferences {
       _profiles.values.where((p) => p.capability == capability).toList()
         ..sort((a, b) => a.priority.compareTo(b.priority));
 
-  Future<void> initialize() async {
+  Future<void> initialize() => _initialization ??= _initializeOnce();
+
+  Future<void> _initializeOnce() async {
     _preferences = _providedPreferences ?? await SharedPreferences.getInstance();
     final encoded = _preferences!.getString(storageKey);
     if (encoded != null && encoded.isNotEmpty) {
@@ -238,10 +242,26 @@ class MichaelProviderPreferences {
     if (current.ownerPluginId != profile.ownerPluginId) {
       throw StateError('A plugin cannot modify another provider profile.');
     }
-    if (profile.priority < 1 || profile.responseTimeoutMs < 1) {
-      throw ArgumentError('Priority and timeout must be positive.');
+    final timeouts = <int?>[
+      profile.responseTimeoutMs,
+      profile.availabilityTimeoutMs,
+      profile.listenDurationMs,
+      profile.pauseDurationMs,
+      profile.startupTimeoutMs,
+    ];
+    if (profile.priority < 1 || timeouts.any((value) => value != null && value < 1)) {
+      throw ArgumentError('Priority and timeout values must be positive.');
     }
-    _profiles[profile.id] = profile;
+
+    // Treat a priority edit as a reorder, never as an arbitrary duplicate rank.
+    final ordered = forCapability(current.capability)
+      ..removeWhere((item) => item.id == profile.id);
+    final targetIndex = (profile.priority - 1).clamp(0, ordered.length);
+    ordered.insert(targetIndex, profile);
+    for (var index = 0; index < ordered.length; index++) {
+      final item = ordered[index];
+      _profiles[item.id] = item.copyWith(priority: index + 1);
+    }
     await _save();
   }
 
