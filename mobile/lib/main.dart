@@ -1818,6 +1818,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                   label: const Text('افزونه‌ها'),
                 ),
                 OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => MichaelVoiceToneSettingsPage(
+                      service: _voice.voiceTone,
+                    ),
+                  )),
+                  icon: const Icon(Icons.graphic_eq_rounded, size: 17),
+                  label: const Text('تغییر تن صدا'),
+                ),
+                OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => const MichaelRobotLabPage()),
                   ),
