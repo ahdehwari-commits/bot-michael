@@ -13,6 +13,7 @@ import 'michael_plugin_installer.dart';
 import 'michael_plugin_js_runtime.dart';
 import 'michael_plugin_manifest.dart';
 import 'michael_model_hub_registry.dart';
+import 'michael_model_execution_bridge.dart';
 import 'michael_plugin_registry.dart';
 import 'michael_plugin_zip_guard.dart';
 
@@ -37,6 +38,7 @@ class MichaelPluginPlatform {
 
   final MichaelPluginRegistry registry = MichaelPluginRegistry();
   final MichaelModelHubRegistry modelHub = MichaelModelHubRegistry();
+  final MichaelModelExecutionBridge modelExecutionBridge = MichaelModelExecutionBridge();
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final Map<String, MichaelManagedPlugin> _installed = {};
   final Map<String, MichaelPluginJsRuntime> _runtimes = {};
@@ -84,6 +86,98 @@ class MichaelPluginPlatform {
     await _secureStorage.write(
       key: _modelSelectionKey(role),
       value: providerId,
+    );
+  }
+
+  /// Registers a trusted native engine implementation and marks only
+  /// compatible, signed providers as ready for selection.
+  void registerModelRuntimeDriver(MichaelModelRuntimeDriver driver) {
+    _ensureInitialized();
+    modelExecutionBridge.registerDriver(driver);
+    for (final provider in modelHub.providers) {
+      if (modelExecutionBridge.canExecute(provider.contribution)) {
+        modelHub.setProviderState(provider.id, MichaelModelProviderState.ready);
+      }
+    }
+  }
+
+  void unregisterModelRuntimeDriver(String engine) {
+    _ensureInitialized();
+    modelExecutionBridge.unregisterDriver(engine);
+    for (final provider in modelHub.providers) {
+      if (provider.contribution.runtime.engine == engine) {
+        modelHub.setProviderState(
+          provider.id,
+          MichaelModelProviderState.installed,
+        );
+      }
+    }
+  }
+
+  /// Streams tokens from a selected provider. The adapter can only transform
+  /// a bounded JSON request; the host-owned driver performs all inference.
+  Stream<String> streamModelCompletion({
+    required String providerId,
+    required String modelId,
+    required String prompt,
+    List<Map<String, String>> history = const <Map<String, String>>[],
+    int maxTokens = 512,
+    double temperature = 0.7,
+  }) async* {
+    _ensureInitialized();
+    final matches = modelHub.providers
+        .where((item) => item.id == providerId)
+        .toList(growable: false);
+    if (matches.length != 1) throw StateError('Unknown model provider.');
+    final provider = matches.single;
+    if (!provider.selectable) {
+      throw StateError('مدل انتخاب‌شده هنوز آماده اجرا نیست.');
+    }
+    final plugin = _installed[provider.pluginId];
+    if (plugin == null || !plugin.enabled) {
+      throw StateError('افزونه مالک مدل نصب یا فعال نیست.');
+    }
+    final runtime = await _runtimeFor(plugin);
+    await runtime.loadModelAdapter(
+      contribution: provider.contribution,
+      packageDirectory: plugin.directory,
+    );
+    final request = MichaelModelCompletionRequest(
+      providerId: providerId,
+      modelId: modelId,
+      prompt: prompt,
+      history: history,
+      maxTokens: maxTokens,
+      temperature: temperature,
+    );
+    yield* modelExecutionBridge.streamCompletion(
+      provider: provider,
+      request: request,
+      adapter: runtime,
+    );
+  }
+
+  /// Uses the stable role selection stored by the host.
+  Stream<String> streamSelectedModelCompletion({
+    required String role,
+    required String prompt,
+    List<Map<String, String>> history = const <Map<String, String>>[],
+  }) async* {
+    final providerId = await loadModelSelection(role);
+    if (providerId == null) {
+      throw StateError('برای این نقش هنوز موتوری انتخاب نشده است.');
+    }
+    final provider = modelHub.providers
+        .where((item) => item.id == providerId && item.role == role)
+        .toList(growable: false);
+    if (provider.length != 1 || provider.single.contribution.modelIds.isEmpty) {
+      throw StateError('موتور ذخیره‌شده دیگر در دسترس نیست.');
+    }
+    yield* streamModelCompletion(
+      providerId: providerId,
+      modelId: provider.single.contribution.modelIds.first,
+      prompt: prompt,
+      history: history,
     );
   }
 
