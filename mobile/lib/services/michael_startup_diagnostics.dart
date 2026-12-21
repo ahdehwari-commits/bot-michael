@@ -13,7 +13,11 @@ abstract final class MichaelStartupDiagnostics {
   static File get _file =>
       File('${Directory.systemTemp.path}/michael-startup-diagnostics.log');
 
-  static Future<void> mark(String code, String stage) {
+  static Future<void> mark(
+    String code,
+    String stage, {
+    String severity = 'INFO',
+  }) {
     final sequence = ++_sequence;
     final safeStage = stage.replaceAll('\n', r'\n').replaceAll('\r', r'\r');
     final line = '${DateTime.now().toIso8601String()}'
@@ -21,6 +25,7 @@ abstract final class MichaelStartupDiagnostics {
         ' | session=$_session'
         ' | pid=$pid'
         ' | #$sequence'
+        ' | $severity'
         ' | $code'
         ' | $safeStage';
 
@@ -48,10 +53,11 @@ abstract final class MichaelStartupDiagnostics {
     String code,
     String stage,
     Object error,
-    StackTrace stackTrace,
-  ) {
+    StackTrace stackTrace, {
+    String severity = 'ERROR',
+  }) {
     final compactStack = stackTrace.toString().split('\n').take(12).join(' <- ');
-    return mark(code, '$stage | error=$error | stack=$compactStack');
+    return mark(code, '$stage | error=$error | stack=$compactStack', severity: severity);
   }
 
   static Future<String> readAll() async {
