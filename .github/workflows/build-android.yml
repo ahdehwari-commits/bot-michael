@@ -16,6 +16,7 @@ on:
     paths:
       - "mobile/**"
       - "examples/plugins/**"
+      - "tools/package-mplugin.mjs"
       - "docs/PLUGIN_HOST_API_1.1.md"
       - ".github/workflows/build-android.yml"
 concurrency:
