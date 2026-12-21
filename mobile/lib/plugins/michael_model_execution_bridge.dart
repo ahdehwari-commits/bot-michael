@@ -35,6 +35,7 @@ class MichaelModelRuntimeRequest {
     required this.execution,
     required this.modelId,
     required this.prompt,
+    required this.history,
     required this.maxTokens,
     required this.temperature,
   });
@@ -44,6 +45,7 @@ class MichaelModelRuntimeRequest {
   final String execution;
   final String modelId;
   final String prompt;
+  final List<Map<String, String>> history;
   final int maxTokens;
   final double temperature;
 }
@@ -160,6 +162,7 @@ class MichaelModelExecutionBridge {
       execution: contribution.runtime.execution,
       modelId: preparedModelId,
       prompt: prompt,
+      history: request.history,
       maxTokens: maxTokensValue.toInt(),
       temperature: temperatureValue.toDouble(),
     );
