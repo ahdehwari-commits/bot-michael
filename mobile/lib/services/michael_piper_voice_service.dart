@@ -72,8 +72,6 @@ class MichaelPiperVoiceService {
     // audioplayers maps playback-rate changes to both pitch and duration.
     // The native TTS path uses pitch-only scaling; this keeps offline Piper
     // voices adjustable without introducing a paid or network dependency.
-    final rate = math.pow(2, _pitchSemitones / 12).toDouble();
-    await _player.setPlaybackRate(rate.clamp(0.5, 2.0).toDouble());
   }
 
   String get selectedVoiceId => _selectedVoiceId;
