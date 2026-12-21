@@ -12,6 +12,7 @@ import 'michael_plugin_hardware_host.dart';
 import 'michael_plugin_installer.dart';
 import 'michael_plugin_js_runtime.dart';
 import 'michael_plugin_manifest.dart';
+import 'michael_model_hub_registry.dart';
 import 'michael_plugin_registry.dart';
 import 'michael_plugin_zip_guard.dart';
 
@@ -35,6 +36,7 @@ class MichaelPluginPlatform {
   final MichaelPluginHardwareHost? hardwareHost;
 
   final MichaelPluginRegistry registry = MichaelPluginRegistry();
+  final MichaelModelHubRegistry modelHub = MichaelModelHubRegistry();
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final Map<String, MichaelManagedPlugin> _installed = {};
   final Map<String, MichaelPluginJsRuntime> _runtimes = {};
@@ -47,6 +49,15 @@ class MichaelPluginPlatform {
   bool get isInitialized => _initialized;
   List<MichaelManagedPlugin> get plugins =>
       _installed.values.toList(growable: false);
+
+  void _syncModelProviders(MichaelManagedPlugin plugin) {
+    modelHub.registerPlugin(
+      pluginId: plugin.manifest.id,
+      pluginName: plugin.manifest.name,
+      enabled: plugin.enabled,
+      contributions: plugin.manifest.modelProviders,
+    );
+  }
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -118,7 +129,15 @@ class MichaelPluginPlatform {
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('ساختار manifest افزونه معتبر نیست.');
     }
-    return MichaelPluginManifest.fromJson(decoded);
+    final manifest = MichaelPluginManifest.fromJson(decoded);
+    for (final provider in manifest.modelProviders) {
+      final adapterExists = archive.files.any((file) =>
+          file.isFile && file.name == provider.adapter.entrypoint);
+      if (!adapterExists) {
+        throw FormatException('Model provider adapter file is missing: ${provider.adapter.entrypoint}');
+      }
+    }
+    return manifest;
   }
 
   Future<MichaelManagedPlugin> installPackage(
@@ -255,6 +274,7 @@ class MichaelPluginPlatform {
         enabled: wasEnabled,
       );
       _installed[manifest.id] = managed;
+      _syncModelProviders(managed);
       await _secureStorage.write(
         key: enabledStorageKey,
         value: wasEnabled ? 'true' : 'false',
@@ -283,6 +303,7 @@ class MichaelPluginPlatform {
           registry.register(previous.manifest, enabled: previous.enabled);
         }
         _installed[manifest.id] = previous;
+        _syncModelProviders(previous);
         if (previousRuntime == null) {
           _runtimes.remove(manifest.id);
         } else {
@@ -290,6 +311,7 @@ class MichaelPluginPlatform {
         }
       } else {
         _installed.remove(manifest.id);
+        modelHub.removePlugin(manifest.id);
         _runtimes.remove(manifest.id);
       }
       if (previousEnabledStorageValue == null) {
@@ -380,6 +402,12 @@ class MichaelPluginPlatform {
     final checksumsBytes = await checksumsFile.readAsBytes();
     final signatureBytes = await signatureFile.readAsBytes();
     final manifest = MichaelPluginManifest.decode(utf8.decode(manifestBytes));
+    for (final provider in manifest.modelProviders) {
+      final adapterFile = File('${directory.path}/${provider.adapter.entrypoint}');
+      if (!await adapterFile.exists()) {
+        throw FormatException('Installed model provider adapter is missing: ${provider.adapter.entrypoint}');
+      }
+    }
     final encodedKey = await _secureStorage.read(
       key: _publisherKeyStorageId(manifest.publisherId, manifest.publisherKeyId),
     );
@@ -419,11 +447,13 @@ class MichaelPluginPlatform {
     // does not create a native JavaScript interpreter or execute plugin code.
     // The interpreter is created on first command/context/home action instead.
     registry.register(manifest, enabled: enabled);
-    _installed[manifest.id] = MichaelManagedPlugin(
+    final managed = MichaelManagedPlugin(
       manifest: manifest,
       directory: directory,
       enabled: enabled,
     );
+    _installed[manifest.id] = managed;
+    _syncModelProviders(managed);
   }
 
   Future<String> executeCommand({
@@ -894,11 +924,13 @@ class MichaelPluginPlatform {
         await previousRuntime?.dispose();
       }
 
-      _installed[pluginId] = MichaelManagedPlugin(
+      final updatedPlugin = MichaelManagedPlugin(
         manifest: plugin.manifest,
         directory: plugin.directory,
         enabled: enabled,
       );
+      _installed[pluginId] = updatedPlugin;
+      _syncModelProviders(updatedPlugin);
     } catch (_) {
       // Restore persisted state if the registry/runtime transition failed.
       if (previousStored == null) {
@@ -907,6 +939,7 @@ class MichaelPluginPlatform {
         await _secureStorage.write(key: storageKey, value: previousStored);
       }
       registry.setEnabled(pluginId, plugin.enabled);
+      _syncModelProviders(plugin);
       if (previousRuntime != null) _runtimes[pluginId] = previousRuntime;
       rethrow;
     }
@@ -942,6 +975,7 @@ class MichaelPluginPlatform {
       await pluginDirectory.delete(recursive: true);
     }
     _installed.remove(pluginId);
+    modelHub.removePlugin(pluginId);
     await _secureStorage.delete(key: _enabledStorageId(pluginId));
     final storedValues = await _secureStorage.readAll();
     final settingPrefix = 'michael.plugin.setting.$pluginId.';
@@ -1015,5 +1049,6 @@ class MichaelPluginPlatform {
       await runtime.dispose();
     }
     _runtimes.clear();
+    await modelHub.dispose();
   }
 }
