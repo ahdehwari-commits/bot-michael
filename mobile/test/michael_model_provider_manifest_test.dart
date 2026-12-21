@@ -60,6 +60,23 @@ void main() {
     expect(MichaelPluginManifest.decode(_manifest(role: 'training')).modelProviders.single.role, 'training');
   });
 
+  test('requires explicit model provider permission', () {
+    expect(
+      () => MichaelPluginManifest.decode(_manifest().replaceFirst(
+        '"permissions": ["models.registerProvider"]',
+        '"permissions": []',
+      )),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects unsupported adapter protocol major versions', () {
+    expect(
+      () => MichaelPluginManifest.decode(_manifest().replaceFirst('"protocolVersion": "1.0.0"', '"protocolVersion": "2.0.0"')),
+      throwsFormatException,
+    );
+  });
+
   test('rejects unknown provider roles', () {
     expect(() => MichaelPluginManifest.decode(_manifest(role: 'voice')), throwsFormatException);
   });
