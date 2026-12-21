@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'michael_plugin_hardware_host.dart';
@@ -229,8 +230,15 @@ class MichaelPluginPlatform {
           try {
             await _loadInstalledDirectory(versionDirectory);
             break;
-          } catch (_) {
-            // Keep invalid versions for recovery, but never register or execute.
+          } catch (error) {
+            // Platform-channel failures are not evidence of a corrupt plugin.
+            // Propagate them so startup remains retryable instead of silently
+            // marking every installed package as invalid.
+            if (error is PlatformException || error is MissingPluginException) {
+              rethrow;
+            }
+            // Keep genuinely invalid versions for recovery, but never register
+            // or execute them.
           }
         }
       }
