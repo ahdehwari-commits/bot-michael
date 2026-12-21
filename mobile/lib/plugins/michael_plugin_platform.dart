@@ -446,14 +446,19 @@ class MichaelPluginPlatform {
     // Startup verifies the signed manifest and every file checksum above, but
     // does not create a native JavaScript interpreter or execute plugin code.
     // The interpreter is created on first command/context/home action instead.
-    registry.register(manifest, enabled: enabled);
     final managed = MichaelManagedPlugin(
       manifest: manifest,
       directory: directory,
       enabled: enabled,
     );
-    _installed[manifest.id] = managed;
     _syncModelProviders(managed);
+    try {
+      registry.register(manifest, enabled: enabled);
+    } catch (_) {
+      modelHub.removePlugin(manifest.id);
+      rethrow;
+    }
+    _installed[manifest.id] = managed;
   }
 
   Future<String> executeCommand({
