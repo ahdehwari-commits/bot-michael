@@ -4,7 +4,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 
 const PERMISSIONS = new Set([
-  "voice.registerCommand", "home.registerWidget", "settings.registerField",
+  "voice.registerCommand", "home.registerWidget", "settings.registerField", "models.registerProvider",
   "camera.frames.read", "microphone.audio.capture", "speaker.audio.play",
   "sensors.motion.read", "location.read", "bluetooth.scan", "bluetooth.connect",
   "device.vibration", "device.flashlight", "robot.intent.request", "robot.motion.request"
@@ -44,14 +44,35 @@ function validateManifest(m, root) {
   if (!m.contributions || typeof m.contributions !== "object") fail("contributions are required");
   const ids = new Set();
   for (const [kind, items] of Object.entries(m.contributions)) {
-    if (!["commands", "home", "settings", "context"].includes(kind) || !Array.isArray(items)) fail(`unsupported contribution: ${kind}`);
+    if (!["commands", "home", "settings", "context", "models"].includes(kind) || !Array.isArray(items)) fail(`unsupported contribution: ${kind}`);
     for (const item of items) {
       if (!item || typeof item.id !== "string" || !item.id.trim() || ids.has(item.id)) fail("invalid or duplicate contribution id");
       ids.add(item.id);
-      const required = kind === "commands" ? ["skill", "phrases"] : kind === "home" ? ["kind", "title", "source"] : kind === "settings" ? ["kind", "label"] : ["topics", "description"];
+      const required = kind === "commands" ? ["skill", "phrases"] : kind === "home" ? ["kind", "title", "source"] : kind === "settings" ? ["kind", "label"] : kind === "models" ? ["displayName", "role", "adapter", "runtime", "capabilities", "modelIds"] : ["topics", "description"];
       for (const key of required) if (item[key] == null || (typeof item[key] === "string" && !item[key].trim())) fail(`missing ${key} in ${item.id}`);
       if (kind === "commands" && (!Array.isArray(item.phrases) || !item.phrases.length || item.phrases.some(x => typeof x !== "string" || !x.trim()))) fail("invalid command phrases");
       if (kind === "context" && (!Array.isArray(item.topics) || !item.topics.length || item.topics.some(x => typeof x !== "string" || !x.trim()) || typeof item.description !== "string" || !item.description.trim())) fail("invalid context contribution");
+      if (kind === "models") {
+        if (!/^[a-z0-9]+(\\.[a-z0-9_-]+){2,}$/.test(item.id)) fail("invalid model provider reverse-domain id");
+        if (!["general", "knowledge", "training"].includes(item.role)) fail(`invalid model provider role: ${item.id}`);
+        if (typeof item.displayName !== "string" || !item.displayName.trim() || item.displayName.length > 100) fail("invalid model provider displayName");
+        const adapter = item.adapter, runtime = item.runtime;
+        if (!adapter || adapter.kind !== "michael.model-provider" ||
+            typeof adapter.protocolVersion !== "string" || !/^1\\.\\d+\\.\\d+$/.test(adapter.protocolVersion) ||
+            typeof adapter.entrypoint !== "string" || adapter.entrypoint.startsWith("/") ||
+            adapter.entrypoint.split("/").some(part => !part || part === "." || part === "..") ||
+            adapter.entrypoint.includes("\\\\") || adapter.entrypoint === m.entrypoint ||
+            !fs.existsSync(path.join(root, adapter.entrypoint))) fail(`invalid or missing model adapter entrypoint: ${item.id}`);
+        if (!runtime || typeof runtime.engine !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(runtime.engine) ||
+            !Array.isArray(runtime.format) || !runtime.format.length ||
+            runtime.format.some(x => typeof x !== "string" || !/^[a-z0-9][a-z0-9._-]{0,31}$/.test(x)) ||
+            !["on-device", "host-service"].includes(runtime.execution)) fail(`invalid model runtime declaration: ${item.id}`);
+        const allowedCapabilities = new Set(["chat.completions", "streaming", "embeddings", "reranking"]);
+        if (!Array.isArray(item.capabilities) || !item.capabilities.length ||
+            item.capabilities.some(x => !allowedCapabilities.has(x))) fail(`invalid model capabilities: ${item.id}`);
+        if (!Array.isArray(item.modelIds) || !item.modelIds.length || item.modelIds.length > 32 ||
+            item.modelIds.some(x => typeof x !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(x))) fail(`invalid model IDs: ${item.id}`);
+      }
     }
   }
   return m;
