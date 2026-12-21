@@ -112,6 +112,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   bool _voiceRepliesEnabled = true;
   bool _listeningEnabled = true;
   bool _testingVoice = false;
+  int _voicePitchSemitones = 0;
   bool _continuousEnabled = false;
   bool _wakeArmed = false;
   bool _ignoreWakeEcho = false;
@@ -594,9 +595,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
           if (installedChecks[i]) _voice.localVoices[i].id,
       };
       await _voice.initialize();
+      final pitch = await _voice.loadPitchSemitones();
       if (mounted) {
         setState(() {
           _selectedLocalVoice = selected;
+          _voicePitchSemitones = pitch;
           _installedLocalVoices
             ..clear()
             ..addAll(installed);
@@ -605,6 +608,22 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       }
     } catch (error) {
       if (mounted) setState(() => _voiceDiagnostic = 'خطای آماده‌سازی صدا: $error');
+    }
+  }
+
+  Future<void> _setVoicePitch(int semitones) async {
+    final value = semitones.clamp(-12, 12);
+    try {
+      await _voice.setPitchSemitones(value);
+      if (!mounted) return;
+      setState(() {
+        _voicePitchSemitones = value;
+        _status = value == 0
+            ? 'زیر و بمی صدا روی حالت طبیعی قرار گرفت'
+            : 'زیر و بمی صدا روی ${value > 0 ? '+' : ''}$value نیم‌پرده تنظیم شد';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _status = 'تغییر زیر و بمی صدا انجام نشد: $error');
     }
   }
 
@@ -1349,6 +1368,32 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                     _voiceDiagnostic,
                     textDirection: TextDirection.rtl,
                     style: const TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('زیر و بمی صدای مایکل'),
+                  const SizedBox(height: 3),
+                  Text(
+                    _voicePitchSemitones == 0
+                        ? 'طبیعی (۰ نیم‌پرده)'
+                        : '${_voicePitchSemitones > 0 ? '+' : ''}$_voicePitchSemitones نیم‌پرده',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                  Slider(
+                    min: -12,
+                    max: 12,
+                    divisions: 24,
+                    value: _voicePitchSemitones.toDouble(),
+                    label: '${_voicePitchSemitones > 0 ? '+' : ''}$_voicePitchSemitones',
+                    onChanged: (value) => setState(() => _voicePitchSemitones = value.round()),
+                    onChangeEnd: (value) => _setVoicePitch(value.round()),
+                  ),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('۱۲ نیم‌پرده پایین', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                      Text('طبیعی', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                      Text('۱۲ نیم‌پرده بالا', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   const Text('انتخاب مدل گفتار برای دانلود'),
