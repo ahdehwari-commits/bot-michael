@@ -46,6 +46,7 @@ Future<void> main() async {
       'Uncaught platform/isolate error',
       error,
       stackTrace,
+      severity: 'CRITICAL',
     ));
     return false;
   };
@@ -206,7 +207,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       await MichaelPersianSpeech.loadCustomPhrases();
       await MichaelStartupDiagnostics.mark('WAKE-402', 'Custom wake phrases loaded');
     } catch (error, stackTrace) {
-      await MichaelStartupDiagnostics.recordError('WAKE-409', 'Wake profile initialization failed', error, stackTrace);
+      await MichaelStartupDiagnostics.recordError('WAKE-409', 'Wake profile initialization failed', error, stackTrace, severity: 'WARNING');
       // Built-in aliases remain available.
     }
   }
@@ -412,7 +413,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       if (!mounted) return;
       setState(() => _deviceProfile = profile);
     } catch (error, stackTrace) {
-      await MichaelStartupDiagnostics.recordError('DEVICE-109', 'Device profile read failed', error, stackTrace);
+      await MichaelStartupDiagnostics.recordError('DEVICE-109', 'Device profile read failed', error, stackTrace, severity: 'WARNING');
       // Device diagnostics must never prevent chat or plugins from starting.
       if (mounted) setState(() => _deviceProfile = null);
     }
@@ -485,7 +486,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
             : 'برای همگام‌سازی حافظه، کد دسترسی را وارد کن';
       });
     } catch (error, stackTrace) {
-      await MichaelStartupDiagnostics.recordError('MEMORY-309', 'Memory initialization failed', error, stackTrace);
+      await MichaelStartupDiagnostics.recordError('MEMORY-309', 'Memory initialization failed', error, stackTrace, severity: 'WARNING');
       if (!mounted) return;
       setState(() => _memoryStatus = 'حافظه در دسترس نیست؛ اتصال دوباره را امتحان کن: $error');
     }
