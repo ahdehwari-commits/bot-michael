@@ -60,10 +60,13 @@ class MichaelPluginPlatform {
       contributions: plugin.manifest.modelProviders,
     );
     for (final provider in modelHub.providers) {
-      if (provider.pluginId == plugin.manifest.id &&
-          modelExecutionBridge.canExecute(provider.contribution)) {
-        modelHub.setProviderState(provider.id, MichaelModelProviderState.ready);
-      }
+      if (provider.pluginId != plugin.manifest.id) continue;
+      modelHub.setProviderState(
+        provider.id,
+        modelExecutionBridge.canExecute(provider.contribution)
+            ? MichaelModelProviderState.ready
+            : MichaelModelProviderState.installed,
+      );
     }
   }
 
