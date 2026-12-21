@@ -44,7 +44,7 @@ class MichaelPluginModelProviderContribution {
   final List<String> modelIds;
   factory MichaelPluginModelProviderContribution.fromJson(Map<String, dynamic> json) {
     final id = _requiredString(json, 'id');
-    if (!RegExp(r'^[a-z0-9]+(\.[a-z0-9_-]+){2,}) throw const FormatException('Model provider id must be a lowercase reverse-domain identifier.');
+    if (!RegExp(r'^[a-z0-9]+(\.[a-z0-9_-]+){2,}$').hasMatch(id)) throw const FormatException('Model provider id must be a lowercase reverse-domain identifier.');
     final displayName = _requiredString(json, 'displayName');
     final description = _optionalString(json, 'description');
     if (displayName.length > 100 || (description?.length ?? 0) > 300) throw const FormatException('Model provider display text is too long.');
