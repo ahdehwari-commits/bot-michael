@@ -44,7 +44,25 @@ class MichaelPluginModelProviderContribution {
   final List<String> modelIds;
   factory MichaelPluginModelProviderContribution.fromJson(Map<String, dynamic> json) {
     final id = _requiredString(json, 'id');
-    if (!RegExp(r'^[a-z0-9]+(\.[a-z0-9_-]+){2,}).hasMatch(id)) throw const FormatException('Model provider id must be a lowercase reverse-domain identifier.');
+    if (!RegExp(r'^[a-z0-9]+(\.[a-z0-9_-]+){2,}) throw const FormatException('Model provider id must be a lowercase reverse-domain identifier.');
+    final displayName = _requiredString(json, 'displayName');
+    final description = _optionalString(json, 'description');
+    if (displayName.length > 100 || (description?.length ?? 0) > 300) throw const FormatException('Model provider display text is too long.');
+    final role = _requiredString(json, 'role');
+    if (!const {'general', 'knowledge', 'training'}.contains(role)) throw const FormatException('Unsupported model provider role.');
+    final rawAdapter = json['adapter'];
+    final rawRuntime = json['runtime'];
+    if (rawAdapter is! Map<String, dynamic> || rawRuntime is! Map<String, dynamic>) throw const FormatException('Model provider requires adapter and runtime declarations.');
+    final capabilities = _stringSet(json['capabilities'], 'model provider capabilities');
+    const supportedCapabilities = {'chat.completions', 'streaming', 'embeddings', 'reranking'};
+    if (capabilities.isEmpty || !supportedCapabilities.containsAll(capabilities)) throw const FormatException('Model provider declares an unsupported capability.');
+    final modelIds = _stringSet(json['modelIds'], 'model provider modelIds').toList(growable: false);
+    if (modelIds.isEmpty || modelIds.length > 32 || modelIds.any((item) => item.length > 128 || !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._:-]*$').hasMatch(item))) throw const FormatException('Model provider must declare valid stable model IDs.');
+    return MichaelPluginModelProviderContribution(id: id, displayName: displayName, description: description, role: role, adapter: MichaelPluginModelAdapterDeclaration.fromJson(rawAdapter), runtime: MichaelPluginModelRuntimeDeclaration.fromJson(rawRuntime), capabilities: Set.unmodifiable(capabilities), modelIds: List.unmodifiable(modelIds));
+  }
+}
+
+).hasMatch(id)) throw const FormatException('Model provider id must be a lowercase reverse-domain identifier.');
     final displayName = _requiredString(json, 'displayName');
     final description = _optionalString(json, 'description');
     if (displayName.length > 100 || (description?.length ?? 0) > 300) throw const FormatException('Model provider display text is too long.');
