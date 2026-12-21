@@ -10,6 +10,7 @@ class MichaelPluginModelAdapterDeclaration {
     if (kind != 'michael.model-provider') throw const FormatException('Unsupported model adapter kind.');
     final protocolVersion = _requiredString(json, 'protocolVersion');
     if (!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(protocolVersion)) throw const FormatException('Model adapter protocolVersion must use x.y.z syntax.');
+    if (protocolVersion.split('.').first != '1') throw const FormatException('Unsupported model adapter protocol major version.');
     final entrypoint = _requiredString(json, 'entrypoint');
     if (entrypoint.startsWith('/') || entrypoint.contains(String.fromCharCode(92)) || entrypoint.split('/').any((part) => part.isEmpty || part == '.' || part == '..') || entrypoint.contains(':')) throw const FormatException('Model adapter entrypoint must be a safe relative path.');
     return MichaelPluginModelAdapterDeclaration(kind: kind, protocolVersion: protocolVersion, entrypoint: entrypoint);
