@@ -16,7 +16,7 @@ import 'michael_model_execution_bridge.dart';
 class MichaelPluginJsRuntime implements MichaelModelAdapterExecutor {
   JavascriptRuntime? _runtime;
   String? _pluginId;
-  final Set<String> _loadedModelAdapters = <String>{};
+  String? _activeModelAdapterEntryPoint;
 
   static const int maxScriptBytes = 1024 * 1024;
   static const int maxInputBytes = 1536 * 1024;
@@ -81,7 +81,7 @@ class MichaelPluginJsRuntime implements MichaelModelAdapterExecutor {
     final runtime = _runtime;
     if (runtime == null) throw StateError('Plugin runtime is not loaded.');
     final entrypoint = contribution.adapter.entrypoint;
-    if (_loadedModelAdapters.contains(entrypoint)) return;
+    if (_activeModelAdapterEntryPoint == entrypoint) return;
     final adapterFile = File('${packageDirectory.path}/$entrypoint');
     if (!await adapterFile.exists()) {
       throw StateError('Signed model adapter file is missing.');
@@ -103,7 +103,7 @@ class MichaelPluginJsRuntime implements MichaelModelAdapterExecutor {
     if (decoded is! Map<String, dynamic> || decoded['valid'] != true) {
       throw const FormatException('Model adapter must export MichaelModelAdapter.prepare(input).');
     }
-    _loadedModelAdapters.add(entrypoint);
+    _activeModelAdapterEntryPoint = entrypoint;
   }
 
   @override
@@ -114,7 +114,7 @@ class MichaelPluginJsRuntime implements MichaelModelAdapterExecutor {
   }) async {
     final runtime = _runtime;
     if (runtime == null || pluginId != _pluginId ||
-        !_loadedModelAdapters.contains(entrypoint)) {
+        _activeModelAdapterEntryPoint != entrypoint) {
       throw StateError('The requested signed model adapter is not loaded.');
     }
     final encodedInput = jsonEncode(input);
@@ -272,6 +272,6 @@ class MichaelPluginJsRuntime implements MichaelModelAdapterExecutor {
     _runtime?.dispose();
     _runtime = null;
     _pluginId = null;
-    _loadedModelAdapters.clear();
+    _activeModelAdapterEntryPoint = null;
   }
 }
