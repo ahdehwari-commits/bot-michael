@@ -53,7 +53,7 @@ class MichaelVoiceService {
       // A missing SharedPreferences platform channel must not disable voice.
       _pitchSemitones = 0;
     }
-    await _localVoices.setPitchSemitones(_pitchSemitones);
+    _localVoices.setPitchSemitones(_pitchSemitones);
     if (_initialization != null) {
       try { await _tts.setPitch(pitchMultiplierForSemitones(_pitchSemitones)); } catch (_) {}
     }
@@ -63,7 +63,7 @@ class MichaelVoiceService {
   Future<void> setPitchSemitones(int semitones) async {
     _pitchSemitones = semitones.clamp(-12, 12);
     final multiplier = pitchMultiplierForSemitones(_pitchSemitones);
-    await _localVoices.setPitchSemitones(_pitchSemitones);
+    _localVoices.setPitchSemitones(_pitchSemitones);
     if (_initialization != null) await _tts.setPitch(multiplier);
     try {
       final preferences = await SharedPreferences.getInstance();
