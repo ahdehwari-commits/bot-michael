@@ -98,6 +98,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     ),
   );
   bool _pluginsReady = false;
+  bool _pluginsInitializing = false;
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
   final Map<String, Object?> _pluginSettingValues = <String, Object?>{};
   final Set<String> _savingPluginSettings = <String>{};
@@ -397,6 +398,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   }
 
   Future<void> _initializePlugins() async {
+    if (_pluginsReady || _pluginsInitializing) return;
+    if (mounted) setState(() => _pluginsInitializing = true);
     try {
       await _pluginPlatform.initialize();
       final settings = await _pluginPlatform.loadPluginSettings();
@@ -410,6 +413,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       });
     } catch (error) {
       if (mounted) setState(() => _pluginStatus = 'مدیر افزونه آماده نشد: $error');
+    } finally {
+      if (mounted) setState(() => _pluginsInitializing = false);
     }
   }
 
@@ -1219,9 +1224,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                 title: Text(_pluginStatus),
                 subtitle: Text(_pluginsReady ? '${_pluginPlatform.plugins.where((plugin) => plugin.enabled).length} افزونه فعال · فرمان‌های صوتی افزونه در مکالمه اصلی قابل استفاده‌اند' : 'تا آماده‌شدن مدیر افزونه، فرمان‌های افزونه اجرا نمی‌شوند.'),
                 trailing: IconButton(
-                  tooltip: 'مدیریت افزونه‌ها',
-                  icon: const Icon(Icons.settings),
-                  onPressed: _openPluginManager,
+                  tooltip: _pluginsReady ? 'مدیریت افزونه‌ها' : 'تلاش دوباره برای راه‌اندازی مدیر افزونه',
+                  icon: _pluginsInitializing
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : Icon(_pluginsReady ? Icons.settings : Icons.refresh),
+                  onPressed: _pluginsInitializing
+                      ? null
+                      : (_pluginsReady ? _openPluginManager : _initializePlugins),
                 ),
               ),
             ),
