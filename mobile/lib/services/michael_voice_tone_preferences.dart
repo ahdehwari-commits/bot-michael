@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'michael_startup_diagnostics.dart';
 
 class MichaelVoiceToneSettings {
   const MichaelVoiceToneSettings({
@@ -23,7 +24,9 @@ class MichaelVoiceTonePreferences {
   }
 
   Future<MichaelVoiceToneSettings> load() async {
+    await MichaelStartupDiagnostics.mark('VOICE-TONE-211', 'Before SharedPreferences.getInstance for voice-tone settings');
     final prefs = await SharedPreferences.getInstance();
+    await MichaelStartupDiagnostics.mark('VOICE-TONE-212', 'SharedPreferences ready for voice-tone settings');
     return MichaelVoiceToneSettings(
       enabled: prefs.getBool(_enabledKey) ?? false,
       semitones: normalizeSemitones(prefs.getDouble(_semitonesKey) ?? 0),
