@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,8 +25,34 @@ import 'plugins/michael_plugin_hardware_host.dart';
 import 'michael_plugin_manager_page.dart';
 import 'michael_plugin_settings_page.dart';
 import 'michael_voice_tone_settings_page.dart';
+import 'services/michael_startup_diagnostics.dart';
+import 'michael_startup_diagnostics_page.dart';
 
-void main() => runApp(const MichaelApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await MichaelStartupDiagnostics.mark('BOOT-000', 'Flutter binding initialized');
+  FlutterError.onError = (details) {
+    unawaited(MichaelStartupDiagnostics.recordError(
+      'BOOT-ERR-FLUTTER',
+      'Flutter framework error',
+      details.exception,
+      details.stack ?? StackTrace.current,
+    ));
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stackTrace) {
+    unawaited(MichaelStartupDiagnostics.recordError(
+      'BOOT-ERR-UNHANDLED',
+      'Uncaught platform/isolate error',
+      error,
+      stackTrace,
+    ));
+    return false;
+  };
+  await MichaelStartupDiagnostics.mark('BOOT-001', 'Calling runApp');
+  runApp(const MichaelApp());
+  await MichaelStartupDiagnostics.mark('BOOT-002', 'runApp returned');
+}
 
 class MichaelApp extends StatelessWidget {
   const MichaelApp({super.key});
@@ -172,7 +199,16 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   String _normalizeWakeText(String value) => MichaelPersianSpeech.normalize(value);
 
   Future<void> _loadWakeProfile() async {
-    try { await _wakeProfile.load(); await MichaelPersianSpeech.loadCustomPhrases(); } catch (_) { /* built-in aliases remain available */ }
+    await MichaelStartupDiagnostics.mark('WAKE-400', 'Wake profile load started');
+    try {
+      await _wakeProfile.load();
+      await MichaelStartupDiagnostics.mark('WAKE-401', 'Wake profile loaded');
+      await MichaelPersianSpeech.loadCustomPhrases();
+      await MichaelStartupDiagnostics.mark('WAKE-402', 'Custom wake phrases loaded');
+    } catch (error, stackTrace) {
+      await MichaelStartupDiagnostics.recordError('WAKE-409', 'Wake profile initialization failed', error, stackTrace);
+      // Built-in aliases remain available.
+    }
   }
 
   String? _afterWakeWord(String value) => _wakeProfile.remainderAfterWakeWord(value);
@@ -351,6 +387,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(MichaelStartupDiagnostics.mark('HOME-000', 'MichaelHomePage.initState entered'));
     unawaited(_refreshDeviceProfile());
     _initializeVoice();
     _initializeMemory();
@@ -368,11 +405,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   }
 
   Future<void> _refreshDeviceProfile() async {
+    await MichaelStartupDiagnostics.mark('DEVICE-100', 'Device profile read started');
     try {
       final profile = await _deviceProfileService.read();
+      await MichaelStartupDiagnostics.mark('DEVICE-101', 'Device profile read completed');
       if (!mounted) return;
       setState(() => _deviceProfile = profile);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      await MichaelStartupDiagnostics.recordError('DEVICE-109', 'Device profile read failed', error, stackTrace);
       // Device diagnostics must never prevent chat or plugins from starting.
       if (mounted) setState(() => _deviceProfile = null);
     }
@@ -410,9 +450,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   }
 
   Future<void> _initializePlugins() async {
+    await MichaelStartupDiagnostics.mark('PLUGIN-500', 'Plugin manager initialization started');
     try {
+      await MichaelStartupDiagnostics.mark('PLUGIN-501', 'Plugin platform initialize call started');
       await _pluginPlatform.initialize();
+      await MichaelStartupDiagnostics.mark('PLUGIN-502', 'Plugin platform initialize completed');
+      await MichaelStartupDiagnostics.mark('PLUGIN-503', 'Plugin settings load started');
       final settings = await _pluginPlatform.loadPluginSettings();
+      await MichaelStartupDiagnostics.mark('PLUGIN-504', 'Plugin settings load completed');
       if (!mounted) return;
       setState(() {
         _pluginSettingValues
@@ -421,14 +466,17 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
         _pluginsReady = true;
         _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه بارگذاری شد';
       });
-    } catch (error) {
+    } catch (error, stackTrace) {
+      await MichaelStartupDiagnostics.recordError('PLUGIN-599', 'Plugin manager initialization failed', error, stackTrace);
       if (mounted) setState(() => _pluginStatus = 'مدیر افزونه آماده نشد: $error');
     }
   }
 
   Future<void> _initializeMemory() async {
+    await MichaelStartupDiagnostics.mark('MEMORY-300', 'Memory initialization started');
     try {
       await _memory.initialize();
+      await MichaelStartupDiagnostics.mark('MEMORY-301', 'Memory initialization completed');
       if (!mounted) return;
       setState(() {
         _memoryConnected = _memory.isConnected;
@@ -436,7 +484,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
             ? 'حافظه متصل است؛ ${_memory.memories.length} مورد بارگذاری شد'
             : 'برای همگام‌سازی حافظه، کد دسترسی را وارد کن';
       });
-    } catch (error) {
+    } catch (error, stackTrace) {
+      await MichaelStartupDiagnostics.recordError('MEMORY-309', 'Memory initialization failed', error, stackTrace);
       if (!mounted) return;
       setState(() => _memoryStatus = 'حافظه در دسترس نیست؛ اتصال دوباره را امتحان کن: $error');
     }
@@ -570,8 +619,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   }
 
   Future<void> _initializeVoice() async {
+    await MichaelStartupDiagnostics.mark('VOICE-200', 'Voice initialization started');
     try {
+      await MichaelStartupDiagnostics.mark('VOICE-201', 'Local voice preferences initialization started');
       await _voice.initializeLocalVoices();
+      await MichaelStartupDiagnostics.mark('VOICE-210', 'Local voice preferences initialized');
       final selected = _voice.selectedLocalVoiceId;
       final installedChecks = await Future.wait(
         _voice.localVoices.map((option) async {
@@ -586,7 +638,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
         for (var i = 0; i < installedChecks.length; i++)
           if (installedChecks[i]) _voice.localVoices[i].id,
       };
+      await MichaelStartupDiagnostics.mark('VOICE-220', 'Local voice installation scan completed');
+      await MichaelStartupDiagnostics.mark('VOICE-230', 'Speech engine configuration started');
       await _voice.initialize();
+      await MichaelStartupDiagnostics.mark('VOICE-231', 'Speech engine configuration completed');
       if (mounted) {
         setState(() {
           _selectedLocalVoice = selected;
@@ -596,7 +651,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
           _voiceDiagnostic = _voice.ttsStatus;
         });
       }
-    } catch (error) {
+    } catch (error, stackTrace) {
+      await MichaelStartupDiagnostics.recordError('VOICE-299', 'Voice initialization failed', error, stackTrace);
       if (mounted) setState(() => _voiceDiagnostic = 'خطای آماده‌سازی صدا: $error');
     }
   }
@@ -1136,6 +1192,29 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const MichaelRobotLabPage()),
               ),
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'عیب‌یابی و گزارش',
+              icon: const Icon(Icons.bug_report_outlined),
+              onSelected: (value) {
+                if (value == 'startup') {
+                  Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => const MichaelStartupDiagnosticsPage(),
+                  ));
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem<String>(
+                  value: 'startup',
+                  child: Row(
+                    children: [
+                      Icon(Icons.receipt_long_outlined),
+                      SizedBox(width: 8),
+                      Text('گزارش راه‌اندازی'),
+                    ],
+                  ),
+                ),
+              ],
             ),
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 16),
