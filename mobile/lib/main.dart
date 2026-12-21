@@ -1395,6 +1395,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                       Text('۱۲ نیم‌پرده بالا', style: TextStyle(color: Colors.white54, fontSize: 11)),
                     ],
                   ),
+                  const Text(
+                    'در گفتار بومی سیستم، زیر و بمی مستقل تنظیم می‌شود؛ در مدل‌های آفلاین Piper تغییر زیر و بمی با سرعت پخش همراه است.',
+                    style: TextStyle(color: Colors.white54, fontSize: 11),
+                  ),
                   const SizedBox(height: 12),
                   const Text('انتخاب مدل گفتار برای دانلود'),
                   const SizedBox(height: 6),
