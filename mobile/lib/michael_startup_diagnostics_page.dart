@@ -42,6 +42,7 @@ class _MichaelStartupDiagnosticsPageState
 
   Future<void> _clear() async {
     await MichaelStartupDiagnostics.clear();
+    if (!mounted) return;
     await _load();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
