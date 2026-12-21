@@ -1193,29 +1193,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                 MaterialPageRoute(builder: (_) => const MichaelRobotLabPage()),
               ),
             ),
-            PopupMenuButton<String>(
-              tooltip: 'عیب‌یابی و گزارش',
-              icon: const Icon(Icons.bug_report_outlined),
-              onSelected: (value) {
-                if (value == 'startup') {
-                  Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const MichaelStartupDiagnosticsPage(),
-                  ));
-                }
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem<String>(
-                  value: 'startup',
-                  child: Row(
-                    children: [
-                      Icon(Icons.receipt_long_outlined),
-                      SizedBox(width: 8),
-                      Text('گزارش راه‌اندازی'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 16),
               child: Icon(
@@ -1229,7 +1206,18 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           children: [
             _heroPanel(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const MichaelStartupDiagnosticsPage(),
+                )),
+                icon: const Icon(Icons.bug_report_outlined, size: 18),
+                label: const Text('گزارش خطا و راه‌اندازی'),
+              ),
+            ),
+            const SizedBox(height: 8),
             const SizedBox(height: 12),
             _panel(
                           'گفت‌وگوی متنی با هوش',
