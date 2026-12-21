@@ -65,3 +65,15 @@ A new adapter can be added without rebuilding Michael only when it targets a
 runtime already supported by the installed host. A new native engine, JNI/FFI
 bridge, or native dependency still requires an app update. APK build success
 does not replace an on-device inference test.
+
+
+## Balochi Brain training-provider template
+
+A source template is available at
+`examples/plugins/balochi-brain/`, with the authoring guide in
+`MICHAEL_BALOCHI_BRAIN_PLUGIN_AUTHORING_1.0.md`. It declares a `training`
+provider, teacher-controlled settings and a protocol 1.0 adapter. The user is
+the teacher and Michael is the student. Its `balochi.runtime` declaration is a
+future runtime identifier only; no such native driver or validated model is
+included, so this provider must remain non-selectable until a real host driver
+passes readiness checks.
