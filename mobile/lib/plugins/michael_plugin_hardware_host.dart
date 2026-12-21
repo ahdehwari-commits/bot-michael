@@ -11,6 +11,7 @@ import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:path_provider/path_provider.dart';
+import '../services/michael_startup_diagnostics.dart';
 import 'package:record/record.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
@@ -686,7 +687,9 @@ class MichaelAndroidMicrophonePluginAdapter extends MichaelPluginHardwareAdapter
     }
     final durationValue = arguments['durationMs'];
     final durationMs = durationValue is int ? durationValue.clamp(250, 1500).toInt() : 800;
+    await MichaelStartupDiagnostics.mark('PLUGIN-HW-PATH-691', 'Before getTemporaryDirectory for plugin microphone capture');
     final directory = await getTemporaryDirectory();
+    await MichaelStartupDiagnostics.mark('PLUGIN-HW-PATH-692', 'Temporary directory ready for plugin microphone capture');
     final path = '${directory.path}/michael-plugin-audio-${DateTime.now().microsecondsSinceEpoch}.wav';
     if (_active.containsKey(pluginId)) {
       throw StateError('This plugin already owns an active microphone session.');

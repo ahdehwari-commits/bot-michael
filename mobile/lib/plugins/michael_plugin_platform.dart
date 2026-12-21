@@ -7,6 +7,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
+import '../services/michael_startup_diagnostics.dart';
 
 import 'michael_plugin_hardware_host.dart';
 import 'michael_plugin_installer.dart';
@@ -48,8 +49,13 @@ class MichaelPluginPlatform {
       _installed.values.toList(growable: false);
 
   Future<void> initialize() async {
-    if (_initialized) return;
+    if (_initialized) {
+      await MichaelStartupDiagnostics.mark('PLUGIN-510', 'Plugin platform already initialized');
+      return;
+    }
+    await MichaelStartupDiagnostics.mark('PLUGIN-PATH-511', 'Before getApplicationSupportDirectory for plugin storage');
     _root = await getApplicationSupportDirectory();
+    await MichaelStartupDiagnostics.mark('PLUGIN-PATH-512', 'Application support directory ready for plugin storage');
     _installer = MichaelPluginInstaller(rootDirectory: _root);
     final pluginRoot = Directory('${_root.path}/plugins');
     if (await pluginRoot.exists()) {

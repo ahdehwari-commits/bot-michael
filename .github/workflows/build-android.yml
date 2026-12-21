@@ -3,7 +3,7 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217]
+    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217, feature/michael-voice-tone-core-standalone-20261220]
     paths:
       - "mobile/**"
       - "docs/PLUGIN_HOST_API_1.1.md"
@@ -290,6 +290,66 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Audit Android JNI startup dependencies
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub deps --json > dependency-graph.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          graph = json.loads(Path("dependency-graph.json").read_text())
+          packages = {item["name"]: item["version"] for item in graph.get("packages", [])}
+          expected = {
+              "path_provider_android": "2.2.20",
+              "shared_preferences_android": "2.4.18",
+          }
+          for name, version in expected.items():
+              actual = packages.get(name)
+              print(f"{name}: {actual}")
+              if actual != version:
+                  raise SystemExit(f"Unexpected {name} version: {actual}; expected {version}")
+          forbidden = [name for name in ("jni", "jni_flutter") if name in packages]
+          if forbidden:
+              raise SystemExit("JNI runtime is still in the dependency graph: " + ", ".join(forbidden))
+          print("PASS: Android storage plugins use platform channels; no Dart JNI packages resolved.")
+          PY
+          mkdir -p startup-diagnostics
+          cp pubspec.lock startup-diagnostics/
+          cp dependency-graph.json startup-diagnostics/
+          if [[ -f android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java ]]; then
+            cp android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java startup-diagnostics/
+          fi
+
+      - name: Package Android C++ runtime required by voice effects
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+          if [[ -z "$NDK_ROOT" ]]; then
+            NDK_ROOT="$(find "$SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          if [[ -z "$NDK_ROOT" || ! -d "$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64" ]]; then
+            echo "::error::Android NDK with libc++_shared.so was not found."
+            exit 1
+          fi
+          LLVM_ROOT="$NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64"
+          declare -A ABI_TRIPLES=(
+            [arm64-v8a]="aarch64-linux-android"
+            [armeabi-v7a]="arm-linux-androideabi"
+          )
+          for ABI in "${!ABI_TRIPLES[@]}"; do
+            SOURCE="$LLVM_ROOT/sysroot/usr/lib/${ABI_TRIPLES[$ABI]}/libc++_shared.so"
+            DEST="android/app/src/main/jniLibs/$ABI/libc++_shared.so"
+            test -s "$SOURCE"
+            mkdir -p "$(dirname "$DEST")"
+            cp "$SOURCE" "$DEST"
+            echo "Packaged libc++_shared.so for $ABI from $NDK_ROOT"
+          done
+
       - name: Verify plugin manager import workflow source
         working-directory: mobile
         shell: bash
@@ -455,6 +515,39 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.logging.stacktrace=full
         run: flutter build apk --debug --target-platform android-arm,android-arm64 --verbose --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+
+      - name: Verify APK has no Dart JNI runtime
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
+          test -s "$APK"
+          if unzip -l "$APK" | grep -q 'libdartjni.so'; then
+            echo "::error::Unexpected libdartjni.so is packaged in Michael APK."
+            exit 1
+          fi
+          echo "PASS: libdartjni.so is absent from the universal APK."
+          for ABI in arm64-v8a armeabi-v7a; do
+            unzip -Z1 "$APK" | grep -Fxq "lib/$ABI/libc++_shared.so" || {
+              echo "::error::Missing libc++_shared.so for $ABI."
+              exit 1
+            }
+            unzip -Z1 "$APK" | grep -Fxq "lib/$ABI/libflutter_audio_fx_core.so" || {
+              echo "::error::Missing flutter_audio_fx native core for $ABI."
+              exit 1
+            }
+            echo "PASS: voice-effects core and C++ runtime are packaged for $ABI."
+          done
+
+      - name: Upload startup dependency diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-startup-dependency-diagnostics
+          path: mobile/startup-diagnostics/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 6
 
       - name: Upload universal Android APK artifact
         uses: actions/upload-artifact@v4
