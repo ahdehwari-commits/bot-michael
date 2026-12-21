@@ -12,6 +12,8 @@ import 'michael_plugin_hardware_host.dart';
 import 'michael_plugin_installer.dart';
 import 'michael_plugin_js_runtime.dart';
 import 'michael_plugin_manifest.dart';
+import 'michael_model_hub_registry.dart';
+import 'michael_model_execution_bridge.dart';
 import 'michael_plugin_registry.dart';
 import 'michael_plugin_zip_guard.dart';
 
@@ -35,6 +37,8 @@ class MichaelPluginPlatform {
   final MichaelPluginHardwareHost? hardwareHost;
 
   final MichaelPluginRegistry registry = MichaelPluginRegistry();
+  final MichaelModelHubRegistry modelHub = MichaelModelHubRegistry();
+  final MichaelModelExecutionBridge modelExecutionBridge = MichaelModelExecutionBridge();
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final Map<String, MichaelManagedPlugin> _installed = {};
   final Map<String, MichaelPluginJsRuntime> _runtimes = {};
@@ -47,6 +51,157 @@ class MichaelPluginPlatform {
   bool get isInitialized => _initialized;
   List<MichaelManagedPlugin> get plugins =>
       _installed.values.toList(growable: false);
+
+  void _syncModelProviders(MichaelManagedPlugin plugin) {
+    modelHub.registerPlugin(
+      pluginId: plugin.manifest.id,
+      pluginName: plugin.manifest.name,
+      enabled: plugin.enabled,
+      contributions: plugin.manifest.modelProviders,
+    );
+    for (final provider in modelHub.providers) {
+      if (provider.pluginId != plugin.manifest.id) continue;
+      modelHub.setProviderState(
+        provider.id,
+        modelExecutionBridge.canExecute(provider.contribution)
+            ? MichaelModelProviderState.ready
+            : MichaelModelProviderState.installed,
+      );
+    }
+  }
+
+  String _modelSelectionKey(String role) => 'michael.model.selection.$role';
+
+  Future<String?> loadModelSelection(String role) async {
+    _ensureInitialized();
+    if (!const {'general', 'knowledge', 'training'}.contains(role)) {
+      throw ArgumentError.value(role, 'role', 'Unknown model selector role.');
+    }
+    return _secureStorage.read(key: _modelSelectionKey(role));
+  }
+
+  Future<void> selectModelProvider({
+    required String role,
+    required String providerId,
+  }) async {
+    _ensureInitialized();
+    final matches = modelHub.providers
+        .where((entry) => entry.id == providerId && entry.role == role)
+        .toList(growable: false);
+    final provider = matches.isEmpty ? null : matches.first;
+    if (provider == null || !provider.selectable) {
+      throw StateError('این موتور نصب یا آماده اجرا نیست.');
+    }
+    await _secureStorage.write(
+      key: _modelSelectionKey(role),
+      value: providerId,
+    );
+  }
+
+  /// Registers a trusted native engine implementation and marks only
+  /// compatible, signed providers as ready for selection.
+  void registerModelRuntimeDriver(MichaelModelRuntimeDriver driver) {
+    _ensureInitialized();
+    modelExecutionBridge.registerDriver(driver);
+    for (final provider in modelHub.providers) {
+      if (modelExecutionBridge.canExecute(provider.contribution)) {
+        modelHub.setProviderState(provider.id, MichaelModelProviderState.ready);
+      }
+    }
+  }
+
+  void unregisterModelRuntimeDriver(String engine) {
+    _ensureInitialized();
+    modelExecutionBridge.unregisterDriver(engine);
+    for (final provider in modelHub.providers) {
+      if (provider.contribution.runtime.engine == engine) {
+        modelHub.setProviderState(
+          provider.id,
+          MichaelModelProviderState.installed,
+        );
+      }
+    }
+  }
+
+  /// Streams tokens from a selected provider. The adapter can only transform
+  /// a bounded JSON request; the host-owned driver performs all inference.
+  Stream<String> streamModelCompletion({
+    required String providerId,
+    required String modelId,
+    required String prompt,
+    List<Map<String, String>> history = const <Map<String, String>>[],
+    int maxTokens = 512,
+    double temperature = 0.7,
+  }) async* {
+    _ensureInitialized();
+    final matches = modelHub.providers
+        .where((item) => item.id == providerId)
+        .toList(growable: false);
+    if (matches.length != 1) throw StateError('Unknown model provider.');
+    final provider = matches.single;
+    if (!provider.selectable) {
+      throw StateError('مدل انتخاب‌شده هنوز آماده اجرا نیست.');
+    }
+    final plugin = _installed[provider.pluginId];
+    if (plugin == null || !plugin.enabled) {
+      throw StateError('افزونه مالک مدل نصب یا فعال نیست.');
+    }
+    final runtime = await _runtimeFor(plugin);
+    await runtime.loadModelAdapter(
+      contribution: provider.contribution,
+      packageDirectory: plugin.directory,
+    );
+    final request = MichaelModelCompletionRequest(
+      providerId: providerId,
+      modelId: modelId,
+      prompt: prompt,
+      history: history,
+      maxTokens: maxTokens,
+      temperature: temperature,
+    );
+    yield* modelExecutionBridge.streamCompletion(
+      provider: provider,
+      request: request,
+      adapter: runtime,
+    );
+  }
+
+  /// Uses the stable role selection stored by the host.
+  Stream<String> streamSelectedModelCompletion({
+    required String role,
+    required String prompt,
+    List<Map<String, String>> history = const <Map<String, String>>[],
+  }) async* {
+    final providerId = await loadModelSelection(role);
+    if (providerId == null) {
+      throw StateError('برای این نقش هنوز موتوری انتخاب نشده است.');
+    }
+    final provider = modelHub.providers
+        .where((item) => item.id == providerId && item.role == role)
+        .toList(growable: false);
+    if (provider.length != 1 || provider.single.contribution.modelIds.isEmpty) {
+      throw StateError('موتور ذخیره‌شده دیگر در دسترس نیست.');
+    }
+    yield* streamModelCompletion(
+      providerId: providerId,
+      modelId: provider.single.contribution.modelIds.first,
+      prompt: prompt,
+      history: history,
+    );
+  }
+
+  void updateModelProviderReadiness(
+    String providerId,
+    MichaelModelProviderState state, {
+    String? unavailableReason,
+  }) {
+    _ensureInitialized();
+    modelHub.setProviderState(
+      providerId,
+      state,
+      unavailableReason: unavailableReason,
+    );
+  }
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -118,7 +273,15 @@ class MichaelPluginPlatform {
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('ساختار manifest افزونه معتبر نیست.');
     }
-    return MichaelPluginManifest.fromJson(decoded);
+    final manifest = MichaelPluginManifest.fromJson(decoded);
+    for (final provider in manifest.modelProviders) {
+      final adapterExists = archive.files.any((file) =>
+          file.isFile && file.name == provider.adapter.entrypoint);
+      if (!adapterExists) {
+        throw FormatException('Model provider adapter file is missing: ${provider.adapter.entrypoint}');
+      }
+    }
+    return manifest;
   }
 
   Future<MichaelManagedPlugin> installPackage(
@@ -255,6 +418,7 @@ class MichaelPluginPlatform {
         enabled: wasEnabled,
       );
       _installed[manifest.id] = managed;
+      _syncModelProviders(managed);
       await _secureStorage.write(
         key: enabledStorageKey,
         value: wasEnabled ? 'true' : 'false',
@@ -283,6 +447,7 @@ class MichaelPluginPlatform {
           registry.register(previous.manifest, enabled: previous.enabled);
         }
         _installed[manifest.id] = previous;
+        _syncModelProviders(previous);
         if (previousRuntime == null) {
           _runtimes.remove(manifest.id);
         } else {
@@ -290,6 +455,7 @@ class MichaelPluginPlatform {
         }
       } else {
         _installed.remove(manifest.id);
+        modelHub.removePlugin(manifest.id);
         _runtimes.remove(manifest.id);
       }
       if (previousEnabledStorageValue == null) {
@@ -380,6 +546,12 @@ class MichaelPluginPlatform {
     final checksumsBytes = await checksumsFile.readAsBytes();
     final signatureBytes = await signatureFile.readAsBytes();
     final manifest = MichaelPluginManifest.decode(utf8.decode(manifestBytes));
+    for (final provider in manifest.modelProviders) {
+      final adapterFile = File('${directory.path}/${provider.adapter.entrypoint}');
+      if (!await adapterFile.exists()) {
+        throw FormatException('Installed model provider adapter is missing: ${provider.adapter.entrypoint}');
+      }
+    }
     final encodedKey = await _secureStorage.read(
       key: _publisherKeyStorageId(manifest.publisherId, manifest.publisherKeyId),
     );
@@ -418,12 +590,19 @@ class MichaelPluginPlatform {
     // Startup verifies the signed manifest and every file checksum above, but
     // does not create a native JavaScript interpreter or execute plugin code.
     // The interpreter is created on first command/context/home action instead.
-    registry.register(manifest, enabled: enabled);
-    _installed[manifest.id] = MichaelManagedPlugin(
+    final managed = MichaelManagedPlugin(
       manifest: manifest,
       directory: directory,
       enabled: enabled,
     );
+    _syncModelProviders(managed);
+    try {
+      registry.register(manifest, enabled: enabled);
+    } catch (_) {
+      modelHub.removePlugin(manifest.id);
+      rethrow;
+    }
+    _installed[manifest.id] = managed;
   }
 
   Future<String> executeCommand({
@@ -894,11 +1073,13 @@ class MichaelPluginPlatform {
         await previousRuntime?.dispose();
       }
 
-      _installed[pluginId] = MichaelManagedPlugin(
+      final updatedPlugin = MichaelManagedPlugin(
         manifest: plugin.manifest,
         directory: plugin.directory,
         enabled: enabled,
       );
+      _installed[pluginId] = updatedPlugin;
+      _syncModelProviders(updatedPlugin);
     } catch (_) {
       // Restore persisted state if the registry/runtime transition failed.
       if (previousStored == null) {
@@ -907,6 +1088,7 @@ class MichaelPluginPlatform {
         await _secureStorage.write(key: storageKey, value: previousStored);
       }
       registry.setEnabled(pluginId, plugin.enabled);
+      _syncModelProviders(plugin);
       if (previousRuntime != null) _runtimes[pluginId] = previousRuntime;
       rethrow;
     }
@@ -942,6 +1124,7 @@ class MichaelPluginPlatform {
       await pluginDirectory.delete(recursive: true);
     }
     _installed.remove(pluginId);
+    modelHub.removePlugin(pluginId);
     await _secureStorage.delete(key: _enabledStorageId(pluginId));
     final storedValues = await _secureStorage.readAll();
     final settingPrefix = 'michael.plugin.setting.$pluginId.';
@@ -1015,5 +1198,6 @@ class MichaelPluginPlatform {
       await runtime.dispose();
     }
     _runtimes.clear();
+    await modelHub.dispose();
   }
 }

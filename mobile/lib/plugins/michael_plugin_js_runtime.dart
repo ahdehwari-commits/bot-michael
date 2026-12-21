@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_js_runtime/flutter_js_runtime.dart';
 
 import 'michael_plugin_manifest.dart';
+import 'michael_model_execution_bridge.dart';
 
 /// Host API 1.2.0: optional AI context providers and stateful chat workflows.
 /// Executes a trusted, already-verified plugin entrypoint in a per-plugin
@@ -12,9 +13,10 @@ import 'michael_plugin_manifest.dart';
 /// The script receives JSON context and returns JSON intents. The host must
 /// validate every returned intent against granted permissions and route robot
 /// requests through MichaelSafetySupervisor.
-class MichaelPluginJsRuntime {
+class MichaelPluginJsRuntime implements MichaelModelAdapterExecutor {
   JavascriptRuntime? _runtime;
   String? _pluginId;
+  String? _activeModelAdapterEntryPoint;
 
   static const int maxScriptBytes = 1024 * 1024;
   static const int maxInputBytes = 1536 * 1024;
@@ -70,6 +72,75 @@ class MichaelPluginJsRuntime {
       runtime.dispose();
       rethrow;
     }
+  }
+
+  Future<void> loadModelAdapter({
+    required MichaelPluginModelProviderContribution contribution,
+    required Directory packageDirectory,
+  }) async {
+    final runtime = _runtime;
+    if (runtime == null) throw StateError('Plugin runtime is not loaded.');
+    final entrypoint = contribution.adapter.entrypoint;
+    if (_activeModelAdapterEntryPoint == entrypoint) return;
+    final adapterFile = File('${packageDirectory.path}/$entrypoint');
+    if (!await adapterFile.exists()) {
+      throw StateError('Signed model adapter file is missing.');
+    }
+    final bytes = await adapterFile.readAsBytes();
+    if (bytes.isEmpty || bytes.length > 256 * 1024) {
+      throw const FormatException('Model adapter source exceeds the 256 KB limit.');
+    }
+    final source = utf8.decode(bytes);
+    runtime.evaluate(source);
+    final validation = runtime.evaluate("""
+      JSON.stringify({
+        valid: typeof globalThis.MichaelModelAdapter === 'object' &&
+          globalThis.MichaelModelAdapter !== null &&
+          typeof globalThis.MichaelModelAdapter.prepare === 'function'
+      })
+    """);
+    final decoded = jsonDecode(validation.stringResult);
+    if (decoded is! Map<String, dynamic> || decoded['valid'] != true) {
+      throw const FormatException('Model adapter must export MichaelModelAdapter.prepare(input).');
+    }
+    _activeModelAdapterEntryPoint = entrypoint;
+  }
+
+  @override
+  Future<Map<String, dynamic>> prepareModelRequest({
+    required String pluginId,
+    required String entrypoint,
+    required Map<String, dynamic> input,
+  }) async {
+    final runtime = _runtime;
+    if (runtime == null || pluginId != _pluginId ||
+        _activeModelAdapterEntryPoint != entrypoint) {
+      throw StateError('The requested signed model adapter is not loaded.');
+    }
+    final encodedInput = jsonEncode(input);
+    if (utf8.encode(encodedInput).length > maxInputBytes) {
+      throw const FormatException('Model adapter input exceeds the host limit.');
+    }
+    final result = runtime.evaluate("""
+      (function() {
+        const adapter = globalThis.MichaelModelAdapter;
+        const value = adapter.prepare($encodedInput);
+        if (value && typeof value.then === 'function') {
+          throw new Error('Async adapter preparation is not supported by protocol 1.0.');
+        }
+        return value === undefined ? null : JSON.stringify(value);
+      })()
+    """);
+    final output = result.stringResult;
+    if (output.isEmpty || output == 'null' || output == 'undefined' ||
+        utf8.encode(output).length > maxOutputBytes) {
+      throw const FormatException('Model adapter returned an empty or oversized response.');
+    }
+    final decoded = jsonDecode(output);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Model adapter must return a JSON object.');
+    }
+    return decoded;
   }
 
   Map<String, dynamic>? invokeCommand(
@@ -201,5 +272,6 @@ class MichaelPluginJsRuntime {
     _runtime?.dispose();
     _runtime = null;
     _pluginId = null;
+    _activeModelAdapterEntryPoint = null;
   }
 }
