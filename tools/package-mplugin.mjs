@@ -42,6 +42,10 @@ function validateManifest(m, root) {
   if (new Set(declared).size !== declared.length || declared.some(cap => !HARDWARE.has(cap))) fail("unknown or duplicate hardware capability");
   for (const cap of declared) if (typeof hw.useCases[cap] !== "string" || !hw.useCases[cap].trim()) fail(`missing hardware use case: ${cap}`);
   if (!m.contributions || typeof m.contributions !== "object") fail("contributions are required");
+  if ((m.contributions.models || []).length && !m.permissions.includes("models.registerProvider")) fail("model providers require models.registerProvider permission");
+  if ((m.contributions.commands || []).length && !m.permissions.includes("voice.registerCommand")) fail("commands require voice.registerCommand permission");
+  if ((m.contributions.settings || []).length && !m.permissions.includes("settings.registerField")) fail("settings require settings.registerField permission");
+  if ((m.contributions.home || []).length && !m.permissions.includes("home.registerWidget")) fail("home contributions require home.registerWidget permission");
   const ids = new Set();
   for (const [kind, items] of Object.entries(m.contributions)) {
     if (!["commands", "home", "settings", "context", "models"].includes(kind) || !Array.isArray(items)) fail(`unsupported contribution: ${kind}`);
