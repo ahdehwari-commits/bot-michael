@@ -74,9 +74,10 @@ class MichaelPluginPlatform {
     required String providerId,
   }) async {
     _ensureInitialized();
-    final provider = modelHub.providers
+    final matches = modelHub.providers
         .where((entry) => entry.id == providerId && entry.role == role)
-        .firstOrNull;
+        .toList(growable: false);
+    final provider = matches.isEmpty ? null : matches.first;
     if (provider == null || !provider.selectable) {
       throw StateError('این موتور نصب یا آماده اجرا نیست.');
     }
