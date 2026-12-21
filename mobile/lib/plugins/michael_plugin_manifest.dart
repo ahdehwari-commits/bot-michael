@@ -585,6 +585,9 @@ class MichaelPluginManifest {
     if (settingsContributions.isNotEmpty && !permissions.contains('settings.registerField')) {
       throw const FormatException('Settings contributions require settings.registerField permission.');
     }
+    if (modelProviders.isNotEmpty && !permissions.contains('models.registerProvider')) {
+      throw const FormatException('Model provider contributions require models.registerProvider permission.');
+    }
     final declaredSettings = <String, MichaelPluginSettingContribution>{
       for (final setting in settingsContributions) setting.id: setting,
     };
