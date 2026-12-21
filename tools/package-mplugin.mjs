@@ -53,15 +53,15 @@ function validateManifest(m, root) {
       if (kind === "commands" && (!Array.isArray(item.phrases) || !item.phrases.length || item.phrases.some(x => typeof x !== "string" || !x.trim()))) fail("invalid command phrases");
       if (kind === "context" && (!Array.isArray(item.topics) || !item.topics.length || item.topics.some(x => typeof x !== "string" || !x.trim()) || typeof item.description !== "string" || !item.description.trim())) fail("invalid context contribution");
       if (kind === "models") {
-        if (!/^[a-z0-9]+(\\.[a-z0-9_-]+){2,}$/.test(item.id)) fail("invalid model provider reverse-domain id");
+        if (!/^[a-z0-9]+(\.[a-z0-9_-]+){2,}$/.test(item.id)) fail("invalid model provider reverse-domain id");
         if (!["general", "knowledge", "training"].includes(item.role)) fail(`invalid model provider role: ${item.id}`);
         if (typeof item.displayName !== "string" || !item.displayName.trim() || item.displayName.length > 100) fail("invalid model provider displayName");
         const adapter = item.adapter, runtime = item.runtime;
         if (!adapter || adapter.kind !== "michael.model-provider" ||
-            typeof adapter.protocolVersion !== "string" || !/^1\\.\\d+\\.\\d+$/.test(adapter.protocolVersion) ||
+            typeof adapter.protocolVersion !== "string" || !/^1\.\d+\.\d+$/.test(adapter.protocolVersion) ||
             typeof adapter.entrypoint !== "string" || adapter.entrypoint.startsWith("/") ||
             adapter.entrypoint.split("/").some(part => !part || part === "." || part === "..") ||
-            adapter.entrypoint.includes("\\\\") || adapter.entrypoint === m.entrypoint ||
+            adapter.entrypoint.includes("\\") || adapter.entrypoint === m.entrypoint ||
             !fs.existsSync(path.join(root, adapter.entrypoint))) fail(`invalid or missing model adapter entrypoint: ${item.id}`);
         if (!runtime || typeof runtime.engine !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(runtime.engine) ||
             !Array.isArray(runtime.format) || !runtime.format.length ||
