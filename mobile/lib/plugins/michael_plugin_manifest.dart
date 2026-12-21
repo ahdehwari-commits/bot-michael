@@ -589,6 +589,9 @@ class MichaelPluginManifest {
     if (modelProviders.isNotEmpty && !permissions.contains('models.registerProvider')) {
       throw const FormatException('Model provider contributions require models.registerProvider permission.');
     }
+    if (modelProviders.any((provider) => provider.adapter.entrypoint == entrypoint)) {
+      throw const FormatException('A model adapter must use a separate file from the main plugin entrypoint.');
+    }
     final declaredSettings = <String, MichaelPluginSettingContribution>{
       for (final setting in settingsContributions) setting.id: setting,
     };
