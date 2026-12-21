@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'michael_startup_diagnostics.dart';
 
 /// Local, opt-in visual sample store. It does not train or modify model weights.
 class MichaelVisionSampleStore {
@@ -60,7 +61,9 @@ class MichaelVisionSampleStore {
     required String sourceLabel,
     required Rect sourceBox,
   }) async {
+    await MichaelStartupDiagnostics.mark('VISION-PATH-631', 'Before getApplicationDocumentsDirectory for vision samples');
     final root = await getApplicationDocumentsDirectory();
+    await MichaelStartupDiagnostics.mark('VISION-PATH-632', 'Application documents directory ready for vision samples');
     final directory = Directory('${root.path}/michael_vision_samples');
     await directory.create(recursive: true);
     final id = DateTime.now().microsecondsSinceEpoch.toString();
