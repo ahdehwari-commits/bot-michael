@@ -18,7 +18,7 @@ String _manifest({
   "host": {"minVersion": "0.3.0"},
   "api": {"min": "1.2.0"},
   "entrypoint": "main.js",
-  "permissions": [],
+  "permissions": ["models.registerProvider"],
   "contributions": {
     "models": [{
       "id": "$providerId",
