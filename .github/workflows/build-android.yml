@@ -290,6 +290,38 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Audit Android JNI startup dependencies
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub deps --json > dependency-graph.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          graph = json.loads(Path("dependency-graph.json").read_text())
+          packages = {item["name"]: item["version"] for item in graph.get("packages", [])}
+          expected = {
+              "path_provider_android": "2.2.20",
+              "shared_preferences_android": "2.4.18",
+          }
+          for name, version in expected.items():
+              actual = packages.get(name)
+              print(f"{name}: {actual}")
+              if actual != version:
+                  raise SystemExit(f"Unexpected {name} version: {actual}; expected {version}")
+          forbidden = [name for name in ("jni", "jni_flutter") if name in packages]
+          if forbidden:
+              raise SystemExit("JNI runtime is still in the dependency graph: " + ", ".join(forbidden))
+          print("PASS: Android storage plugins use platform channels; no Dart JNI packages resolved.")
+          PY
+          mkdir -p startup-diagnostics
+          cp pubspec.lock startup-diagnostics/
+          cp dependency-graph.json startup-diagnostics/
+          if [[ -f android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java ]]; then
+            cp android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java startup-diagnostics/
+          fi
+
       - name: Verify plugin manager import workflow source
         working-directory: mobile
         shell: bash
@@ -455,6 +487,28 @@ jobs:
         env:
           GRADLE_OPTS: -Dorg.gradle.logging.stacktrace=full
         run: flutter build apk --debug --target-platform android-arm,android-arm64 --verbose --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+
+      - name: Verify APK has no Dart JNI runtime
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
+          test -s "$APK"
+          if unzip -l "$APK" | grep -q 'libdartjni.so'; then
+            echo "::error::Unexpected libdartjni.so is packaged in Michael APK."
+            exit 1
+          fi
+          echo "PASS: libdartjni.so is absent from the universal APK."
+
+      - name: Upload startup dependency diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-startup-dependency-diagnostics
+          path: mobile/startup-diagnostics/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 6
 
       - name: Upload universal Android APK artifact
         uses: actions/upload-artifact@v4
