@@ -68,7 +68,7 @@ class MichaelPiperVoiceService {
   int get pitchSemitones => _pitchSemitones;
 
   void setPitchSemitones(int semitones) {
-    _pitchSemitones = semitones.clamp(-12, 12);
+    _pitchSemitones = semitones.clamp(-12, 12).toInt();
   }
 
   String get selectedVoiceId => _selectedVoiceId;
