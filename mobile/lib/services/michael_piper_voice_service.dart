@@ -67,11 +67,8 @@ class MichaelPiperVoiceService {
 
   int get pitchSemitones => _pitchSemitones;
 
-  Future<void> setPitchSemitones(int semitones) async {
+  void setPitchSemitones(int semitones) {
     _pitchSemitones = semitones.clamp(-12, 12);
-    // audioplayers maps playback-rate changes to both pitch and duration.
-    // The native TTS path uses pitch-only scaling; this keeps offline Piper
-    // voices adjustable without introducing a paid or network dependency.
   }
 
   String get selectedVoiceId => _selectedVoiceId;
