@@ -94,7 +94,7 @@ class MichaelModelExecutionBridge {
     required MichaelModelCompletionRequest request,
     required MichaelModelAdapterExecutor adapter,
   }) async* {
-    if (!provider.enabled) throw StateError('Model provider plugin is disabled.');
+    if (!provider.selectable) throw StateError('Model provider is not ready or its plugin is disabled.');
     if (provider.id != request.providerId) {
       throw ArgumentError('Completion request provider ID does not match the selected provider.');
     }
