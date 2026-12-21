@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'michael_startup_diagnostics.dart';
 import 'package:record/record.dart';
 
 import 'michael_piper_voice_service.dart';
@@ -331,7 +332,9 @@ class MichaelVoiceService {
     if (!await _recorder.hasPermission()) {
       throw Exception('اجازه دسترسی به میکروفون داده نشده است');
     }
+    await MichaelStartupDiagnostics.mark('VOICE-REC-PATH-331', 'Before getTemporaryDirectory for microphone recording');
     final directory = await getTemporaryDirectory();
+    await MichaelStartupDiagnostics.mark('VOICE-REC-PATH-332', 'Temporary directory ready for microphone recording');
     _recordingPath = '${directory.path}/michael-${DateTime.now().millisecondsSinceEpoch}.m4a';
     await _recorder.start(
       const RecordConfig(
