@@ -34,6 +34,13 @@ dependencies:
   google_mlkit_face_detection: ^0.13.1
   google_mlkit_commons: ^0.11.0
 
+# Keep Android path and preferences plugins on their established platform-channel
+# implementations. Newer releases switched these plugins to JNI; the A55
+# tombstones show libdartjni.so aborting before Michael reaches its first frame.
+dependency_overrides:
+  path_provider_android: 2.2.20
+  shared_preferences_android: 2.4.18
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
