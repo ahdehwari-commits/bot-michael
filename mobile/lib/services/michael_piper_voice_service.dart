@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:piper_phonemize/piper_phonemize.dart' as piper;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'michael_startup_diagnostics.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import 'michael_voice_tone_service.dart';
@@ -71,8 +72,12 @@ class MichaelPiperVoiceService {
       voices.firstWhere((v) => v.id == _selectedVoiceId).name;
 
   Future<void> initialize() async {
+    await MichaelStartupDiagnostics.mark('PIPER-201', 'Piper voice-tone settings initialization started');
     await voiceTone.initialize();
+    await MichaelStartupDiagnostics.mark('PIPER-202', 'Piper voice-tone settings initialization completed');
+    await MichaelStartupDiagnostics.mark('PIPER-211', 'Before SharedPreferences.getInstance for selected Piper voice');
     final prefs = await SharedPreferences.getInstance();
+    await MichaelStartupDiagnostics.mark('PIPER-212', 'SharedPreferences ready for selected Piper voice');
     final saved = prefs.getString(_preferenceKey);
     if (voices.any((v) => v.id == saved)) _selectedVoiceId = saved!;
   }
@@ -81,7 +86,9 @@ class MichaelPiperVoiceService {
       voices.firstWhere((v) => v.id == id);
 
   Future<Directory> _voiceDirectory(String id) async {
+    await MichaelStartupDiagnostics.mark('PIPER-PATH-221', 'Before getApplicationSupportDirectory for Piper voice $id');
     final support = await getApplicationSupportDirectory();
+    await MichaelStartupDiagnostics.mark('PIPER-PATH-222', 'Application support directory ready for Piper voice $id');
     return Directory('${support.path}/michael/voices/$id');
   }
 
