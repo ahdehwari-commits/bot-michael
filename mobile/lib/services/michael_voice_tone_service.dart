@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_audio_fx/flutter_audio_fx.dart';
 import 'package:path_provider/path_provider.dart';
+import 'michael_startup_diagnostics.dart';
 import 'michael_voice_tone_preferences.dart';
 
 /// Core offline WAV pitch processor. The settings UI is only a controller;
@@ -68,7 +69,9 @@ class MichaelVoiceToneService {
     File? input;
     File? output;
     try {
+      await MichaelStartupDiagnostics.mark('VOICE-TONE-PATH-311', 'Before getTemporaryDirectory for voice-tone processing');
       final directory = await getTemporaryDirectory();
+      await MichaelStartupDiagnostics.mark('VOICE-TONE-PATH-312', 'Temporary directory ready for voice-tone processing');
       final stamp = DateTime.now().microsecondsSinceEpoch;
       input = File('${directory.path}/michael-tone-in-$stamp.wav');
       output = File('${directory.path}/michael-tone-out-$stamp.wav');
