@@ -64,7 +64,12 @@ class MichaelVoiceService {
     _pitchSemitones = semitones.clamp(-12, 12).toInt();
     final multiplier = pitchMultiplierForSemitones(_pitchSemitones);
     _localVoices.setPitchSemitones(_pitchSemitones);
-    if (_initialization != null) await _tts.setPitch(multiplier);
+    if (_initialization != null) {
+      try { await _tts.setPitch(multiplier); } catch (_) {
+        // Keep the selected value; the next successful TTS initialization
+        // applies it even if the current platform channel is temporarily down.
+      }
+    }
     try {
       final preferences = await SharedPreferences.getInstance();
       await preferences.setInt(_pitchPreferenceKey, _pitchSemitones);
