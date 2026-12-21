@@ -59,6 +59,46 @@ class MichaelPluginPlatform {
     );
   }
 
+  String _modelSelectionKey(String role) => 'michael.model.selection.$role';
+
+  Future<String?> loadModelSelection(String role) async {
+    _ensureInitialized();
+    if (!const {'general', 'knowledge', 'training'}.contains(role)) {
+      throw ArgumentError.value(role, 'role', 'Unknown model selector role.');
+    }
+    return _secureStorage.read(key: _modelSelectionKey(role));
+  }
+
+  Future<void> selectModelProvider({
+    required String role,
+    required String providerId,
+  }) async {
+    _ensureInitialized();
+    final provider = modelHub.providers
+        .where((entry) => entry.id == providerId && entry.role == role)
+        .firstOrNull;
+    if (provider == null || !provider.selectable) {
+      throw StateError('این موتور نصب یا آماده اجرا نیست.');
+    }
+    await _secureStorage.write(
+      key: _modelSelectionKey(role),
+      value: providerId,
+    );
+  }
+
+  void updateModelProviderReadiness(
+    String providerId,
+    MichaelModelProviderState state, {
+    String? unavailableReason,
+  }) {
+    _ensureInitialized();
+    modelHub.setProviderState(
+      providerId,
+      state,
+      unavailableReason: unavailableReason,
+    );
+  }
+
   Future<void> initialize() async {
     if (_initialized) return;
     _root = await getApplicationSupportDirectory();
