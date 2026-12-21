@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'michael_piper_voice_service.dart';
 
@@ -33,6 +35,44 @@ class MichaelVoiceService {
   String _ttsStatus = 'آماده‌سازی نشده';
   String _languageResult = 'بررسی نشده';
   String _lastEngineEvent = 'هنوز رویدادی از موتور دریافت نشده';
+  int _pitchSemitones = 0;
+  static const String _pitchPreferenceKey = 'michael.voice.pitch_semitones.v1';
+
+  int get pitchSemitones => _pitchSemitones;
+
+  @visibleForTesting
+  static double pitchMultiplierForSemitones(int semitones) =>
+      math.pow(2, semitones.clamp(-12, 12) / 12).toDouble();
+
+  Future<int> loadPitchSemitones() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getInt(_pitchPreferenceKey) ?? 0;
+      _pitchSemitones = saved.clamp(-12, 12);
+    } catch (_) {
+      // A missing SharedPreferences platform channel must not disable voice.
+      _pitchSemitones = 0;
+    }
+    await _localVoices.setPitchSemitones(_pitchSemitones);
+    if (_initialization != null) {
+      try { await _tts.setPitch(pitchMultiplierForSemitones(_pitchSemitones)); } catch (_) {}
+    }
+    return _pitchSemitones;
+  }
+
+  Future<void> setPitchSemitones(int semitones) async {
+    _pitchSemitones = semitones.clamp(-12, 12);
+    final multiplier = pitchMultiplierForSemitones(_pitchSemitones);
+    await _localVoices.setPitchSemitones(_pitchSemitones);
+    if (_initialization != null) await _tts.setPitch(multiplier);
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setInt(_pitchPreferenceKey, _pitchSemitones);
+    } catch (_) {
+      // Keep the live setting active even if the platform preference channel
+      // is unavailable; it will default to neutral after a full restart.
+    }
+  }
 
   String get engine => _engine;
   String get ttsStatus => _ttsStatus;
@@ -113,7 +153,7 @@ class MichaelVoiceService {
       _languageResult =
           'isLanguageAvailable=$languageAvailability ؛ setLanguage=$languageSetResult';
       await _tts.setSpeechRate(0.46);
-      await _tts.setPitch(1.0);
+      await _tts.setPitch(pitchMultiplierForSemitones(_pitchSemitones));
       await _tts.setVolume(1.0);
       _ttsStatus = 'موتور $_engine؛ زبان فارسی تنظیم شد؛ بلندی صدای گفتار روی ۱۰۰٪ قرار گرفت';
     } catch (error) {
@@ -238,7 +278,7 @@ class MichaelVoiceService {
         throw Exception('بستهٔ صدای فارسی Google نصب/آماده نیست یا پشتیبانی نمی‌شود: $_languageResult');
       }
       await _tts.setSpeechRate(0.46);
-      await _tts.setPitch(1.0);
+      await _tts.setPitch(pitchMultiplierForSemitones(_pitchSemitones));
       await _tts.setVolume(1.0);
     }
 
