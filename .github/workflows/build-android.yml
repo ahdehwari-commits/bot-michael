@@ -9,6 +9,7 @@ on:
       - "docs/PLUGIN_HOST_API_1.1.md"
       - "docs/MICHAEL_BALOCHI_BRAIN_PLUGIN_AUTHORING_1.0.md"
       - "examples/plugins/balochi-brain/**"
+      - "tools/package-mplugin.mjs"
       - ".github/workflows/build-android.yml"
   pull_request:
     branches: [main, michael-integrated-ai-vision-20261209, michael-tts-platform-split-0.2.0, michael-robotics-economy-upgrade-20261207, michael-hybrid-125-weblab-a55, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, fix/michael-lazy-plugin-startup-20261220]
