@@ -59,6 +59,12 @@ class MichaelPluginPlatform {
       enabled: plugin.enabled,
       contributions: plugin.manifest.modelProviders,
     );
+    for (final provider in modelHub.providers) {
+      if (provider.pluginId == plugin.manifest.id &&
+          modelExecutionBridge.canExecute(provider.contribution)) {
+        modelHub.setProviderState(provider.id, MichaelModelProviderState.ready);
+      }
+    }
   }
 
   String _modelSelectionKey(String role) => 'michael.model.selection.$role';
