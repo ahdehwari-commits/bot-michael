@@ -612,7 +612,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   }
 
   Future<void> _setVoicePitch(int semitones) async {
-    final value = semitones.clamp(-12, 12);
+    final value = semitones.clamp(-12, 12).toInt();
     try {
       await _voice.setPitchSemitones(value);
       if (!mounted) return;
