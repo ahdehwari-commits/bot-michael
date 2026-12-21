@@ -20,7 +20,8 @@ class MichaelVoiceService {
   });
 
   final String baseUrl;
-  final AudioRecorder _recorder = AudioRecorder();
+  AudioRecorder? _recorder;
+  AudioRecorder get _audioRecorder => _recorder ??= AudioRecorder();
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _cloudPlayer = AudioPlayer();
   final MichaelPiperVoiceService _localVoices = MichaelPiperVoiceService();
@@ -46,7 +47,21 @@ class MichaelVoiceService {
     required void Function(double progress) onProgress,
   }) => _localVoices.downloadVoice(id, onProgress: onProgress);
 
-  Future<void> initialize() => _initialization ??= _configureSpeech();
+  Future<void> initialize() async {
+    final current = _initialization;
+    if (current != null) return current;
+
+    final pending = _configureSpeech();
+    _initialization = pending;
+    try {
+      await pending;
+    } catch (_) {
+      // A transient missing-plugin/channel error must not permanently poison
+      // initialization. A later user retry gets a fresh configuration attempt.
+      if (identical(_initialization, pending)) _initialization = null;
+      rethrow;
+    }
+  }
 
   Future<void> _configureSpeech() async {
     try {
@@ -326,12 +341,13 @@ class MichaelVoiceService {
   }
 
   Future<void> startListening() async {
-    if (!await _recorder.hasPermission()) {
+    final recorder = _audioRecorder;
+    if (!await recorder.hasPermission()) {
       throw Exception('اجازه دسترسی به میکروفون داده نشده است');
     }
     final directory = await getTemporaryDirectory();
     _recordingPath = '${directory.path}/michael-${DateTime.now().millisecondsSinceEpoch}.m4a';
-    await _recorder.start(
+    await recorder.start(
       const RecordConfig(
         encoder: AudioEncoder.aacLc,
         sampleRate: 16000,
@@ -344,7 +360,8 @@ class MichaelVoiceService {
 
   Future<void> cancelListening() async {
     try {
-      await _recorder.cancel();
+      final recorder = _recorder;
+      if (recorder != null) await recorder.cancel();
     } finally {
       final path = _recordingPath;
       _recordingPath = null;
@@ -356,7 +373,9 @@ class MichaelVoiceService {
   }
 
   Future<String> stopAndTranscribe() async {
-    final path = await _recorder.stop();
+    final recorder = _recorder;
+    if (recorder == null) throw StateError('ضبطی برای توقف وجود ندارد.');
+    final path = await recorder.stop();
     final filePath = path ?? _recordingPath;
     _recordingPath = null;
     if (filePath == null) throw Exception('فایل صوتی ساخته نشد');
@@ -395,7 +414,9 @@ class MichaelVoiceService {
   }
 
   Future<void> dispose() async {
-    await _recorder.dispose();
+    final recorder = _recorder;
+    _recorder = null;
+    if (recorder != null) await recorder.dispose();
     await _tts.stop();
     await _cloudPlayer.dispose();
     await _localVoices.dispose();
