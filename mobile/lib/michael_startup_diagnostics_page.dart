@@ -72,7 +72,7 @@ class _MichaelStartupDiagnosticsPageState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'هر مرحله با کد مستقل، زمان دقیق و زمان سپری‌شده ثبت می‌شود. '
+                  'هر مرحله با کد مستقل، زمان دقیق، ترتیب رخداد و سطح اولویت INFO/WARNING/ERROR/CRITICAL ثبت می‌شود. '
                   'آخرین کد ثبت‌شده پیش از توقف، مسیر بررسی را مشخص می‌کند.',
                   style: TextStyle(color: Colors.white70),
                 ),
