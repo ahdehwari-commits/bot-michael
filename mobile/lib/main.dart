@@ -1763,7 +1763,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                     borderRadius: BorderRadius.circular(13),
                     border: Border.all(color: const Color(0xFF168BFF).withOpacity(0.65)),
                     boxShadow: const [
-                      BoxShadow(color: Color(0x4400EFFF), blurRadius: 12, spread: 1),
+                      BoxShadow(color: Color(0x4400EFFF), blurRadius: 12, spreadRadius: 1),
                     ],
                   ),
                   child: ClipRRect(
