@@ -327,7 +327,7 @@ jobs:
           try:
               package_index = lock_lines.index("file_picker:")
               version_line = next(line for line in lock_lines[package_index + 1:] if line.startswith("    version: "))
-              resolved_version = version_line.split('"')[1]
+              resolved_version = version_line.split(":", 1)[1].strip().strip("\\\"").strip("\\'")
           except (ValueError, StopIteration, IndexError):
               raise SystemExit("Could not resolve file_picker version from pubspec.lock.")
           if resolved_version != "8.1.7":
