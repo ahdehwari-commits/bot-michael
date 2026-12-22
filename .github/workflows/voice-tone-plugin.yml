@@ -1,0 +1,66 @@
+name: Build Michael Voice Tone plugin
+on:
+  push:
+    branches:
+      - fix/michael-runtime-stability-20261221
+    paths:
+      - "examples/plugins/voice-tone/**"
+      - "mobile/lib/services/michael_pitch_shifter.dart"
+      - "mobile/lib/services/michael_piper_voice_service.dart"
+      - "mobile/lib/services/michael_voice_service.dart"
+      - "mobile/lib/main.dart"
+      - "mobile/test/michael_pitch_shifter_test.dart"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/voice-tone-plugin.yml"
+  pull_request:
+    paths:
+      - "examples/plugins/voice-tone/**"
+      - "mobile/lib/services/michael_pitch_shifter.dart"
+      - "mobile/lib/services/michael_piper_voice_service.dart"
+      - "mobile/lib/services/michael_voice_service.dart"
+      - "mobile/lib/main.dart"
+      - "mobile/test/michael_pitch_shifter_test.dart"
+      - "tools/package-mplugin.mjs"
+      - ".github/workflows/voice-tone-plugin.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate signed plugin source and settings contract
+        run: |
+          node --check --input-type=module < examples/plugins/voice-tone/main.js
+          node tools/package-mplugin.mjs --check examples/plugins/voice-tone
+          node examples/plugins/voice-tone/test-plugin.mjs
+
+      - name: Build signed package with an ephemeral Ed25519 key
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/voice-tone-ci-private.pem" > "$RUNNER_TEMP/voice-tone-key-output.txt"
+          awk '/Public key hex/{getline; print; exit}' "$RUNNER_TEMP/voice-tone-key-output.txt" > "$RUNNER_TEMP/voice-tone-public-key.hex"
+          test "$(wc -c < "$RUNNER_TEMP/voice-tone-public-key.hex")" -ge 64
+          node tools/package-mplugin.mjs examples/plugins/voice-tone "$RUNNER_TEMP/voice-tone.mplugin" "$RUNNER_TEMP/voice-tone-ci-private.pem"
+          unzip -t "$RUNNER_TEMP/voice-tone.mplugin"
+
+      - name: Upload signed Voice Tone plugin and matching public key
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-voice-tone-plugin-dev
+          path: |
+            ${{ runner.temp }}/voice-tone.mplugin
+            ${{ runner.temp }}/voice-tone-public-key.hex
+          retention-days: 14
+          compression-level: 0
