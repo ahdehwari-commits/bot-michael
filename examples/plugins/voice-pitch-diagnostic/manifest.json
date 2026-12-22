@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.voice-pitch-diagnostic",
+  "name": "سنجش و عیب‌یابی تن صدای گنجی",
+  "version": "1.0.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "voice-pitch-diagnostic-dev-2026"
+  },
+  "host": {
+    "minVersion": "0.3.0"
+  },
+  "api": {
+    "min": "1.2.0"
+  },
+  "entrypoint": "main.js",
+  "permissions": [
+    "voice.registerCommand"
+  ],
+  "platforms": {
+    "android": {
+      "support": "full"
+    },
+    "web": {
+      "support": "unsupported"
+    },
+    "ios": {
+      "support": "unsupported"
+    }
+  },
+  "hardware": {
+    "required": [],
+    "optional": [],
+    "useCases": {}
+  },
+  "contributions": {
+    "commands": [
+      {
+        "id": "voice.pitch.diagnostic",
+        "phrases": [
+          "سنجش صدای گنجی",
+          "آزمایش زیر و بمی",
+          "عیب یابی تن صدای گنجی",
+          "بررسی پیچ صدای گنجی"
+        ],
+        "skill": "voice.pitch.diagnostic"
+      }
+    ],
+    "home": [],
+    "settings": [],
+    "context": []
+  }
+}
