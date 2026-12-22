@@ -87,6 +87,8 @@ class MichaelPitchShifter {
         real[frameSize - k] = real[k];
         imaginary[frameSize - k] = -imaginary[k];
       }
+      imaginary[0] = 0.0;
+      imaginary[half] = 0.0;
       _fft(real, imaginary, inverse: true);
 
       for (var i = 0; i < frameSize; i++) {
