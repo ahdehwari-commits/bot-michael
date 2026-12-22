@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'michael_piper_voice_service.dart';
 
@@ -20,7 +22,8 @@ class MichaelVoiceService {
   });
 
   final String baseUrl;
-  final AudioRecorder _recorder = AudioRecorder();
+  AudioRecorder? _recorder;
+  AudioRecorder get _audioRecorder => _recorder ??= AudioRecorder();
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _cloudPlayer = AudioPlayer();
   final MichaelPiperVoiceService _localVoices = MichaelPiperVoiceService();
@@ -32,6 +35,49 @@ class MichaelVoiceService {
   String _ttsStatus = 'آماده‌سازی نشده';
   String _languageResult = 'بررسی نشده';
   String _lastEngineEvent = 'هنوز رویدادی از موتور دریافت نشده';
+  int _pitchSemitones = 0;
+  static const String _pitchPreferenceKey = 'michael.voice.pitch_semitones.v1';
+
+  int get pitchSemitones => _pitchSemitones;
+
+  @visibleForTesting
+  static double pitchMultiplierForSemitones(int semitones) =>
+      math.pow(2, semitones.clamp(-12, 12) / 12).toDouble();
+
+  Future<int> loadPitchSemitones() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.getInt(_pitchPreferenceKey) ?? 0;
+      _pitchSemitones = saved.clamp(-12, 12).toInt();
+    } catch (_) {
+      // A missing SharedPreferences platform channel must not disable voice.
+      _pitchSemitones = 0;
+    }
+    _localVoices.setPitchSemitones(_pitchSemitones);
+    if (_initialization != null) {
+      try { await _tts.setPitch(pitchMultiplierForSemitones(_pitchSemitones)); } catch (_) {}
+    }
+    return _pitchSemitones;
+  }
+
+  Future<void> setPitchSemitones(int semitones) async {
+    _pitchSemitones = semitones.clamp(-12, 12).toInt();
+    final multiplier = pitchMultiplierForSemitones(_pitchSemitones);
+    _localVoices.setPitchSemitones(_pitchSemitones);
+    if (_initialization != null) {
+      try { await _tts.setPitch(multiplier); } catch (_) {
+        // Keep the selected value; the next successful TTS initialization
+        // applies it even if the current platform channel is temporarily down.
+      }
+    }
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setInt(_pitchPreferenceKey, _pitchSemitones);
+    } catch (_) {
+      // Keep the live setting active even if the platform preference channel
+      // is unavailable; it will default to neutral after a full restart.
+    }
+  }
 
   String get engine => _engine;
   String get ttsStatus => _ttsStatus;
@@ -46,7 +92,21 @@ class MichaelVoiceService {
     required void Function(double progress) onProgress,
   }) => _localVoices.downloadVoice(id, onProgress: onProgress);
 
-  Future<void> initialize() => _initialization ??= _configureSpeech();
+  Future<void> initialize() async {
+    final current = _initialization;
+    if (current != null) return current;
+
+    final pending = _configureSpeech();
+    _initialization = pending;
+    try {
+      await pending;
+    } catch (_) {
+      // A transient missing-plugin/channel error must not permanently poison
+      // initialization. A later user retry gets a fresh configuration attempt.
+      if (identical(_initialization, pending)) _initialization = null;
+      rethrow;
+    }
+  }
 
   Future<void> _configureSpeech() async {
     try {
@@ -98,7 +158,7 @@ class MichaelVoiceService {
       _languageResult =
           'isLanguageAvailable=$languageAvailability ؛ setLanguage=$languageSetResult';
       await _tts.setSpeechRate(0.46);
-      await _tts.setPitch(1.0);
+      await _tts.setPitch(pitchMultiplierForSemitones(_pitchSemitones));
       await _tts.setVolume(1.0);
       _ttsStatus = 'موتور $_engine؛ زبان فارسی تنظیم شد؛ بلندی صدای گفتار روی ۱۰۰٪ قرار گرفت';
     } catch (error) {
@@ -223,7 +283,7 @@ class MichaelVoiceService {
         throw Exception('بستهٔ صدای فارسی Google نصب/آماده نیست یا پشتیبانی نمی‌شود: $_languageResult');
       }
       await _tts.setSpeechRate(0.46);
-      await _tts.setPitch(1.0);
+      await _tts.setPitch(pitchMultiplierForSemitones(_pitchSemitones));
       await _tts.setVolume(1.0);
     }
 
@@ -326,12 +386,13 @@ class MichaelVoiceService {
   }
 
   Future<void> startListening() async {
-    if (!await _recorder.hasPermission()) {
+    final recorder = _audioRecorder;
+    if (!await recorder.hasPermission()) {
       throw Exception('اجازه دسترسی به میکروفون داده نشده است');
     }
     final directory = await getTemporaryDirectory();
     _recordingPath = '${directory.path}/michael-${DateTime.now().millisecondsSinceEpoch}.m4a';
-    await _recorder.start(
+    await recorder.start(
       const RecordConfig(
         encoder: AudioEncoder.aacLc,
         sampleRate: 16000,
@@ -344,7 +405,8 @@ class MichaelVoiceService {
 
   Future<void> cancelListening() async {
     try {
-      await _recorder.cancel();
+      final recorder = _recorder;
+      if (recorder != null) await recorder.cancel();
     } finally {
       final path = _recordingPath;
       _recordingPath = null;
@@ -356,7 +418,9 @@ class MichaelVoiceService {
   }
 
   Future<String> stopAndTranscribe() async {
-    final path = await _recorder.stop();
+    final recorder = _recorder;
+    if (recorder == null) throw StateError('ضبطی برای توقف وجود ندارد.');
+    final path = await recorder.stop();
     final filePath = path ?? _recordingPath;
     _recordingPath = null;
     if (filePath == null) throw Exception('فایل صوتی ساخته نشد');
@@ -395,7 +459,9 @@ class MichaelVoiceService {
   }
 
   Future<void> dispose() async {
-    await _recorder.dispose();
+    final recorder = _recorder;
+    _recorder = null;
+    if (recorder != null) await recorder.dispose();
     await _tts.stop();
     await _cloudPlayer.dispose();
     await _localVoices.dispose();

@@ -1,5 +1,68 @@
 import 'dart:convert';
 
+class MichaelPluginModelAdapterDeclaration {
+  const MichaelPluginModelAdapterDeclaration({required this.kind, required this.protocolVersion, required this.entrypoint});
+  final String kind;
+  final String protocolVersion;
+  final String entrypoint;
+  factory MichaelPluginModelAdapterDeclaration.fromJson(Map<String, dynamic> json) {
+    final kind = _requiredString(json, 'kind');
+    if (kind != 'michael.model-provider') throw const FormatException('Unsupported model adapter kind.');
+    final protocolVersion = _requiredString(json, 'protocolVersion');
+    if (!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(protocolVersion)) throw const FormatException('Model adapter protocolVersion must use x.y.z syntax.');
+    if (protocolVersion.split('.').first != '1') throw const FormatException('Unsupported model adapter protocol major version.');
+    final entrypoint = _requiredString(json, 'entrypoint');
+    if (entrypoint.startsWith('/') || entrypoint.contains(String.fromCharCode(92)) || entrypoint.split('/').any((part) => part.isEmpty || part == '.' || part == '..') || entrypoint.contains(':')) throw const FormatException('Model adapter entrypoint must be a safe relative path.');
+    return MichaelPluginModelAdapterDeclaration(kind: kind, protocolVersion: protocolVersion, entrypoint: entrypoint);
+  }
+}
+
+class MichaelPluginModelRuntimeDeclaration {
+  const MichaelPluginModelRuntimeDeclaration({required this.engine, required this.formats, required this.execution});
+  final String engine;
+  final List<String> formats;
+  final String execution;
+  factory MichaelPluginModelRuntimeDeclaration.fromJson(Map<String, dynamic> json) {
+    final engine = _requiredString(json, 'engine');
+    if (!RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$').hasMatch(engine)) throw const FormatException('Invalid model runtime engine identifier.');
+    final formats = _stringSet(json['format'], 'model runtime formats').toList(growable: false);
+    if (formats.isEmpty || formats.length > 16 || formats.any((item) => !RegExp(r'^[a-z0-9][a-z0-9._-]{0,31}$').hasMatch(item))) throw const FormatException('Model runtime must declare valid formats.');
+    final execution = _requiredString(json, 'execution');
+    if (!const {'on-device', 'host-service'}.contains(execution)) throw const FormatException('Unsupported model execution location.');
+    return MichaelPluginModelRuntimeDeclaration(engine: engine, formats: List.unmodifiable(formats), execution: execution);
+  }
+}
+
+class MichaelPluginModelProviderContribution {
+  const MichaelPluginModelProviderContribution({required this.id, required this.displayName, required this.role, required this.adapter, required this.runtime, required this.capabilities, required this.modelIds, this.description});
+  final String id;
+  final String displayName;
+  final String? description;
+  final String role;
+  final MichaelPluginModelAdapterDeclaration adapter;
+  final MichaelPluginModelRuntimeDeclaration runtime;
+  final Set<String> capabilities;
+  final List<String> modelIds;
+  factory MichaelPluginModelProviderContribution.fromJson(Map<String, dynamic> json) {
+    final id = _requiredString(json, 'id');
+    if (!RegExp(r'^[a-z0-9]+(\.[a-z0-9_-]+){2,}$').hasMatch(id)) throw const FormatException('Model provider id must be a lowercase reverse-domain identifier.');
+    final displayName = _requiredString(json, 'displayName');
+    final description = _optionalString(json, 'description');
+    if (displayName.length > 100 || (description?.length ?? 0) > 300) throw const FormatException('Model provider display text is too long.');
+    final role = _requiredString(json, 'role');
+    if (!const {'general', 'knowledge', 'training'}.contains(role)) throw const FormatException('Unsupported model provider role.');
+    final rawAdapter = json['adapter'];
+    final rawRuntime = json['runtime'];
+    if (rawAdapter is! Map<String, dynamic> || rawRuntime is! Map<String, dynamic>) throw const FormatException('Model provider requires adapter and runtime declarations.');
+    final capabilities = _stringSet(json['capabilities'], 'model provider capabilities');
+    const supportedCapabilities = {'chat.completions', 'streaming', 'embeddings', 'reranking'};
+    if (capabilities.isEmpty || !supportedCapabilities.containsAll(capabilities)) throw const FormatException('Model provider declares an unsupported capability.');
+    final modelIds = _stringSet(json['modelIds'], 'model provider modelIds').toList(growable: false);
+    if (modelIds.isEmpty || modelIds.length > 32 || modelIds.any((item) => item.length > 128 || !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._:-]*$').hasMatch(item))) throw const FormatException('Model provider must declare valid stable model IDs.');
+    return MichaelPluginModelProviderContribution(id: id, displayName: displayName, description: description, role: role, adapter: MichaelPluginModelAdapterDeclaration.fromJson(rawAdapter), runtime: MichaelPluginModelRuntimeDeclaration.fromJson(rawRuntime), capabilities: Set.unmodifiable(capabilities), modelIds: List.unmodifiable(modelIds));
+  }
+}
+
 class MichaelPluginCommand {
   const MichaelPluginCommand({
     required this.id,
@@ -300,6 +363,7 @@ class MichaelPluginManifest {
     required this.contextContributions,
     required this.homeContributions,
     required this.settingsContributions,
+    required this.modelProviders,
   });
 
   final String id;
@@ -320,6 +384,7 @@ class MichaelPluginManifest {
   final List<MichaelPluginContextContribution> contextContributions;
   final List<MichaelPluginHomeContribution> homeContributions;
   final List<MichaelPluginSettingContribution> settingsContributions;
+  final List<MichaelPluginModelProviderContribution> modelProviders;
 
   factory MichaelPluginManifest.fromJson(Map<String, dynamic> json) {
     if (json['schemaVersion'] != 1) {
@@ -468,6 +533,7 @@ class MichaelPluginManifest {
       'context',
       'home',
       'settings',
+      'models',
     };
     if (!allowedContributionTypes.containsAll(rawContributions.keys)) {
       throw const FormatException(
@@ -507,6 +573,10 @@ class MichaelPluginManifest {
       'settings',
       MichaelPluginSettingContribution.fromJson,
     );
+    final modelProviders = parseList(
+      'models',
+      MichaelPluginModelProviderContribution.fromJson,
+    );
     if (commands.isNotEmpty && !permissions.contains('voice.registerCommand')) {
       throw const FormatException('Command contributions require voice.registerCommand permission.');
     }
@@ -515,6 +585,12 @@ class MichaelPluginManifest {
     }
     if (settingsContributions.isNotEmpty && !permissions.contains('settings.registerField')) {
       throw const FormatException('Settings contributions require settings.registerField permission.');
+    }
+    if (modelProviders.isNotEmpty && !permissions.contains('models.registerProvider')) {
+      throw const FormatException('Model provider contributions require models.registerProvider permission.');
+    }
+    if (modelProviders.any((provider) => provider.adapter.entrypoint == entrypoint)) {
+      throw const FormatException('A model adapter must use a separate file from the main plugin entrypoint.');
     }
     final declaredSettings = <String, MichaelPluginSettingContribution>{
       for (final setting in settingsContributions) setting.id: setting,
@@ -539,6 +615,7 @@ class MichaelPluginManifest {
       ...contextContributions.map((item) => item.id),
       ...homeContributions.map((item) => item.id),
       ...settingsContributions.map((item) => item.id),
+      ...modelProviders.map((item) => item.id),
     ]) {
       if (!contributionIds.add(id)) {
         throw const FormatException(
@@ -566,6 +643,7 @@ class MichaelPluginManifest {
       contextContributions: List.unmodifiable(contextContributions),
       homeContributions: List.unmodifiable(homeContributions),
       settingsContributions: List.unmodifiable(settingsContributions),
+      modelProviders: List.unmodifiable(modelProviders),
     );
   }
 

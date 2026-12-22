@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -62,6 +63,13 @@ class MichaelPiperVoiceService {
   sherpa.OfflineTts? _tts;
   String? _loadedVoiceId;
   bool _phonemizerReady = false;
+  int _pitchSemitones = 0;
+
+  int get pitchSemitones => _pitchSemitones;
+
+  void setPitchSemitones(int semitones) {
+    _pitchSemitones = semitones.clamp(-12, 12).toInt();
+  }
 
   String get selectedVoiceId => _selectedVoiceId;
   String get selectedVoiceName =>
@@ -268,6 +276,8 @@ class MichaelPiperVoiceService {
 
     final wav = _encodeWav(audio.samples, audio.sampleRate);
     await _player.stop();
+    final rate = math.pow(2, _pitchSemitones / 12).toDouble();
+    await _player.setPlaybackRate(rate.clamp(0.5, 2.0).toDouble());
     final completed = _player.onPlayerComplete.first.timeout(
       Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
     );

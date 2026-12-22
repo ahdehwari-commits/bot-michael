@@ -3,6 +3,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:michael_mobile/services/michael_voice_service.dart';
 
 void main() {
+  group('Voice pitch range', () {
+    test('maps one octave down, neutral, and one octave up', () {
+      expect(MichaelVoiceService.pitchMultiplierForSemitones(-12), 0.5);
+      expect(MichaelVoiceService.pitchMultiplierForSemitones(0), 1.0);
+      expect(MichaelVoiceService.pitchMultiplierForSemitones(12), 2.0);
+    });
+
+    test('clamps values outside the supported two-octave range', () {
+      expect(MichaelVoiceService.pitchMultiplierForSemitones(-30), 0.5);
+      expect(MichaelVoiceService.pitchMultiplierForSemitones(30), 2.0);
+    });
+  });
+
   group('Speech fallback order and fast local probes', () {
     test('tries Ganji first and stops immediately on success', () async {
       final probes = <String>[];
