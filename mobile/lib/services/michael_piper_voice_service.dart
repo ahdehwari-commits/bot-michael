@@ -326,11 +326,15 @@ class MichaelPiperVoiceService {
         'PCM خروجی: ${shiftedSamples.length} نمونه؛ نرخ نمونه‌برداری: ${audio.sampleRate}Hz؛ '
         'زمان پردازش: ${pitchStopwatch.elapsedMicroseconds}µs؛ '
         'RMS ورودی/خروجی: ${inputRms.toStringAsFixed(5)}/${outputRms.toStringAsFixed(5)}؛ $f0Result';
-    final diagnosticPrefs = await SharedPreferences.getInstance();
-    await diagnosticPrefs.setString(
-      _pitchDiagnosticPreferenceKey,
-      _lastPitchDiagnostic,
-    );
+    try {
+      final diagnosticPrefs = await SharedPreferences.getInstance();
+      await diagnosticPrefs.setString(
+        _pitchDiagnosticPreferenceKey,
+        _lastPitchDiagnostic,
+      );
+    } catch (_) {
+      // Diagnostics must never prevent an otherwise valid local utterance.
+    }
     await _player.stop();
     final completed = _player.onPlayerComplete.first.timeout(
       Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
