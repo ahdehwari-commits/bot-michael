@@ -355,8 +355,8 @@ class MichaelPiperVoiceService {
     const stride = 2;
     const maxWindow = 4096;
     final available = samples.length ~/ stride;
-    final count = math.min(available, maxWindow);
-    final start = math.max(0, (available - count) ~/ 2);
+    final count = math.min(available, maxWindow).toInt();
+    final start = math.max(0, (available - count) ~/ 2).toInt();
     final signal = List<double>.generate(
       count,
       (i) => samples[(start + i) * stride].toDouble(),
@@ -365,8 +365,8 @@ class MichaelPiperVoiceService {
     final rms = _rms(Float32List.fromList(signal));
     if (rms < 0.008) return null;
     final effectiveRate = sampleRate / stride;
-    final minLag = math.max(2, (effectiveRate / 400).floor());
-    final maxLag = math.min(count ~/ 2, (effectiveRate / 70).ceil());
+    final minLag = math.max(2, (effectiveRate / 400).floor()).toInt();
+    final maxLag = math.min(count ~/ 2, (effectiveRate / 70).ceil()).toInt();
     var bestLag = 0;
     var bestCorrelation = 0.0;
     for (var lag = minLag; lag <= maxLag; lag++) {
