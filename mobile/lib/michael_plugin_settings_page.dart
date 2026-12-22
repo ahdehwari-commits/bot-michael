@@ -4,9 +4,14 @@ import 'plugins/michael_plugin_manifest.dart';
 import 'plugins/michael_plugin_platform.dart';
 
 class MichaelPluginSettingsPage extends StatefulWidget {
-  const MichaelPluginSettingsPage({super.key, required this.platform});
+  const MichaelPluginSettingsPage({
+    super.key,
+    required this.platform,
+    this.onSettingsChanged,
+  });
 
   final MichaelPluginPlatform platform;
+  final Future<void> Function(Map<String, Object?> settings)? onSettingsChanged;
 
   @override
   State<MichaelPluginSettingsPage> createState() =>
@@ -65,6 +70,17 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
       final effectiveValues = await widget.platform.loadPluginSettings();
       if (!mounted) return;
       setState(() => _values = effectiveValues);
+      // Apply host-owned capabilities immediately after a setting is committed.
+      // The settings page does not wait for Navigator.pop to reach the voice pipeline.
+      try {
+        await widget.onSettingsChanged?.call(effectiveValues);
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('تنظیم ذخیره شد، اما اعمال زنده ناموفق بود: $error')),
+          );
+        }
+      }
       if (message.isNotEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
