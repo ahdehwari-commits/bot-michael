@@ -634,6 +634,22 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     final value = semitones.clamp(-12, 12).toInt();
     try {
       await _voice.setPitchSemitones(value);
+      if (_pluginsReady && _pluginPlatform.plugins.any((plugin) =>
+          plugin.enabled && plugin.manifest.id == _voiceTonePluginId)) {
+        await _pluginPlatform.updatePluginSetting(
+          pluginId: _voiceTonePluginId,
+          settingId: 'pitch.semitones',
+          value: value,
+        );
+        final settings = await _pluginPlatform.loadPluginSettings();
+        if (mounted) {
+          setState(() {
+            _pluginSettingValues
+              ..clear()
+              ..addAll(settings);
+          });
+        }
+      }
       if (!mounted) return;
       setState(() {
         _voicePitchSemitones = value;
