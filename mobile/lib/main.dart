@@ -557,9 +557,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
         return 'مدیر افزونه آماده نیست یا شناسه فرمان افزونه ناقص است.';
       }
       try {
+        final voiceDiagnostic = await _voice.getLastLocalPitchDiagnostic();
         return await _pluginPlatform.executeCommand(
           pluginId: pluginId,
           commandId: commandId,
+          voiceDiagnostic: voiceDiagnostic,
         );
       } catch (error) {
         return 'اجرای افزونه با خطا روبه‌رو شد: $error';
