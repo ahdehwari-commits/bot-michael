@@ -14,12 +14,12 @@ class MichaelPitchShifter {
     if (input.isEmpty || shift == 0) return Float32List.fromList(input);
 
     final factor = math.pow(2.0, shift / 12.0).toDouble();
-    final resampledLength = math.max(1, (input.length / factor).round());
+    final resampledLength = math.max(1, (input.length / factor).round()).toInt();
     final resampled = Float32List(resampledLength);
     for (var i = 0; i < resampledLength; i++) {
       final position = i * factor;
-      final left = position.floor().clamp(0, input.length - 1);
-      final right = (left + 1).clamp(0, input.length - 1);
+      final left = position.floor().clamp(0, input.length - 1).toInt();
+      final right = (left + 1).clamp(0, input.length - 1).toInt();
       final fraction = (position - left).clamp(0.0, 1.0);
       resampled[i] = input[left] * (1.0 - fraction) + input[right] * fraction;
     }
@@ -39,7 +39,7 @@ class MichaelPitchShifter {
     final frameCount = math.max(
       1,
       ((outputLength - frameSize) / hop).ceil() + 1,
-    );
+    ).toInt();
     final output = Float64List(outputLength);
     final weight = Float64List(outputLength);
     final window = Float64List(frameSize);
@@ -51,11 +51,6 @@ class MichaelPitchShifter {
     final sumPhase = Float64List(half + 1);
     final real = Float64List(frameSize);
     final imaginary = Float64List(frameSize);
-    final expectedPhase = Float64List(half + 1);
-    for (var k = 0; k <= half; k++) {
-      expectedPhase[k] = 2.0 * math.pi * hop * k / frameSize;
-    }
-
     for (var frame = 0; frame < frameCount; frame++) {
       final inputStart = (frame * analysisHop).round();
       final outputStart = frame * hop;
@@ -75,7 +70,8 @@ class MichaelPitchShifter {
         if (frame == 0) {
           sumPhase[k] = phase;
         } else {
-          var delta = phase - previousPhase[k] - expectedPhase[k];
+          final expectedAdvance = 2.0 * math.pi * analysisHop * k / frameSize;
+          var delta = phase - previousPhase[k] - expectedAdvance;
           delta -= 2.0 * math.pi * (delta / (2.0 * math.pi)).round();
           final trueFrequency = 2.0 * math.pi * k / frameSize +
               delta / analysisHop;
