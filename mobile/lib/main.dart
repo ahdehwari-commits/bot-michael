@@ -1146,6 +1146,42 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                                 );
                               },
                             )
+                          else if (setting.id == 'pitch.semitones' && value is num)
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(setting.label),
+                                    Text(
+                                      '${value.round() > 0 ? '+' : ''}${value.round()} نیم‌پرده',
+                                      style: const TextStyle(
+                                        color: Color(0xFF62D7C4),
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Slider(
+                                  value: value.toDouble().clamp(-12.0, 12.0),
+                                  min: -12,
+                                  max: 12,
+                                  divisions: 24,
+                                  label: '${value.round()}',
+                                  onChanged: saving ? null : (_) {},
+                                  onChangeEnd: saving ? null : (next) => _savePluginSetting(
+                                    pluginId: plugin.manifest.id,
+                                    settingId: setting.id,
+                                    value: next.round(),
+                                  ),
+                                ),
+                                const Text(
+                                  'چپ: صدای بم‌تر | راست: صدای زیرتر',
+                                  style: TextStyle(color: Colors.white54, fontSize: 11),
+                                ),
+                              ],
+                            )
                           else
                             TextFormField(
                               key: ValueKey('${plugin.manifest.id}::${setting.id}::${value ?? ''}'),
