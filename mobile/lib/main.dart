@@ -1169,7 +1169,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                                   max: 12,
                                   divisions: 24,
                                   label: '${value.round()}',
-                                  onChanged: saving ? null : (_) {},
+                                  onChanged: saving ? null : (next) {
+                                    setState(() => _pluginSettingValues[key] = next);
+                                  },
                                   onChangeEnd: saving ? null : (next) => _savePluginSetting(
                                     pluginId: plugin.manifest.id,
                                     settingId: setting.id,
