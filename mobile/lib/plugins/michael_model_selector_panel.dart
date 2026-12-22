@@ -79,11 +79,6 @@ class _MichaelModelSelectorPanelState extends State<MichaelModelSelectorPanel> {
           const SizedBox(height: 6),
           if (_loading)
             const LinearProgressIndicator(minHeight: 2)
-          else if (entries.isEmpty)
-            const Text(
-              'هنوز افزونه‌ای موتوری برای این بخش معرفی نکرده است.',
-              style: TextStyle(color: Colors.white54, fontSize: 12),
-            )
           else
             DropdownButtonFormField<String>(
               value: selectedIsPresent ? selected : null,
@@ -93,7 +88,7 @@ class _MichaelModelSelectorPanelState extends State<MichaelModelSelectorPanel> {
                 border: OutlineInputBorder(),
                 contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               ),
-              hint: const Text('انتخاب موتور'),
+              hint: Text(entries.isEmpty ? 'موتوری نصب نشده است' : 'انتخاب موتور'),
               items: [
                 for (final entry in entries)
                   DropdownMenuItem<String>(
@@ -142,8 +137,6 @@ class _MichaelModelSelectorPanelState extends State<MichaelModelSelectorPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final hasTrainingProvider =
-        widget.registry.providersForRole('training').isNotEmpty;
     return Card(
       color: const Color(0xFF111C2B),
       shape: RoundedRectangleBorder(
@@ -162,8 +155,7 @@ class _MichaelModelSelectorPanelState extends State<MichaelModelSelectorPanel> {
             const SizedBox(height: 12),
             _selector('general', 'موتور هوش عمومی', Icons.psychology_outlined),
             _selector('knowledge', 'موتور دانایی و دانش', Icons.menu_book_outlined),
-            if (hasTrainingProvider)
-              _selector('training', 'موتور آموزشی افزونه', Icons.school_outlined),
+            _selector('training', 'موتور آموزشی افزونه', Icons.school_outlined),
           ],
         ),
       ),
