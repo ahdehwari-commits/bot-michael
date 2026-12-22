@@ -100,6 +100,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       requestConsent: _requestPluginHardwareConsent,
     ),
   );
+  // Serialize voice initialization before plugin settings are applied. Otherwise
+  // the local voice preference load can race and overwrite the plugin value.
+  Future<void> _voiceInitialization = Future<void>.value();
   bool _pluginsReady = false;
   bool _pluginsInitializing = false;
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
@@ -349,7 +352,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_refreshDeviceProfile());
-    _initializeVoice();
+    _voiceInitialization = _initializeVoice();
     _initializeMemory();
     _loadWakeProfile();
     _initializePlugins();
@@ -410,6 +413,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     if (_pluginsReady || _pluginsInitializing) return;
     if (mounted) setState(() => _pluginsInitializing = true);
     try {
+      // Wait until Ganji/Sherpa has loaded its saved preferences. Applying the
+      // plugin settings afterwards makes them the effective runtime values.
+      await _voiceInitialization;
       await _pluginPlatform.initialize();
       final settings = await _pluginPlatform.loadPluginSettings();
       await _applyVoiceTonePluginSettings(settings);
