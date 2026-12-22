@@ -433,7 +433,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     final rate = settings['$_voiceTonePluginId::speech.rate'];
     if (pitch is num && pitch.isFinite) {
       await _voice.setPitchSemitones(pitch.round());
-      if (mounted) setState(() => _voicePitchSemitones = pitch.round().clamp(-12, 12));
+      if (mounted) setState(() => _voicePitchSemitones = pitch.round().clamp(-12, 12).toInt());
     }
     if (rate is num && rate.isFinite) {
       await _voice.setLocalSpeechRate(rate.toDouble());
