@@ -87,6 +87,8 @@ class MichaelVoiceService {
   Future<void> initializeLocalVoices() => _localVoices.initialize();
   Future<bool> isLocalVoiceInstalled(String id) => _localVoices.isInstalled(id);
   Future<void> selectLocalVoice(String id) => _localVoices.selectVoice(id);
+  Future<void> setLocalSpeechRate(double rate) => _localVoices.setSpeechRate(rate);
+  double get localSpeechRate => _localVoices.speechRate;
   Future<void> downloadLocalVoice(
     String id, {
     required void Function(double progress) onProgress,
