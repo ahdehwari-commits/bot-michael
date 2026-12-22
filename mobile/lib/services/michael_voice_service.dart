@@ -81,6 +81,10 @@ class MichaelVoiceService {
 
   String get engine => _engine;
   String get ttsStatus => _ttsStatus;
+
+  /// Last persisted telemetry from the local Ganji/Amir/Gyro PCM pitch path.
+  Future<String> getLastLocalPitchDiagnostic() =>
+      _localVoices.loadLastPitchDiagnostic();
   List<MichaelVoiceOption> get localVoices => MichaelPiperVoiceService.voices;
   String get selectedLocalVoiceId => _localVoices.selectedVoiceId;
 
@@ -178,7 +182,8 @@ class MichaelVoiceService {
     if (_lastEngineEvent == 'در انتظار رویداد تازه از موتور') {
       _ttsStatus = 'درخواست به موتور فرستاده شد، اما طی ۵ ثانیه رویداد شروع پخش دریافت نشد';
     }
-    return 'موتور: $_engine\nنتیجه بررسی زبان: $_languageResult\nوضعیت: $_ttsStatus\nرویداد تازه موتور: $_lastEngineEvent';
+    final localPitchReport = await _localVoices.loadLastPitchDiagnostic();
+    return 'موتور: $_engine\nنتیجه بررسی زبان: $_languageResult\nوضعیت: $_ttsStatus\nرویداد تازه موتور: $_lastEngineEvent\n\nآخرین گزارش پردازش Pitch صدای محلی:\n$localPitchReport';
   }
 
   Future<void> speak(String text) async {
