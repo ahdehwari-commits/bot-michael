@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 
 import 'plugins/michael_plugin_manifest.dart';
 import 'plugins/michael_plugin_platform.dart';
@@ -28,7 +29,7 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
   String _packageReview = '';
 
   Uint8List _decodePublicKey(String value) {
-    final normalized = value.trim().replaceAll(RegExp(r'\\s+'), '');
+    final normalized = value.trim().replaceAll(RegExp(r'\s+'), '');
     if (RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(normalized)) {
       return Uint8List.fromList(List.generate(
         32,
@@ -108,8 +109,10 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
             'شناسه کلید: ${manifest.publisherKeyId}\n'
             'کلید عمومی ناشر را از منبع مستقل دریافت و اثر انگشت آن را تطبیق بده.';
       });
+    } on MissingPluginException catch (error) {
+      if (mounted) setState(() => _status = 'انتخابگر فایل اندروید فعال نیست؛ اعتبار فایل بررسی نشده است. $error');
     } catch (error) {
-      if (mounted) setState(() => _status = 'فایل افزونه معتبر نیست: $error');
+      if (mounted) setState(() => _status = 'خطا در خواندن یا بررسی افزونه: $error');
     }
   }
 
