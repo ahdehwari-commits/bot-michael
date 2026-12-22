@@ -1176,7 +1176,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           children: [
             _heroPanel(),
-            if (_pluginsReady) ...[
+            ...[
               const SizedBox(height: 12),
               MichaelModelSelectorPanel(
                 registry: _pluginPlatform.modelHub,
