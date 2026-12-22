@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'plugins/michael_plugin_manifest.dart';
@@ -23,6 +25,7 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
   bool _loading = true;
   final Set<String> _saving = <String>{};
   final Map<String, String> _drafts = <String, String>{};
+  final Map<String, Timer> _autoSaveTimers = <String, Timer>{};
   String? _error;
 
   @override
@@ -108,6 +111,32 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
     }
   }
 
+  void _scheduleNumberAutoSave(
+    String pluginId,
+    MichaelPluginSettingContribution field,
+    String raw,
+  ) {
+    final key = '$pluginId::${field.id}';
+    _drafts[key] = raw;
+    _autoSaveTimers.remove(key)?.cancel();
+    final parsed = num.tryParse(raw.trim());
+    if (parsed == null || !parsed.isFinite) return;
+    _autoSaveTimers[key] = Timer(const Duration(milliseconds: 600), () {
+      if (!mounted || _saving.contains(key) || _drafts[key] != raw) return;
+      _autoSaveTimers.remove(key);
+      _save(pluginId, field, parsed);
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _autoSaveTimers.values) {
+      timer.cancel();
+    }
+    _autoSaveTimers.clear();
+    super.dispose();
+  }
+
   Widget _field(String pluginId, MichaelPluginSettingContribution field) {
     final value = _values['$pluginId::${field.id}'] ?? field.defaultValue;
     final key = '$pluginId::${field.id}';
@@ -186,6 +215,14 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
             children: [
               Text(field.label, style: const TextStyle(fontWeight: FontWeight.w600)),
               if (description != null) description,
+              if (field.kind == 'number')
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'با توقف تغییر عدد، تنظیم خودکار ذخیره و اعمال می‌شود؛ دکمه لازم نیست.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                ),
               const SizedBox(height: 8),
               TextFormField(
                 key: ValueKey('$key:$initial'),
@@ -226,8 +263,15 @@ class _MichaelPluginSettingsPageState extends State<MichaelPluginSettingsPage> {
                         : const Icon(Icons.save_outlined),
                   ),
                 ),
-                onChanged: (raw) => _drafts[key] = raw,
+                onChanged: (raw) {
+                  if (field.kind == 'number') {
+                    _scheduleNumberAutoSave(pluginId, field, raw);
+                  } else {
+                    _drafts[key] = raw;
+                  }
+                },
                 onFieldSubmitted: (raw) {
+                  _autoSaveTimers.remove(key)?.cancel();
                   final next = field.kind == 'number'
                       ? num.tryParse(raw.trim())
                       : raw;
