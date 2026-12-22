@@ -105,6 +105,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   String _pluginStatus = 'مدیر افزونه در حال آماده‌سازی است';
   final Map<String, Object?> _pluginSettingValues = <String, Object?>{};
   final Set<String> _savingPluginSettings = <String>{};
+  static const String _voiceTonePluginId = 'org.michael.plugins.voice-tone';
   final TextEditingController _message = TextEditingController();
   final TextEditingController _memoryKey = TextEditingController();
   bool _memoryConnected = false;
@@ -411,6 +412,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     try {
       await _pluginPlatform.initialize();
       final settings = await _pluginPlatform.loadPluginSettings();
+      await _applyVoiceTonePluginSettings(settings);
       if (!mounted) return;
       setState(() {
         _pluginSettingValues
@@ -423,6 +425,18 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       if (mounted) setState(() => _pluginStatus = 'مدیر افزونه آماده نشد: $error');
     } finally {
       if (mounted) setState(() => _pluginsInitializing = false);
+    }
+  }
+
+  Future<void> _applyVoiceTonePluginSettings(Map<String, Object?> settings) async {
+    final pitch = settings['$_voiceTonePluginId::pitch.semitones'];
+    final rate = settings['$_voiceTonePluginId::speech.rate'];
+    if (pitch is num && pitch.isFinite) {
+      await _voice.setPitchSemitones(pitch.round());
+      if (mounted) setState(() => _voicePitchSemitones = pitch.round().clamp(-12, 12));
+    }
+    if (rate is num && rate.isFinite) {
+      await _voice.setLocalSpeechRate(rate.toDouble());
     }
   }
 
@@ -892,6 +906,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     ));
     if (!mounted) return;
     final settings = await _pluginPlatform.loadPluginSettings();
+    await _applyVoiceTonePluginSettings(settings);
     if (!mounted) return;
     setState(() {
       _pluginSettingValues
@@ -906,6 +921,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     ));
     if (!mounted) return;
     final settings = await _pluginPlatform.loadPluginSettings();
+    await _applyVoiceTonePluginSettings(settings);
     if (!mounted) return;
     setState(() {
       _pluginSettingValues
@@ -989,6 +1005,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
         value: value,
       );
       final values = await _pluginPlatform.loadPluginSettings();
+      await _applyVoiceTonePluginSettings(values);
       if (!mounted) return;
       setState(() {
         _pluginSettingValues
@@ -1401,7 +1418,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                     ],
                   ),
                   const Text(
-                    'در گفتار بومی سیستم، زیر و بمی مستقل تنظیم می‌شود؛ در مدل‌های آفلاین Piper تغییر زیر و بمی با سرعت پخش همراه است.',
+                    'در مدل محلی گنجی/شرپا، زیر و بمی روی نمونه‌های صوتی پردازش می‌شود و سرعت گفتار جداگانه تنظیم می‌ماند.',
                     style: TextStyle(color: Colors.white54, fontSize: 11),
                   ),
                   const SizedBox(height: 12),
