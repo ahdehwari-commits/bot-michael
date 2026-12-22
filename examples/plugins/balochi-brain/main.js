@@ -1,22 +1,27 @@
-// Balochi Brain plugin entrypoint template.
-// Implement only synchronous JSON callbacks documented by Michael Plugin API.
-// The host validates all returned JSON and retains ownership of permissions,
-// model execution, storage and device APIs.
-globalThis.MichaelPlugin = Object.freeze({
-  onCommand(input) {
-    // TODO: implement the teacher-led lesson start workflow.
-    // The user is the teacher; Michael is the student.
-    return null;
-  },
-  onContext(input) {
-    // TODO: return only relevant, teacher-approved Balochi context.
-    return null;
-  },
-  onConversationMessage(input) {
-    // TODO: implement bounded lesson state transitions and answer evaluation.
-    return null;
-  },
-  onTick(input) {
-    return null;
-  }
-});
+(function () {
+"use strict";
+function clean(v){return String(v==null?"":v).trim().slice(0,1200);}
+function reply(message,state,active){return {message:message,conversation:{active:active!==false,state:state||{}}};}
+function onCommand(input){
+if(clean(input&&input.commandId)!=="balochi.lesson.start")return null;
+return reply("درس بلوچی مکرانی را شروع می‌کنیم. تو آموزگار هستی و من زبان‌آموزم. یک واژه یا عبارت بلوچی را همراه معنی فارسی و اگر می‌دانی تلفظش بنویس. تا تأیید تو هیچ موردی را دانش قطعی ثبت نمی‌کنم.",{workflow:"teacher_entry",stage:"collect_entry",dialect:"makrani"});
+}
+function onConversationMessage(input){
+const s=input&&input.state&&typeof input.state==="object"?input.state:{};
+if(s.workflow!=="teacher_entry")return null;
+const m=clean(input&&input.message);
+if(!m)return reply("لطفاً پاسخ متنی بفرست.",s);
+if(m==="لغو"||m.toLowerCase()==="cancel")return reply("جلسه لغو شد؛ چیزی ثبت نشد.",{},false);
+if(s.stage==="collect_entry")return reply("این فقط پیش‌نویس است. معنی فارسی و اگر می‌دانی تلفظ را بنویس.",{workflow:"teacher_entry",stage:"collect_meaning",dialect:"makrani",candidate:m});
+if(s.stage==="collect_meaning")return reply("پیش‌نویس:\nبلوچی: "+clean(s.candidate)+"\nمعنی/تلفظ: "+m+"\nبرای ثبت تأییدشده «تأیید» یا برای اصلاح «اصلاح» بنویس.",{workflow:"teacher_entry",stage:"approval",dialect:"makrani",candidate:clean(s.candidate),teacherNote:m});
+if(s.stage==="approval"&&m==="تأیید")return reply("این مورد در نشست تأیید شد. ذخیره دائمی هنوز به سرویس محلی میزبان نیاز دارد؛ این افزونه ادعای ذخیره دائمی نمی‌کند. مورد بعدی را بفرست.",{workflow:"teacher_entry",stage:"collect_entry",dialect:"makrani"});
+if(s.stage==="approval"&&m==="اصلاح")return reply("نسخه اصلاح‌شده را دوباره بفرست.",{workflow:"teacher_entry",stage:"collect_entry",dialect:"makrani"});
+return reply("برای ادامه «تأیید» یا «اصلاح» بنویس.",s);
+}
+function onContext(input){
+const m=clean(input&&input.message).toLowerCase();
+if(!["بلوچی","بلوچی مکرانی","balochi","makrani"].some(x=>m.indexOf(x)>=0))return null;
+return {context:"کاربر آموزگار بلوچی و مایکل زبان‌آموز است. فقط گونه مکرانی هدف است. واژه، معنی یا تلفظ تأییدنشده را حقیقت معرفی نکن. اگر داده تأییدشده در دسترس نیست از آموزگار سؤال کن و گونه‌های دیگر را به مکرانی تعمیم نده."};
+}
+globalThis.MichaelPlugin=Object.freeze({onCommand:onCommand,onConversationMessage:onConversationMessage,onContext:onContext});
+}());
