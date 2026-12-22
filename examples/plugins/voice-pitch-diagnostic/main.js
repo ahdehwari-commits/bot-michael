@@ -6,10 +6,17 @@
   "use strict";
 
   globalThis.MichaelPlugin = Object.freeze({
-    onCommand() {
+    onCommand(input) {
+      const context = input && input.context ? input.context : {};
+      const hostReport = typeof context.voiceDiagnostic === "string"
+        ? context.voiceDiagnostic
+        : "هنوز گزارش پردازش PCM از میزبان دریافت نشده است.";
       return {
         message: [
           "افزونهٔ سنجش اجرا شد؛ فرمان افزونه به میزبان رسید.",
+          "",
+          "گزارش واقعی آخرین پردازش صدای محلی:",
+          hostReport,
           "",
           "نتیجهٔ بررسی امکانات نسخهٔ فعلی مایکل:",
           "• اجرای خود فرمان افزونه: تأیید شد.",
