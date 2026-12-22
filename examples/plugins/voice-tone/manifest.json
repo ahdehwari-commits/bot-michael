@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "org.michael.plugins.voice-tone",
+  "name": "کنترل تن صدای مایکل",
+  "version": "1.0.0",
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "voice-tone-dev-2026"
+  },
+  "host": {
+    "minVersion": "0.3.0"
+  },
+  "api": {
+    "min": "1.2.0"
+  },
+  "entrypoint": "main.js",
+  "permissions": [
+    "settings.registerField"
+  ],
+  "platforms": {
+    "android": {
+      "support": "full"
+    },
+    "web": {
+      "support": "unsupported"
+    },
+    "ios": {
+      "support": "unsupported"
+    }
+  },
+  "hardware": {
+    "required": [],
+    "optional": [],
+    "useCases": {}
+  },
+  "contributions": {
+    "commands": [],
+    "home": [],
+    "settings": [
+      {
+        "id": "pitch.semitones",
+        "kind": "number",
+        "label": "زیر و بمی مستقل",
+        "description": "از ۱۲ نیم‌پرده پایین تا ۱۲ نیم‌پرده بالا؛ بدون تغییر مدت گفتار گنجی/شرپا.",
+        "defaultValue": 0
+      },
+      {
+        "id": "speech.rate",
+        "kind": "number",
+        "label": "سرعت گفتار",
+        "description": "سرعت مستقل از زیر و بمی؛ بازه مجاز ۰٫۷۰ تا ۱٫۳۰.",
+        "defaultValue": 0.95
+      }
+    ],
+    "context": []
+  }
+}
