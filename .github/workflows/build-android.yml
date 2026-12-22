@@ -325,7 +325,7 @@ jobs:
               raise SystemExit("Resolved file_picker Android implementation is missing.")
           lock_lines = Path("pubspec.lock").read_text().splitlines()
           try:
-              package_index = lock_lines.index("file_picker:")
+              package_index = next(i for i, line in enumerate(lock_lines) if line.strip() == "file_picker:")
               version_line = next(line for line in lock_lines[package_index + 1:] if line.startswith("    version: "))
               resolved_version = version_line.split(":", 1)[1].strip().strip("\\\"").strip("\\'")
           except (ValueError, StopIteration, IndexError):
