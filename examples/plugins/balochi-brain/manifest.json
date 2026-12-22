@@ -1,19 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "org.michael.balochi-brain",
-  "name": "Balochi Brain",
-  "version": "0.1.0",
+  "name": "Balochi Brain Hybrid",
+  "version": "0.2.0",
   "publisher": {
     "id": "org.michael.samples",
     "keyId": "replace-with-real-publisher-key-id"
   },
-  "host": {
-    "minVersion": "0.3.0",
-    "minBuild": 1
-  },
-  "api": {
-    "min": "1.2.0"
-  },
+  "host": { "minVersion": "0.3.0", "minBuild": 1 },
+  "api": { "min": "1.2.0" },
   "entrypoint": "main.js",
   "permissions": [
     "voice.registerCommand",
@@ -37,7 +32,7 @@
       {
         "id": "balochi.teacher.context",
         "topics": ["بلوچی", "بلوچی مکرانی", "واژگان بلوچی"],
-        "description": "زمینه آموزش بلوچی؛ کاربر آموزگار و مایکل زبان‌آموز است."
+        "description": "کاربر آموزگار است و مایکل زبان‌آموز بلوچی مکرانی است؛ فقط داده تأییدشده معتبر است."
       }
     ],
     "settings": [
@@ -72,8 +67,8 @@
     "models": [
       {
         "id": "org.michael.balochi.training",
-        "displayName": "موتور آموزش بلوچی",
-        "description": "ارائه‌دهنده آموزشی بلوچی؛ تا نصب runtime سازگار آماده اجرا نیست.",
+        "displayName": "موتور ترکیبی آموزش بلوچی",
+        "description": "مدیر وظایف و مدل‌های تخصصی؛ تا نصب و آزمون runtime سازگار آماده اجرا نیست.",
         "role": "training",
         "adapter": {
           "kind": "michael.model-provider",
@@ -81,12 +76,12 @@
           "entrypoint": "adapters/model_adapter.js"
         },
         "runtime": {
-          "engine": "balochi.runtime",
-          "format": ["safetensors"],
+          "engine": "llama.cpp.android",
+          "format": ["gguf"],
           "execution": "on-device"
         },
         "capabilities": ["chat.completions"],
-        "modelIds": ["balochi-qwen-2.5-7b-instruct"]
+        "modelIds": ["qwen2.5-0.5b-instruct-q4km"]
       }
     ]
   }
