@@ -87,38 +87,6 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
 
-      - name: Ensure Android file picker registration
-        working-directory: mobile
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          files = list(Path("android/app/src/main").rglob("MainActivity.kt"))
-          if len(files) != 1:
-              raise SystemExit("Expected exactly one generated MainActivity.kt")
-          p = files[0]
-          original = p.read_text()
-          package = next((line for line in original.splitlines() if line.startswith("package ")), None)
-          if not package:
-              raise SystemExit("MainActivity package missing")
-          p.write_text(package + """
-
-          import io.flutter.embedding.android.FlutterActivity
-          import io.flutter.embedding.engine.FlutterEngine
-          import com.mr.flutter.plugin.filepicker.FilePickerPlugin
-
-          class MainActivity : FlutterActivity() {
-              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-                  super.configureFlutterEngine(flutterEngine)
-                  if (!flutterEngine.plugins.has(FilePickerPlugin::class.java)) {
-                      flutterEngine.plugins.add(FilePickerPlugin())
-                  }
-              }
-          }
-          """)
-          print("Ensured file picker registration in " + str(p))
-          PY
-
       - name: Add missing CameraX futures dependency
         working-directory: mobile
         shell: bash
@@ -328,6 +296,39 @@ jobs:
       - name: Resolve Flutter dependencies
         working-directory: mobile
         run: flutter pub get
+
+      - name: Verify Flutter-managed Android plugin registration
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          metadata_path = Path(".flutter-plugins-dependencies")
+          if not metadata_path.is_file():
+              raise SystemExit("Flutter plugin metadata was not generated; refusing to build without plugin registration metadata.")
+          metadata = json.loads(metadata_path.read_text())
+          android_plugins = metadata.get("plugins", {}).get("android", [])
+          matches = [item for item in android_plugins if item.get("name") == "file_picker"]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected exactly one Flutter-managed Android file_picker plugin, found {len(matches)}.")
+          plugin = matches[0]
+          if plugin.get("native_build") is not True:
+              raise SystemExit("file_picker is not marked for native Android build.")
+          plugin_path = Path(plugin.get("path", ""))
+          if not plugin_path.is_dir():
+              raise SystemExit(f"Resolved file_picker source directory is missing: {plugin_path}")
+          android_dir = plugin_path / "android"
+          if not android_dir.is_dir():
+              raise SystemExit("Resolved file_picker Android implementation is missing.")
+          lock = Path("pubspec.lock").read_text()
+          if "file_picker:" not in lock or "version: \"8.1.7\"" not in lock:
+              raise SystemExit("Unexpected file_picker dependency version; expected the pinned 8.1.7 release.")
+          print(f"Verified Flutter-managed file_picker Android plugin: {plugin_path}")
+          print("Flutter embedding auto-registration will be used; no duplicate manual plugin registration is injected.")
+          PY
 
       - name: Verify plugin manager import workflow source
         working-directory: mobile
