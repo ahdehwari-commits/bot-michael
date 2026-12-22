@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -60,6 +61,17 @@ class MichaelPiperVoiceService {
 
   static const _preferenceKey = 'michael_local_persian_voice';
   static const _speechRatePreferenceKey = 'michael_local_voice_speech_rate.v1';
+  static const _pitchDiagnosticPreferenceKey = 'michael.local.pitch_diagnostic.v1';
+  String _lastPitchDiagnostic = 'هنوز نمونه‌ای از پردازش Pitch ثبت نشده است';
+
+  String get lastPitchDiagnostic => _lastPitchDiagnostic;
+
+  Future<String> loadLastPitchDiagnostic() async {
+    final prefs = await SharedPreferences.getInstance();
+    _lastPitchDiagnostic = prefs.getString(_pitchDiagnosticPreferenceKey) ??
+        'هنوز نمونه‌ای از پردازش Pitch ثبت نشده است';
+    return _lastPitchDiagnostic;
+  }
   final AudioPlayer _player = AudioPlayer();
   String _selectedVoiceId = 'ganji';
   sherpa.OfflineTts? _tts;
@@ -290,16 +302,94 @@ class MichaelPiperVoiceService {
       throw Exception('موتور صدای خالی تولید کرد.');
     }
 
-    // Shift the synthesized PCM before playback. Unlike playbackRate, this
-    // changes pitch while preserving the speech duration and speaking rate.
-    final shiftedSamples = MichaelPitchShifter.process(audio.samples, _pitchSemitones);
+    // Capture measurable telemetry around the exact PCM path used for playback.
+    // The F0 estimator is diagnostic only; it does not alter audio.
+    final pitchRequested = _pitchSemitones;
+    final inputSamples = audio.samples;
+    final inputRms = _rms(inputSamples);
+    final inputF0 = _estimateFundamentalHz(inputSamples, audio.sampleRate);
+    final pitchStopwatch = Stopwatch()..start();
+    final shiftedSamples = MichaelPitchShifter.process(inputSamples, pitchRequested);
+    pitchStopwatch.stop();
+    final outputRms = _rms(shiftedSamples);
+    final outputF0 = _estimateFundamentalHz(shiftedSamples, audio.sampleRate);
     final wav = _encodeWav(shiftedSamples, audio.sampleRate);
+    final direction = pitchRequested == 0
+        ? 'خنثی'
+        : pitchRequested > 0 ? 'افزایش درخواستی' : 'کاهش درخواستی';
+    final f0Result = inputF0 != null && outputF0 != null
+        ? 'F0 تقریبی PCM: ورودی=${inputF0.toStringAsFixed(1)}Hz، خروجی=${outputF0.toStringAsFixed(1)}Hz'
+        : 'F0 تقریبی قابل استخراج نبود (گفتار ممکن است بی‌واک/کم‌انرژی باشد)';
+    _lastPitchDiagnostic =
+        'موتور محلی: $voiceId؛ Pitch درخواستی/دریافتی پردازشگر: $pitchRequested نیم‌پرده؛ '
+        'جهت: $direction؛ PCM ورودی: ${inputSamples.length} نمونه؛ '
+        'PCM خروجی: ${shiftedSamples.length} نمونه؛ نرخ نمونه‌برداری: ${audio.sampleRate}Hz؛ '
+        'زمان پردازش: ${pitchStopwatch.elapsedMicroseconds}µs؛ '
+        'RMS ورودی/خروجی: ${inputRms.toStringAsFixed(5)}/${outputRms.toStringAsFixed(5)}؛ $f0Result';
+    final diagnosticPrefs = await SharedPreferences.getInstance();
+    await diagnosticPrefs.setString(
+      _pitchDiagnosticPreferenceKey,
+      _lastPitchDiagnostic,
+    );
     await _player.stop();
     final completed = _player.onPlayerComplete.first.timeout(
       Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
     );
     await _player.play(BytesSource(wav));
     await completed;
+  }
+
+  double _rms(Float32List samples) {
+    if (samples.isEmpty) return 0;
+    var sum = 0.0;
+    for (final sample in samples) {
+      sum += sample * sample;
+    }
+    return math.sqrt(sum / samples.length);
+  }
+
+  /// Lightweight autocorrelation estimate over a short, decimated PCM window.
+  /// Returns null when the signal is too quiet or no plausible voiced period exists.
+  double? _estimateFundamentalHz(Float32List samples, int sampleRate) {
+    if (samples.length < 512 || sampleRate <= 0) return null;
+    const stride = 2;
+    const maxWindow = 4096;
+    final available = samples.length ~/ stride;
+    final count = math.min(available, maxWindow);
+    final start = math.max(0, (available - count) ~/ 2);
+    final signal = List<double>.generate(
+      count,
+      (i) => samples[(start + i) * stride].toDouble(),
+      growable: false,
+    );
+    final rms = _rms(Float32List.fromList(signal));
+    if (rms < 0.008) return null;
+    final effectiveRate = sampleRate / stride;
+    final minLag = math.max(2, (effectiveRate / 400).floor());
+    final maxLag = math.min(count ~/ 2, (effectiveRate / 70).ceil());
+    var bestLag = 0;
+    var bestCorrelation = 0.0;
+    for (var lag = minLag; lag <= maxLag; lag++) {
+      var cross = 0.0;
+      var leftEnergy = 0.0;
+      var rightEnergy = 0.0;
+      for (var i = 0; i < count - lag; i++) {
+        final a = signal[i];
+        final b = signal[i + lag];
+        cross += a * b;
+        leftEnergy += a * a;
+        rightEnergy += b * b;
+      }
+      final denominator = math.sqrt(leftEnergy * rightEnergy);
+      if (denominator <= 1e-12) continue;
+      final correlation = cross / denominator;
+      if (correlation > bestCorrelation) {
+        bestCorrelation = correlation;
+        bestLag = lag;
+      }
+    }
+    if (bestLag == 0 || bestCorrelation < 0.35) return null;
+    return effectiveRate / bestLag;
   }
 
   Uint8List _encodeWav(Float32List samples, int sampleRate) {
