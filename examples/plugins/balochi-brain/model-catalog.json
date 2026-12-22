@@ -1,0 +1,10 @@
+{
+"schemaVersion":1,
+"policy":{"offlineOnly":true,"downloadRequiresExplicitUserAction":true,"verifySha256BeforeLoad":true,"loadOneGenerativeModelAtATime":true,"neverTreatUnapprovedTeacherDataAsKnowledge":true},
+"models":[
+{"id":"qwen2.5-0.5b-instruct-q4km","role":"fallback-conversation","repository":"Qwen/Qwen2.5-0.5B-Instruct-GGUF","format":"GGUF","quantization":"Q4_K_M","approximateDownloadBytes":491000000,"license":"Apache-2.0","runtime":"llama.cpp.android","status":"candidate-not-device-tested","purpose":"General instruction following; Makrani quality is not guaranteed."},
+{"id":"balbert-278m","role":"balochi-language-analysis","repository":"shah-bakhsh/BalBERT","format":"safetensors","parameters":278295186,"license":"Apache-2.0","runtime":"onnx-or-mobile-transformer-required","status":"candidate-not-mobile-converted","purpose":"Balochi masked-language encoder; cannot generate conversational answers."},
+{"id":"gpt2-balochi-results","role":"experimental-balochi-generation","repository":"Soho77/gpt2-balochi-results","format":"safetensors","license":"MIT","runtime":"onnx-or-mobile-transformer-required","status":"experimental-do-not-trust","purpose":"Experimental text generator; dataset and intended use are undocumented."}
+],
+"notSelected":[{"id":"balochi-pos-tagger-v1","reason":"Published safetensors checkpoint is about 1.11 GB; defer pending mobile conversion and benchmarks."}]
+}
