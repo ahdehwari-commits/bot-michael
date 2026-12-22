@@ -616,6 +616,7 @@ class MichaelPluginPlatform {
   Future<String> executeCommand({
     required String pluginId,
     required String commandId,
+    String? voiceDiagnostic,
   }) async {
     _ensureInitialized();
     final plugin = _installed[pluginId];
@@ -626,7 +627,11 @@ class MichaelPluginPlatform {
       final runtime = await _runtimeFor(plugin);
       final result = runtime.invokeCommand(
         commandId,
-        const {'source': 'michael.voice', 'locale': 'fa-IR'},
+        <String, dynamic>{
+          'source': 'michael.voice',
+          'locale': 'fa-IR',
+          if (voiceDiagnostic != null) 'voiceDiagnostic': voiceDiagnostic,
+        },
         settings: await _pluginSettings(pluginId),
       );
       await _persistConversationResult(pluginId, result);
