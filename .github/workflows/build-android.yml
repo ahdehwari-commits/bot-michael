@@ -304,7 +304,6 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import json
-          import re
           from pathlib import Path
 
           metadata_path = Path(".flutter-plugins-dependencies")
@@ -324,11 +323,15 @@ jobs:
           android_dir = plugin_path / "android"
           if not android_dir.is_dir():
               raise SystemExit("Resolved file_picker Android implementation is missing.")
-          lock = Path("pubspec.lock").read_text()
-          match = re.search(r"(?ms)^file_picker:\\n(?:^[ \\t].*\\n)*?^[ \\t]+version: \"([^\"]+)\"", lock)
-          if not match or match.group(1) != "8.1.7":
-              actual = match.group(1) if match else "not resolved"
-              raise SystemExit(f"Unexpected file_picker dependency version: {actual}; expected pinned 8.1.7.")
+          lock_lines = Path("pubspec.lock").read_text().splitlines()
+          try:
+              package_index = lock_lines.index("file_picker:")
+              version_line = next(line for line in lock_lines[package_index + 1:] if line.startswith("    version: "))
+              resolved_version = version_line.split('"')[1]
+          except (ValueError, StopIteration, IndexError):
+              raise SystemExit("Could not resolve file_picker version from pubspec.lock.")
+          if resolved_version != "8.1.7":
+              raise SystemExit(f"Unexpected file_picker dependency version: {resolved_version}; expected pinned 8.1.7.")
           print(f"Verified Flutter-managed file_picker Android plugin: {plugin_path}")
           print("Flutter embedding auto-registration will be used; no duplicate manual plugin registration is injected.")
           PY
