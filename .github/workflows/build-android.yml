@@ -87,6 +87,38 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
 
+      - name: Ensure Android file picker registration
+        working-directory: mobile
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files = list(Path("android/app/src/main").rglob("MainActivity.kt"))
+          if len(files) != 1:
+              raise SystemExit("Expected exactly one generated MainActivity.kt")
+          p = files[0]
+          original = p.read_text()
+          package = next((line for line in original.splitlines() if line.startswith("package ")), None)
+          if not package:
+              raise SystemExit("MainActivity package missing")
+          p.write_text(package + """
+
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import com.mr.flutter.plugin.filepicker.FilePickerPlugin
+
+          class MainActivity : FlutterActivity() {
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  if (!flutterEngine.plugins.has(FilePickerPlugin::class.java)) {
+                      flutterEngine.plugins.add(FilePickerPlugin())
+                  }
+              }
+          }
+          """)
+          print("Ensured file picker registration in " + str(p))
+          PY
+
       - name: Add missing CameraX futures dependency
         working-directory: mobile
         shell: bash
