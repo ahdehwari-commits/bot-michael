@@ -918,7 +918,18 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
 
   Future<void> _openPluginSettings() async {
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => MichaelPluginSettingsPage(platform: _pluginPlatform),
+      builder: (_) => MichaelPluginSettingsPage(
+        platform: _pluginPlatform,
+        onSettingsChanged: (settings) async {
+          await _applyVoiceTonePluginSettings(settings);
+          if (!mounted) return;
+          setState(() {
+            _pluginSettingValues
+              ..clear()
+              ..addAll(settings);
+          });
+        },
+      ),
     ));
     if (!mounted) return;
     final settings = await _pluginPlatform.loadPluginSettings();
