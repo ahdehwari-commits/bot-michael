@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -9,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:piper_phonemize/piper_phonemize.dart' as piper;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'michael_pitch_shifter.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 class MichaelVoiceOption {
@@ -58,17 +59,28 @@ class MichaelPiperVoiceService {
   ];
 
   static const _preferenceKey = 'michael_local_persian_voice';
+  static const _speechRatePreferenceKey = 'michael_local_voice_speech_rate.v1';
   final AudioPlayer _player = AudioPlayer();
   String _selectedVoiceId = 'ganji';
   sherpa.OfflineTts? _tts;
   String? _loadedVoiceId;
   bool _phonemizerReady = false;
   int _pitchSemitones = 0;
+  double _speechRate = 0.95;
+
+  double get speechRate => _speechRate;
 
   int get pitchSemitones => _pitchSemitones;
 
   void setPitchSemitones(int semitones) {
     _pitchSemitones = semitones.clamp(-12, 12).toInt();
+  }
+
+  Future<void> setSpeechRate(double rate) async {
+    if (!rate.isFinite) throw ArgumentError.value(rate, 'rate');
+    _speechRate = rate.clamp(0.70, 1.30).toDouble();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble(_speechRatePreferenceKey, _speechRate);
   }
 
   String get selectedVoiceId => _selectedVoiceId;
@@ -79,6 +91,10 @@ class MichaelPiperVoiceService {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_preferenceKey);
     if (voices.any((v) => v.id == saved)) _selectedVoiceId = saved!;
+    final savedRate = prefs.getDouble(_speechRatePreferenceKey);
+    if (savedRate != null && savedRate.isFinite) {
+      _speechRate = savedRate.clamp(0.70, 1.30).toDouble();
+    }
   }
 
   MichaelVoiceOption voice(String id) =>
@@ -266,7 +282,7 @@ class MichaelPiperVoiceService {
       text: '',
       config: sherpa.OfflineTtsGenerationConfig(
         sid: 0,
-        speed: 0.95,
+        speed: _speechRate,
         phonemeCodepoints: phonemes,
       ),
     );
@@ -274,10 +290,11 @@ class MichaelPiperVoiceService {
       throw Exception('موتور صدای خالی تولید کرد.');
     }
 
-    final wav = _encodeWav(audio.samples, audio.sampleRate);
+    // Shift the synthesized PCM before playback. Unlike playbackRate, this
+    // changes pitch while preserving the speech duration and speaking rate.
+    final shiftedSamples = MichaelPitchShifter.process(audio.samples, _pitchSemitones);
+    final wav = _encodeWav(shiftedSamples, audio.sampleRate);
     await _player.stop();
-    final rate = math.pow(2, _pitchSemitones / 12).toDouble();
-    await _player.setPlaybackRate(rate.clamp(0.5, 2.0).toDouble());
     final completed = _player.onPlayerComplete.first.timeout(
       Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
     );
