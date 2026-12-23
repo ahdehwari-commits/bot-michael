@@ -251,6 +251,12 @@ class MichaelDevelopmentBundleInstaller {
     await root.create(recursive: true);
     final preferences = await SharedPreferences.getInstance();
     final snapshots = <String, String?>{};
+    final publisherTrustKey = 'michael.native.publisher.${bundle.publisherId}.${bundle.publisherKeyId}';
+    final normalizedPublisherKey = base64.encode(pending.key);
+    final previousPublisherKey = preferences.getString(publisherTrustKey);
+    if (previousPublisherKey != null && previousPublisherKey != normalizedPublisherKey) {
+      throw const FormatException('کلید ناشر با کلید قبلاً مورد اعتماد یکسان نیست؛ بسته رد شد.');
+    }
     final newPaths = <String, String>{};
     final activated = <String>[];
 
@@ -258,6 +264,14 @@ class MichaelDevelopmentBundleInstaller {
       for (final module in bundle.modules) {
         final key = '$_activePrefix${module.id}';
         snapshots[module.id] = preferences.getString(key);
+        final previousModule = snapshots[module.id];
+        if (previousModule != null) {
+          final oldMetadata = jsonDecode(previousModule) as Map<String, dynamic>;
+          final oldVersion = oldMetadata['version'] as String?;
+          if (oldVersion != null && _compareVersions(module.version, oldVersion) <= 0) {
+            throw FormatException('نسخه ماژول ${module.id} باید از نسخه نصب‌شده بالاتر باشد.');
+          }
+        }
         final destination = Directory(
           '${root.path}/${module.id}/${module.version}',
         );
@@ -302,6 +316,8 @@ class MichaelDevelopmentBundleInstaller {
         final saved = await preferences.setString(key, jsonEncode(metadata));
         if (!saved) throw StateError('ذخیره وضعیت فعال ماژول ناموفق بود.');
       }
+      final trustSaved = await preferences.setString(publisherTrustKey, normalizedPublisherKey);
+      if (!trustSaved) throw StateError('ذخیره کلید مورد اعتماد ناشر ناموفق بود.');
       _initialized = true;
       return bundle;
     } catch (_) {
@@ -329,6 +345,11 @@ class MichaelDevelopmentBundleInstaller {
         } else {
           await preferences.remove('$_activePrefix${module.id}');
         }
+      }
+      if (previousPublisherKey == null) {
+        await preferences.remove(publisherTrustKey);
+      } else {
+        await preferences.setString(publisherTrustKey, previousPublisherKey);
       }
       for (final path in newPaths.values) {
         final directory = Directory(File(path).parent.path);
