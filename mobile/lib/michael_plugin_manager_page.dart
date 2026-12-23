@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MissingPluginException;
 
 import 'plugins/michael_plugin_manifest.dart';
-import 'plugins/michael_development_bundle_installer.dart';
 import 'plugins/michael_plugin_platform.dart';
 
 class MichaelPluginManagerPage extends StatefulWidget {
@@ -21,9 +20,6 @@ class MichaelPluginManagerPage extends StatefulWidget {
 
 class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
   final TextEditingController _publicKey = TextEditingController();
-  final MichaelDevelopmentBundleInstaller _developmentInstaller = MichaelDevelopmentBundleInstaller();
-  Uint8List? _developmentBundleBytes;
-  String? _developmentBundleName;
   Uint8List? _packageBytes;
   String? _packageName;
   String? _keyFileName;
@@ -86,82 +82,6 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
       'فرمان‌های افزونه:\n${commands.isEmpty ? 'ندارد' : commands}',
       'توجه: اعلام مجوز به معنی اعطای دسترسی نیست؛ دسترسی واقعی سخت‌افزار هنگام استفاده و با تأیید جداگانه درخواست می‌شود.',
     ].join('\n');
-  }
-
-  Future<void> _pickDevelopmentBundle() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
-      if (result == null || result.files.isEmpty) return;
-      final file = result.files.single;
-      if (!file.name.toLowerCase().endsWith('.mdev')) {
-        throw const FormatException('فقط بسته توسعه با پسوند .mdev پذیرفته می‌شود.');
-      }
-      final bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) {
-        throw const FormatException('خواندن بسته توسعه ناموفق بود.');
-      }
-      if (!mounted) return;
-      setState(() {
-        _developmentBundleBytes = bytes;
-        _developmentBundleName = file.name;
-        _status = 'بسته توسعه انتخاب شد. اثر انگشت کلید ناشر را با منبع مستقل تطبیق بده و سپس نصب کن.';
-      });
-    } on MissingPluginException catch (error) {
-      if (mounted) setState(() => _status = 'انتخابگر فایل اندروید فعال نیست. $error');
-    } catch (error) {
-      if (mounted) setState(() => _status = 'خواندن بسته توسعه ناموفق بود: $error');
-    }
-  }
-
-  Future<void> _installDevelopmentBundle() async {
-    final bytes = _developmentBundleBytes;
-    final key = _publicKey.text.trim();
-    if (_busy || bytes == null) return;
-    if (key.isEmpty) {
-      setState(() => _status = 'برای نصب بسته توسعه، کلید عمومی ناشر لازم است.');
-      return;
-    }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('تأیید نصب ماژول بومی'),
-        content: const Text(
-          'ماژول بومی کد اجرایی است و با سطح دسترسی خود برنامه مایکل اجرا می‌شود. '
-          'فقط در صورتی نصب کن که ناشر و اثر انگشت کلید عمومی را از منبع مستقل تأیید کرده باشی. '
-          'بسته نامعتبر یا ناسازگار پیش از فعال‌سازی رد می‌شود.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('انصراف'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('تأیید و نصب'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() {
-      _busy = true;
-      _status = 'در حال بررسی امضا، checksum، سازگاری و نصب تراکنشی ماژول‌ها...';
-    });
-    try {
-      final bundle = await _developmentInstaller.install(bytes, publicKey: key);
-      if (!mounted) return;
-      setState(() {
-        _developmentBundleBytes = null;
-        _developmentBundleName = null;
-        _status = 'بسته توسعه ' + bundle.id + ' نسخه ' + bundle.version +
-            ' با موفقیت فعال شد؛ ' + bundle.modules.length.toString() +
-            ' ماژول بومی ثبت شد. نسخه‌های قبلی برای بازیابی نگهداری شدند.';
-      });
-    } catch (error) {
-      if (mounted) setState(() => _status = 'نصب بسته توسعه ناموفق بود و بازیابی نسخه قبلی تلاش شد: $error');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _pickPackage() async {
@@ -325,12 +245,6 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
-                        onPressed: _busy ? null : _pickDevelopmentBundle,
-                        icon: const Icon(Icons.extension),
-                        label: Text(_developmentBundleName ?? 'انتخاب بسته توسعه بومی .mdev'),
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
                         onPressed: _busy ? null : _pickPublicKeyFile,
                         icon: const Icon(Icons.key),
                         label: Text(_keyFileName ?? 'انتخاب فایل کلید عمومی .hex'),
@@ -367,12 +281,6 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
                         onPressed: _busy || _packageBytes == null ? null : _install,
                         icon: const Icon(Icons.verified_user),
                         label: const Text('بررسی امضا و نصب / به‌روزرسانی'),
-                      ),
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        onPressed: _busy || _developmentBundleBytes == null ? null : _installDevelopmentBundle,
-                        icon: const Icon(Icons.memory),
-                        label: const Text('تأیید ناشر و نصب بسته توسعه'),
                       ),
                       const SizedBox(height: 8),
                       SelectableText(_status, style: const TextStyle(fontSize: 12)),
