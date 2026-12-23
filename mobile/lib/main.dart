@@ -20,8 +20,6 @@ import 'michael_ble_control_panel.dart';
 import 'michael_vision_page.dart';
 import 'michael_robot_skills_page.dart';
 import 'plugins/michael_plugin_platform.dart';
-import 'plugins/michael_development_bundle_installer.dart';
-import 'plugins/michael_native_module_hardware_adapter.dart';
 import 'plugins/michael_model_selector_panel.dart';
 import 'plugins/michael_plugin_home_card.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
@@ -89,7 +87,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   final MichaelVoiceService _voice = MichaelVoiceService();
   final MichaelContinuousVoiceService _continuousVoice = MichaelContinuousVoiceService();
   final MichaelAiClient _ai = MichaelAiClient();
-  final MichaelDevelopmentBundleInstaller _developmentBundleInstaller = MichaelDevelopmentBundleInstaller();
   MichaelPersonalityProfile _personalityProfile = const MichaelPersonalityProfile();
   MichaelPersonalityEngine get _personality => MichaelPersonalityEngine(profile: _personalityProfile);
   final MichaelMemoryService _memory = MichaelMemoryService();
@@ -112,7 +109,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
         MichaelAndroidMicrophonePluginAdapter(),
         MichaelAndroidMotionSensorPluginAdapter(),
         MichaelAndroidBlePluginAdapter(_bleTransport),
-        MichaelNativeModuleHardwareAdapter(_developmentBundleInstaller.nativeModuleHost),
       ],
       requestConsent: _requestPluginHardwareConsent,
     ),
@@ -458,7 +454,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       // Wait until Ganji/Sherpa has loaded its saved preferences. Applying the
       // plugin settings afterwards makes them the effective runtime values.
       await _voiceInitialization;
-      await _developmentBundleInstaller.initialize();
       await _pluginPlatform.initialize();
       final settings = await _pluginPlatform.loadPluginSettings();
       await _applyVoiceTonePluginSettings(settings);
