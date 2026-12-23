@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' show Size;
+import 'dart:ui' show Offset, Size;
 
 import 'package:camera/camera.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -11,6 +11,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_mlkit_commons/google_mlkit_commons.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
+import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -320,7 +321,7 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
   @override
   bool supportsOperation(String capabilityId, String operation) =>
       capabilityId == 'camera.capture' &&
-      const {'capture', 'analyzeObjects', 'analyzeFaces', 'trackObjects', 'trackFaces'}.contains(operation);
+      const {'capture', 'analyzeObjects', 'analyzeFaces', 'trackObjects', 'trackFaces', 'trackPeople'}.contains(operation);
 
   @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
@@ -394,6 +395,13 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       }
       if (operation == 'trackFaces') {
         return await _trackFaces(
+          controller: controller,
+          camera: camera,
+          arguments: arguments,
+        );
+      }
+      if (operation == 'trackPeople') {
+        return await _trackPeople(
           controller: controller,
           camera: camera,
           arguments: arguments,
@@ -651,6 +659,145 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       'frameCount': frames.length,
       'durationMs': durationMs,
       'trackingIdsAvailable': true,
+      'frames': frames,
+    };
+  }
+
+  Future<Map<String, dynamic>> _trackPeople({
+    required CameraController controller,
+    required CameraDescription camera,
+    required Map<String, dynamic> arguments,
+  }) async {
+    final requestedFrames = arguments['maxFrames'];
+    final maxFrames = requestedFrames is int
+        ? requestedFrames.clamp(1, 24).toInt()
+        : 12;
+    final requestedDuration = arguments['durationMs'];
+    final durationMs = requestedDuration is int
+        ? requestedDuration.clamp(500, 4000).toInt()
+        : 2200;
+    final detector = PoseDetector(
+      options: PoseDetectorOptions(
+        mode: PoseDetectionMode.stream,
+        model: PoseDetectionModel.base,
+      ),
+    );
+    final frames = <Map<String, dynamic>>[];
+    final previousCenters = <int, Offset>{};
+    var nextTrackingId = 1;
+    final completed = Completer<void>();
+    var processingFrame = false;
+    Object? lastFrameError;
+    Timer? timeout;
+
+    try {
+      await controller.startImageStream((CameraImage image) async {
+        if (processingFrame || completed.isCompleted) return;
+        processingFrame = true;
+        try {
+          final input = _cameraImageToInputImage(image, camera);
+          if (input == null) return;
+          final poses = await detector.processImage(input);
+          final currentCenters = <int, Offset>{};
+          final usedTrackingIds = <int>{};
+          final people = <Map<String, dynamic>>[];
+          final maxDistance = math.sqrt(
+                image.width * image.width + image.height * image.height,
+              ) *
+              0.24;
+
+          for (final pose in poses) {
+            final visible = pose.landmarks.values
+                .where((landmark) => landmark.likelihood >= 0.35)
+                .toList(growable: false);
+            if (visible.isEmpty) continue;
+            final xs = visible.map((landmark) => landmark.x);
+            final ys = visible.map((landmark) => landmark.y);
+            final left = xs.reduce(math.min);
+            final right = xs.reduce(math.max);
+            final top = ys.reduce(math.min);
+            final bottom = ys.reduce(math.max);
+            final center = Offset((left + right) / 2, (top + bottom) / 2);
+
+            int? trackingId;
+            var bestDistance = maxDistance;
+            for (final entry in previousCenters.entries) {
+              if (usedTrackingIds.contains(entry.key)) continue;
+              final distance = (entry.value - center).distance;
+              if (distance < bestDistance) {
+                bestDistance = distance;
+                trackingId = entry.key;
+              }
+            }
+            trackingId ??= nextTrackingId++;
+            usedTrackingIds.add(trackingId);
+            currentCenters[trackingId] = center;
+
+            people.add(<String, dynamic>{
+              'trackingId': trackingId,
+              'bounds': <String, double>{
+                'left': left,
+                'top': top,
+                'right': right,
+                'bottom': bottom,
+              },
+              'landmarks': visible.map((landmark) => <String, dynamic>{
+                'type': landmark.type.name,
+                'x': landmark.x,
+                'y': landmark.y,
+                'z': landmark.z,
+                'likelihood': landmark.likelihood,
+              }).toList(growable: false),
+            });
+          }
+          previousCenters
+            ..clear()
+            ..addAll(currentCenters);
+          frames.add(<String, dynamic>{
+            'index': frames.length,
+            'people': people,
+          });
+          if (frames.length >= maxFrames && !completed.isCompleted) {
+            completed.complete();
+          }
+        } catch (error) {
+          lastFrameError = error;
+        } finally {
+          processingFrame = false;
+        }
+      });
+      timeout = Timer(Duration(milliseconds: durationMs), () {
+        if (!completed.isCompleted) completed.complete();
+      });
+      await completed.future;
+    } finally {
+      timeout?.cancel();
+      if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+      final drainDeadline = DateTime.now().add(const Duration(milliseconds: 600));
+      while (processingFrame && DateTime.now().isBefore(drainDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await detector.close();
+    }
+
+    if (frames.isEmpty && lastFrameError != null) {
+      throw StateError('ML Kit could not process person frames: ${lastFrameError.runtimeType}');
+    }
+    return <String, dynamic>{
+      'analysis': 'person-pose-tracking-stream',
+      'mode': 'stream',
+      'frameCount': frames.length,
+      'durationMs': durationMs,
+      'personCount': frames.fold<int>(
+        0,
+        (maximum, frame) => math.max(
+          maximum,
+          (frame['people'] as List<dynamic>).length,
+        ),
+      ),
+      'trackingIdsAreHostEstimates': true,
       'frames': frames,
     };
   }
