@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -317,7 +318,7 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
   @override
   bool supportsOperation(String capabilityId, String operation) =>
       capabilityId == 'camera.capture' &&
-      const {'capture', 'analyzeObjects', 'analyzeFaces'}.contains(operation);
+      const {'capture', 'analyzeObjects', 'analyzeFaces', 'trackObjects'}.contains(operation);
 
   @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
@@ -359,7 +360,7 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
     required Map<String, dynamic> arguments,
   }) async {
     if (capabilityId != 'camera.capture' ||
-        !const {'capture', 'analyzeObjects', 'analyzeFaces'}.contains(operation)) {
+        !const {'capture', 'analyzeObjects', 'analyzeFaces', 'trackObjects'}.contains(operation)) {
       throw UnsupportedError('Unsupported camera operation.');
     }
     final cameras = await availableCameras();
@@ -382,6 +383,13 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
     _active[pluginId] = controller;
     try {
       await controller.initialize();
+      if (operation == 'trackObjects') {
+        return await _trackObjects(
+          controller: controller,
+          camera: camera,
+          arguments: arguments,
+        );
+      }
       final photo = await controller.takePicture();
       try {
         if (operation == 'analyzeObjects') {
@@ -465,10 +473,145 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
     }
   }
 
+  Future<Map<String, dynamic>> _trackObjects({
+    required CameraController controller,
+    required CameraDescription camera,
+    required Map<String, dynamic> arguments,
+  }) async {
+    final requestedFrames = arguments['maxFrames'];
+    final maxFrames = requestedFrames is int
+        ? requestedFrames.clamp(1, 24).toInt()
+        : 12;
+    final requestedDuration = arguments['durationMs'];
+    final durationMs = requestedDuration is int
+        ? requestedDuration.clamp(500, 4000).toInt()
+        : 2200;
+    final detector = ObjectDetector(
+      options: ObjectDetectorOptions(
+        mode: DetectionMode.stream,
+        classifyObjects: true,
+        multipleObjects: true,
+      ),
+    );
+    final frames = <Map<String, dynamic>>[];
+    final completed = Completer<void>();
+    var processingFrame = false;
+    Object? lastFrameError;
+    Timer? timeout;
+
+    try {
+      await controller.startImageStream((CameraImage image) async {
+        if (processingFrame || completed.isCompleted) return;
+        processingFrame = true;
+        try {
+          final input = _cameraImageToInputImage(image, camera);
+          if (input == null) return;
+          final objects = await detector.processImage(input);
+          frames.add(<String, dynamic>{
+            'index': frames.length,
+            'objects': objects.map((object) => <String, dynamic>{
+              'trackingId': object.trackingId,
+              'bounds': <String, double>{
+                'left': object.boundingBox.left,
+                'top': object.boundingBox.top,
+                'right': object.boundingBox.right,
+                'bottom': object.boundingBox.bottom,
+              },
+              'labels': object.labels.map((label) => <String, dynamic>{
+                'text': label.text,
+                'confidence': label.confidence,
+              }).toList(growable: false),
+            }).toList(growable: false),
+          });
+          if (frames.length >= maxFrames && !completed.isCompleted) {
+            completed.complete();
+          }
+        } catch (error) {
+          lastFrameError = error;
+        } finally {
+          processingFrame = false;
+        }
+      });
+      timeout = Timer(Duration(milliseconds: durationMs), () {
+        if (!completed.isCompleted) completed.complete();
+      });
+      await completed.future;
+    } finally {
+      timeout?.cancel();
+      if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+      await detector.close();
+    }
+
+    if (frames.isEmpty && lastFrameError != null) {
+      throw StateError('ML Kit could not process camera frames: ${lastFrameError.runtimeType}');
+    }
+    return <String, dynamic>{
+      'analysis': 'object-tracking-stream',
+      'mode': 'stream',
+      'frameCount': frames.length,
+      'durationMs': durationMs,
+      'trackingIdsAvailable': true,
+      'frames': frames,
+    };
+  }
+
+  InputImage? _cameraImageToInputImage(
+    CameraImage image,
+    CameraDescription camera,
+  ) {
+    if (image.planes.length != 3 || image.width <= 0 || image.height <= 0) {
+      return null;
+    }
+    final width = image.width;
+    final height = image.height;
+    final yPlane = image.planes[0];
+    final uPlane = image.planes[1];
+    final vPlane = image.planes[2];
+    final nv21 = Uint8List(width * height + (width * height ~/ 2));
+
+    var outputIndex = 0;
+    for (var row = 0; row < height; row++) {
+      final rowStart = row * yPlane.bytesPerRow;
+      for (var col = 0; col < width; col++) {
+        nv21[outputIndex++] =
+            yPlane.bytes[rowStart + col * yPlane.bytesPerPixel!];
+      }
+    }
+    for (var row = 0; row < height ~/ 2; row++) {
+      final uRowStart = row * uPlane.bytesPerRow;
+      final vRowStart = row * vPlane.bytesPerRow;
+      for (var col = 0; col < width ~/ 2; col++) {
+        final uIndex = uRowStart + col * uPlane.bytesPerPixel!;
+        final vIndex = vRowStart + col * vPlane.bytesPerPixel!;
+        nv21[outputIndex++] = vPlane.bytes[vIndex];
+        nv21[outputIndex++] = uPlane.bytes[uIndex];
+      }
+    }
+
+    final rotation = InputImageRotationValue.fromRawValue(camera.sensorOrientation);
+    if (rotation == null) return null;
+    return InputImage.fromBytes(
+      bytes: nv21,
+      metadata: InputImageMetadata(
+        size: Size(width.toDouble(), height.toDouble()),
+        rotation: rotation,
+        format: InputImageFormat.nv21,
+        bytesPerRow: width,
+      ),
+    );
+  }
+
   @override
   Future<void> releasePluginResources(String pluginId) async {
     final controller = _active.remove(pluginId);
-    if (controller != null) await controller.dispose();
+    if (controller != null) {
+      if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+      await controller.dispose();
+    }
   }
 }
 
