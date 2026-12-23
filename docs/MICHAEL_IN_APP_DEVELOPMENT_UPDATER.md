@@ -23,7 +23,7 @@ A single offline bundle can contain:
 - optional model/voice/assets as separately hashed payloads;
 - a signed bundle manifest declaring component IDs, versions, SHA-256 hashes, required host API, required capabilities and migration/rollback policy.
 
-The outer signature authenticates the bundle; each plugin keeps its own publisher signature. No network is required: the user can import the bundle from local storage.
+The outer signature authenticates the bundle; each plugin keeps its own publisher signature. No network is required: the user can import the bundle from local storage. The first implemented `.mdev` schema currently installs native DEX modules only; bundling `.mplugin` packages, model assets and host APK payloads is a later extension.
 
 ## Native extension runtime
 The Android host must ship a small native module loader in its initial stable APK. It may load signed DEX modules from app-private storage through a dedicated class loader. Modules must:
@@ -53,13 +53,13 @@ When an unavoidable host change is required, the same in-app updater can verify 
 9. Never delete the last known-good version during activation.
 
 ## Implementation blocker discovered in this branch
-The repository currently has only `mobile/android/app/src/main/AndroidManifest.xml` under the Android app directory. It does not contain the Android Gradle project files or a Kotlin/Java `MainActivity` in the checked branch. Therefore a native DEX loader and PackageInstaller bridge cannot yet be integrated or compiled safely here. The first implementation task is to restore/generate the complete Flutter Android host scaffold and verify its application ID, signing configuration, min/target SDK and current A55 build baseline. Do not fabricate a successful APK or claim device compatibility before that.
+The repository intentionally generates the Flutter Android Gradle scaffold during CI with `flutter create`; those generated Gradle files are not checked in. This branch now contains a custom `MainActivity.kt` source copied into that generated scaffold by the Android build workflow, a Dart native-module bridge, a signed `.mdev` verifier/installer, startup restoration and a plugin hardware adapter using the explicit `native.module.invoke` permission and per-module plugin allowlists. This code has been committed but is not yet build- or device-verified. The Android PackageInstaller fallback for signed in-place APK updates is still a separate pending task. Verify the generated application ID, signing configuration, min/target SDK, Kotlin compilation and current A55 baseline before calling this production-ready.
 
 ## Delivery sequence
-1. Restore and verify Android host scaffold and baseline build.
-2. Add versioned native-module contract and signed DEX loader in the host.
-3. Add `.mdev` parser, trust verification, staging, transaction, health check and rollback.
-4. Add in-app package manager UI for `.mplugin` and `.mdev`.
+1. Build the new generated Android host scaffold with the custom `MainActivity.kt`; verify Kotlin compilation and the previous A55 baseline.
+2. Test the versioned native-module contract, module-to-plugin allowlists and permission/consent path.
+3. Test `.mdev` signature verification, publisher key pinning, staging, transactional activation, startup restore and rollback.
+4. Add `.mplugin` payloads and model/voice assets to `.mdev` bundles.
 5. Add PackageInstaller fallback for signed in-place APK updates.
 6. Add tests for invalid signatures, tampering, downgrade, incompatible API, partial failure, rollback and data preservation.
 7. Test on the Samsung A55 before treating the updater as production-ready.
