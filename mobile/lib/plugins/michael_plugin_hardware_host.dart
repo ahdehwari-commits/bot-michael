@@ -713,10 +713,10 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
             if (visible.isEmpty) continue;
             final xs = visible.map((landmark) => landmark.x);
             final ys = visible.map((landmark) => landmark.y);
-            final left = xs.reduce(math.min);
-            final right = xs.reduce(math.max);
-            final top = ys.reduce(math.min);
-            final bottom = ys.reduce(math.max);
+            final left = xs.reduce((a, b) => a < b ? a : b);
+            final right = xs.reduce((a, b) => a > b ? a : b);
+            final top = ys.reduce((a, b) => a < b ? a : b);
+            final bottom = ys.reduce((a, b) => a > b ? a : b);
             final center = Offset((left + right) / 2, (top + bottom) / 2);
 
             int? trackingId;
@@ -795,7 +795,7 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
         (maximum, frame) => math.max(
           maximum,
           (frame['people'] as List<dynamic>).length,
-        ),
+        ).toInt(),
       ),
       'trackingIdsAreHostEstimates': true,
       'frames': frames,
