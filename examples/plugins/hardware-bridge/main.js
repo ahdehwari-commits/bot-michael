@@ -47,6 +47,17 @@ globalThis.MichaelPlugin = Object.freeze({
         return { hardwareRequests: [
           hardwareRequest("ui.aura.overlay", "show")
         ] };
+      case "robot.follow.start":
+        return { hardwareRequests: [
+          hardwareRequest("bluetooth.connect", "connect"),
+          hardwareRequest("camera.capture", "trackPeople", {
+            lens: "back", maxFrames: 12, durationMs: 2400
+          })
+        ] };
+      case "robot.follow.stop":
+        return { hardwareRequests: [
+          hardwareRequest("robot.motion.request", "stop")
+        ] };
       case "robot.drive.forward":
         return { hardwareRequests: [
           hardwareRequest("robot.motion.request", "drive", { left: 20, right: 20 })
@@ -65,71 +76,83 @@ globalThis.MichaelPlugin = Object.freeze({
     if (!Array.isArray(results) || results.length === 0) {
       return { message: "میزبان نتیجه‌ای از سخت‌افزار برنگرداند." };
     }
-    const lines = results.map(result => {
-      if (!result || result.ok !== true) {
-        return "یک درخواست سخت‌افزاری انجام نشد: " +
-          (result?.message || result?.error || "خطای نامشخص");
-      }
-      const data = result.data || {};
-      if (result.capability === "bluetooth.connect") {
-        return data.available
-          ? "تله‌متری ربات دریافت شد؛ وضعیت اتصال و ایمنی بررسی شد."
-          : "تله‌متری ربات هنوز در دسترس نیست.";
-      }
-      if (result.capability === "camera.capture" && data.analysis === "custom-scene-label-stream") {
-        const labels = new Map();
-        for (const frame of (data.frames || [])) {
-          for (const item of (frame.labels || [])) {
-            labels.set(item.label, Math.max(labels.get(item.label) || 0, item.confidence || 0));
-          }
-        }
-        return "طبقه‌بندی صحنه محلی انجام شد؛ برچسب‌ها: " +
-          (Array.from(labels.entries()).map(([label, score]) =>
-            label + " (" + Math.round(score * 100) + "%)").join("، ") || "هیچ برچسبی") +
-          "؛ این خروجی کادر مکانی ندارد.";
-      }
-      if (result.capability === "camera.capture" && data.analysis === "custom-scene-object-tracking-stream") {
-        const labels = new Set();
-        for (const frame of (data.frames || [])) {
-          for (const object of (frame.objects || [])) {
-            for (const label of (object.labels || [])) labels.add(label.text);
-          }
-        }
-        return "مدل محلی صحنه " + data.frameCount +
-          " فریم را تحلیل کرد؛ برچسب‌های دیده‌شده: " +
-          (Array.from(labels).join("، ") || "هیچ برچسبی") + ".";
-      }
-      if (result.capability === "camera.capture" && data.analysis === "person-pose-tracking-stream") {
-        const ids = new Set();
-        for (const frame of (data.frames || [])) {
-          for (const person of (frame.people || [])) {
-            if (person.trackingId !== null && person.trackingId !== undefined) ids.add(person.trackingId);
-          }
-        }
-        return "ردیابی بدن افراد تمام شد؛ " + data.frameCount +
-          " فریم تحلیل شد، حداکثر " + data.personCount + " نفر دیده شدند و " + ids.size + " شناسه رهگیری تقریبی ساخته شد.";
-      }
-      if (result.capability === "camera.capture") {
-        return "عکس واقعی با موفقیت ثبت شد (" + data.bytes + " بایت).";
-      }
-      if (result.capability === "ui.aura.overlay") {
-        return data.accepted ? "نمایش آورا در میزبان مایکل فعال شد." : "نمایش آورا فعال نشد.";
-      }
-      if (result.capability === "sensors.gyroscope" ||
-          result.capability === "sensors.accelerometer") {
-        return "از حسگر " + result.capability + " تعداد " +
-          data.sampleCount + " نمونه دریافت شد.";
-      }
-      if (result.capability === "microphone.capture") {
-        return "قطعه صوتی کوتاه ثبت شد (" + data.durationMs + " میلی‌ثانیه).";
-      }
-      if (result.capability === "robot.motion.request") {
-        return data.accepted
-          ? "درخواست حرکت به کنترلر ارسال شد؛ کنترل‌های ایمنی میزبان و Firmware اعمال شدند."
-          : "کنترلر درخواست حرکت را تأیید نکرد.";
-      }
-      return "عملیات سخت‌افزاری انجام شد.";
+
+    if (input?.context?.stage === "motion") {
+      const accepted = results.some(result =>
+        result?.ok === true && result.data?.accepted === true
+      );
+      return { message: accepted
+        ? "اصلاح حرکتی محدود اجرا شد؛ برای ادامه، فرمان دنبال کردن را تکرار کن."
+        : "فرمان حرکت اجرا نشد؛ وضعیت اتصال و ایمنی ربات را بررسی کن."
+      };
+    }
+
+    const cameraResult = results.find(result =>
+      result?.capability === "camera.capture" &&
+      result?.data?.analysis === "person-pose-tracking-stream"
+    );
+    if (!cameraResult || cameraResult.ok !== true) {
+      return {
+        hardwareRequests: [
+          hardwareRequest("robot.motion.request", "stop")
+        ],
+        message: "داده معتبر دوربین دریافت نشد؛ درخواست توقف ارسال می‌شود."
+      };
+    }
+
+    const frames = cameraResult.data.frames || [];
+    const latest = frames.length ? frames[frames.length - 1] : null;
+    const people = latest?.people || [];
+    if (!people.length) {
+      return {
+        hardwareRequests: [
+          hardwareRequest("robot.motion.request", "stop")
+        ],
+        message: "فردی در آخرین فریم دیده نشد؛ ربات باید متوقف شود."
+      };
+    }
+
+    // Follow the largest visible person box; keep steering slow and bounded.
+    const target = people.reduce((best, person) => {
+      const box = person.bounds || {};
+      const area = Math.max(0, (box.right - box.left)) *
+        Math.max(0, (box.bottom - box.top));
+      const bestBox = best.bounds || {};
+      const bestArea = Math.max(0, (bestBox.right - bestBox.left)) *
+        Math.max(0, (bestBox.bottom - bestBox.top));
+      return area > bestArea ? person : best;
     });
-    return { message: lines.join("\n") };
+    const width = latest.imageWidth || 1;
+    const height = latest.imageHeight || 1;
+    const box = target.bounds || {};
+    const centerX = ((box.left || 0) + (box.right || 0)) / 2 / width;
+    const bodyRatio = Math.max(0, (box.bottom || 0) - (box.top || 0)) / height;
+
+    if (bodyRatio > 0.68) {
+      return {
+        hardwareRequests: [
+          hardwareRequest("robot.motion.request", "stop")
+        ],
+        message: "فرد بیش از حد به دوربین نزدیک است؛ فرمان توقف صادر می‌شود."
+      };
+    }
+
+    const speed = bodyRatio < 0.18 ? 14 : 9;
+    let left = speed;
+    let right = speed;
+    if (centerX < 0.40) {
+      left = Math.max(4, speed - 4);
+      right = speed;
+    } else if (centerX > 0.60) {
+      left = speed;
+      right = Math.max(4, speed - 4);
+    }
+
+    return {
+      hardwareRequests: [
+        hardwareRequest("robot.motion.request", "drive", { left, right })
+      ],
+      message: "فرد شناسایی شد؛ یک اصلاح حرکتی آهسته و محدود محاسبه شد."
+    };
   }
 });
