@@ -370,7 +370,59 @@ class MichaelDevelopmentBundleInstaller {
     }
   }
 
-  static const _validId = r'^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+){1,}$';
+  static final RegExp _validId = RegExp(r'^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+){1,}
+  static final RegExp _semver = RegExp(r'^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$');
+
+  String _requiredString(Map<String, dynamic> json, String key) {
+    final value = json[key];
+    if (value is! String || value.trim().isEmpty || value.length > 256) {
+      throw FormatException('فیلد $key در manifest معتبر نیست.');
+    }
+    return value.trim();
+  }
+
+  String _safePath(String input) {
+    final path = input.replaceAll('\\', '/').replaceFirst(RegExp(r'/+$'), '');
+    if (path.isEmpty || path.startsWith('/') || path.contains(':') ||
+        path.split('/').any((part) => part.isEmpty || part == '.' || part == '..')) {
+      throw FormatException('مسیر ناامن در بسته توسعه: $input');
+    }
+    return path;
+  }
+
+  Uint8List _decodePublicKey(String value) {
+    final normalized = value.trim().replaceAll(RegExp(r'\s+'), '');
+    final bytes = RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(normalized)
+        ? Uint8List.fromList(List.generate(32, (i) =>
+            int.parse(normalized.substring(i * 2, i * 2 + 2), radix: 16)))
+        : Uint8List.fromList(base64.decode(normalized));
+    if (bytes.length != 32) {
+      throw const FormatException('کلید عمومی Ed25519 باید ۳۲ بایت باشد.');
+    }
+    return bytes;
+  }
+
+  int _compareVersions(String a, String b) {
+    final aa = a.split(RegExp(r'[-+]')).first.split('.').map((x) => int.parse(x)).toList();
+    final bb = b.split(RegExp(r'[-+]')).first.split('.').map((x) => int.parse(x)).toList();
+    for (var i = 0; i < 3; i++) {
+      if (aa[i] != bb[i]) return aa[i].compareTo(bb[i]);
+    }
+    return 0;
+  }
+}
+
+class _PendingVerification {
+  const _PendingVerification({
+    required this.payload,
+    required this.signature,
+    required this.key,
+  });
+  final Uint8List payload;
+  final Uint8List signature;
+  final Uint8List key;
+}
+);
   static final RegExp _semver = RegExp(r'^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$');
 
   String _requiredString(Map<String, dynamic> json, String key) {
