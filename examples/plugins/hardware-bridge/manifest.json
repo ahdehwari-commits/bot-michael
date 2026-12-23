@@ -3,23 +3,37 @@
   "id": "org.michael.plugins.hardwarebridge",
   "name": "پل سخت‌افزار مایکل",
   "version": "0.1.0",
-  "publisher": {"id": "org.michael.examples", "keyId": "hardware-bridge-dev-2026"},
-  "host": {"minVersion": "0.3.0"},
-  "api": {"min": "1.0.0"},
+  "publisher": {
+    "id": "org.michael.examples",
+    "keyId": "hardware-bridge-dev-2026"
+  },
+  "host": {
+    "minVersion": "0.3.0"
+  },
+  "api": {
+    "min": "1.3.0"
+  },
   "entrypoint": "main.js",
   "permissions": [
     "voice.registerCommand",
     "camera.frames.read",
-    "microphone.audio.capture",
     "sensors.motion.read",
     "bluetooth.scan",
     "bluetooth.connect",
-    "robot.intent.request"
+    "microphone.audio.read",
+    "robot.motion.request",
+    "speaker.playback"
   ],
   "platforms": {
-    "android": {"support": "full"},
-    "web": {"support": "unsupported"},
-    "ios": {"support": "unsupported"}
+    "android": {
+      "support": "full"
+    },
+    "web": {
+      "support": "unsupported"
+    },
+    "ios": {
+      "support": "unsupported"
+    }
   },
   "hardware": {
     "required": [],
@@ -30,7 +44,9 @@
       "sensors.accelerometer",
       "bluetooth.scan",
       "bluetooth.connect",
-      "robot.motion.request"
+      "robot.motion.request",
+      "ui.aura.overlay",
+      "voice.output.control"
     ],
     "useCases": {
       "camera.capture": "ثبت عکس فقط پس از فرمان صریح کاربر برای تحلیل محلی.",
@@ -39,16 +55,67 @@
       "sensors.accelerometer": "نمونه‌برداری محدود از شتاب گوشی هنگام درخواست کاربر.",
       "bluetooth.scan": "یافتن کنترلر اختصاصی ربات مایکل برای اتصال مورد درخواست کاربر.",
       "bluetooth.connect": "اتصال به کنترلر مایکل و خواندن وضعیت و تله‌متری تأییدشده.",
-      "robot.motion.request": "ارسال درخواست محدود حرکت چرخ‌ها یا بازو؛ فقط با اتصال زنده، تله‌متری معتبر، نگاشت سخت‌افزاری تأییدشده و نبود توقف اضطراری."
+      "robot.motion.request": "ارسال درخواست محدود حرکت چرخ‌ها یا بازو؛ فقط با اتصال زنده، تله‌متری معتبر، نگاشت سخت‌افزاری تأییدشده و نبود توقف اضطراری.",
+      "ui.aura.overlay": "نمایش چهره آورا در حالت تمام‌صفحه و کوچک‌شدن با لمس؛ فقط در زمان فرمان کاربر.",
+      "voice.output.control": "تنظیم زیر و بمی صدای خروجی مایکل از مسیر پردازش گفتار میزبان."
     }
   },
   "contributions": {
     "commands": [
-      {"id": "hardware.inspect", "skill": "hardware.inspect", "phrases": ["وضعیت سخت افزار را بررسی کن", "دوربین و حسگرها را آزمایش کن"]},
-      {"id": "hardware.capture", "skill": "hardware.capture", "phrases": ["عکس بگیر و حرکت گوشی را بخوان", "یک نمونه از دوربین و ژیروسکوپ بگیر"]},
-      {"id": "hardware.audio", "skill": "hardware.audio", "phrases": ["یک نمونه صدای کوتاه ضبط کن"]},
-      {"id": "robot.drive.forward", "skill": "robot.drive.forward", "phrases": ["ربات کمی به جلو حرکت کن", "ربات آرام جلو برو"]},
-      {"id": "robot.arm.up", "skill": "robot.arm.up", "phrases": ["بازوی ربات را کمی بالا ببر"]}
+      {
+        "id": "hardware.inspect",
+        "skill": "hardware.inspect",
+        "phrases": [
+          "وضعیت سخت افزار را بررسی کن",
+          "دوربین و حسگرها را آزمایش کن"
+        ]
+      },
+      {
+        "id": "hardware.capture",
+        "skill": "hardware.capture",
+        "phrases": [
+          "عکس بگیر و حرکت گوشی را بخوان",
+          "یک نمونه از دوربین و ژیروسکوپ بگیر"
+        ]
+      },
+      {
+        "id": "hardware.audio",
+        "skill": "hardware.audio",
+        "phrases": [
+          "یک نمونه صدای کوتاه ضبط کن"
+        ]
+      },
+      {
+        "id": "robot.drive.forward",
+        "skill": "robot.drive.forward",
+        "phrases": [
+          "ربات کمی به جلو حرکت کن",
+          "ربات آرام جلو برو"
+        ]
+      },
+      {
+        "id": "robot.arm.up",
+        "skill": "robot.arm.up",
+        "phrases": [
+          "بازوی ربات را کمی بالا ببر"
+        ]
+      },
+      {
+        "id": "hardware.track.people",
+        "skill": "hardware.track.people",
+        "phrases": [
+          "افراد را دنبال کن",
+          "ردیابی زنده افراد را شروع کن"
+        ]
+      },
+      {
+        "id": "aura.show",
+        "skill": "aura.show",
+        "phrases": [
+          "آورا را تمام صفحه نمایش بده",
+          "چهره مایکل را نمایش بده"
+        ]
+      }
     ],
     "home": [],
     "settings": []
