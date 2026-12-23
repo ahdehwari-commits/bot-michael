@@ -34,6 +34,12 @@ globalThis.MichaelPlugin = Object.freeze({
             lens: "back", maxFrames: 12, durationMs: 2400
           })
         ] };
+      case "hardware.track.scene":
+        return { hardwareRequests: [
+          hardwareRequest("camera.capture", "trackScene", {
+            lens: "back", maxFrames: 12, durationMs: 2400
+          })
+        ] };
       case "aura.show":
         return { hardwareRequests: [
           hardwareRequest("ui.aura.overlay", "show")
@@ -66,6 +72,17 @@ globalThis.MichaelPlugin = Object.freeze({
         return data.available
           ? "تله‌متری ربات دریافت شد؛ وضعیت اتصال و ایمنی بررسی شد."
           : "تله‌متری ربات هنوز در دسترس نیست.";
+      }
+      if (result.capability === "camera.capture" && data.analysis === "custom-scene-object-tracking-stream") {
+        const labels = new Set();
+        for (const frame of (data.frames || [])) {
+          for (const object of (frame.objects || [])) {
+            for (const label of (object.labels || [])) labels.add(label.text);
+          }
+        }
+        return "مدل محلی صحنه " + data.frameCount +
+          " فریم را تحلیل کرد؛ برچسب‌های دیده‌شده: " +
+          (Array.from(labels).join("، ") || "هیچ برچسبی") + ".";
       }
       if (result.capability === "camera.capture" && data.analysis === "person-pose-tracking-stream") {
         const ids = new Set();
