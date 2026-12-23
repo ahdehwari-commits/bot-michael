@@ -3,11 +3,30 @@
 function clean(v){return String(v==null?"":v).trim().slice(0,1200);}
 function reply(message,state,active){return {message:message,conversation:{active:active!==false,state:state||{}}};}
 function onCommand(input){
+if(clean(input&&input.commandId)==="balochi.lesson.review"){
+const rows=input&&input.context&&Array.isArray(input.context.approvedKnowledge)?input.context.approvedKnowledge:[];
+const items=rows.filter(x=>x&&x.status==="approved"&&x.variant==="مکرانی"&&typeof x.word==="string"&&typeof x.meaning==="string").slice(0,5).map(x=>({word:clean(x.word),meaning:clean(x.meaning)}));
+if(!items.length)return reply("هنوز واژه تأییدشده‌ای برای مرور ندارم. ابتدا «شروع آموزش بلوچی» را بگو.",{},false);
+return reply("مرور واژگان: معنی «"+items[0].word+"» چیست؟",{workflow:"review",items:items,index:0,correct:0});
+}
 if(clean(input&&input.commandId)!=="balochi.lesson.start")return null;
 return reply("درس بلوچی مکرانی را شروع می‌کنیم. تو آموزگار هستی و من زبان‌آموزم. یک واژه یا عبارت بلوچی را همراه معنی فارسی و اگر می‌دانی تلفظش بنویس. تا تأیید تو هیچ موردی را دانش قطعی ثبت نمی‌کنم.",{workflow:"teacher_entry",stage:"collect_entry",dialect:"makrani"});
 }
 function onConversationMessage(input){
 const s=input&&input.state&&typeof input.state==="object"?input.state:{};
+if(s.workflow==="review"){
+const answer=clean(input&&input.message);
+if(answer==="لغو"||answer.toLowerCase()==="cancel")return reply("مرور لغو شد.",{},false);
+const items=Array.isArray(s.items)?s.items:[];
+const i=Number.isInteger(s.index)?s.index:0;
+if(i<0||i>=items.length||!items[i])return reply("جلسه مرور معتبر نیست.",{},false);
+const normalize=x=>clean(x).replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/\\s+/g," ").toLowerCase();
+const ok=normalize(answer)===normalize(items[i].meaning);
+const score=(Number.isInteger(s.correct)?s.correct:0)+(ok?1:0);
+const feedback=ok?"درست است.":"پاسخ ثبت‌شده آموزگار: "+clean(items[i].meaning);
+if(i+1>=items.length)return reply(feedback+"\nمرور تمام شد. امتیاز: "+score+" از "+items.length,{},false);
+return reply(feedback+"\nمعنی «"+clean(items[i+1].word)+"» چیست؟",{workflow:"review",items:items,index:i+1,correct:score});
+}
 if(s.workflow!=="teacher_entry")return null;
 const m=clean(input&&input.message);
 if(!m)return reply("لطفاً پاسخ متنی بفرست.",s);
