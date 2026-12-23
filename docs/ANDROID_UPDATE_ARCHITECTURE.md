@@ -6,12 +6,28 @@ The existing debug workflow is for development only. It must not be used as an i
 
 The dedicated workflow `.github/workflows/build-android-release.yml` builds a universal ARM32 + ARM64 release APK and publishes it as a GitHub Release asset. It requires these repository Actions secrets:
 
-- `MICHAEL_ANDROID_KEYSTORE_BASE64`: Base64-encoded persistent JKS/PKCS12 keystore.
+- `MICHAEL_ANDROID_KEYSTORE_BASE64`: Base64-encoded persistent JKS keystore.
 - `MICHAEL_ANDROID_KEYSTORE_PASSWORD`
 - `MICHAEL_ANDROID_KEY_ALIAS`
 - `MICHAEL_ANDROID_KEY_PASSWORD`
 
-The keystore must be generated once, backed up offline by the project owner, and reused for every release. Never commit the keystore or passwords. If the key is lost, Android cannot install future APKs as updates over installs signed with that key.
+### One-time key creation on Windows
+
+Run this once in PowerShell on a computer you control, with the JDK's `keytool` available (Android Studio includes a JDK). Keep the generated file and passwords in a safe offline backup. Do not send the keystore or passwords in chat and do not commit them to Git.
+
+```powershell
+keytool -genkeypair -v -keystore michael-release.jks -alias michael-release -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Create the Base64 value without changing the keystore:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\michael-release.jks")) | Set-Clipboard
+```
+
+In GitHub, open the repository **Settings → Secrets and variables → Actions → New repository secret** and add the four values above. Use alias `michael-release` if you used the command exactly as shown. The password fields are the values you entered into keytool. The Base64 field is the clipboard value. Never add the JKS file itself to the repository.
+
+The keystore must be generated once and reused for every release. If the key is lost, Android cannot install future APKs as updates over installs signed with that key.
 
 ## First-install boundary
 
@@ -27,5 +43,5 @@ Android's package installer installs complete APKs or compatible split APK sets;
 
 - Existing plugin package updates are separate from the Android application package.
 - Existing Android CI builds a debug APK; that artifact is not a stable release/update channel.
-- The signed release workflow is the first prerequisite for a safe in-place app update channel.
+- A dedicated signed-release workflow is committed on the feature branch as the first prerequisite for a stable in-place update channel.
 - In-app update discovery, download/progress UI, local APK handoff to Android's package installer, rollback/recovery UX, and device-level update tests remain separate implementation tasks.
