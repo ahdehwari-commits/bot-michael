@@ -235,18 +235,23 @@ class MichaelPluginPlatform {
       modelId = candidates.first.contribution.modelIds.first;
     }
 
+    final resolvedProviderId = providerId;
+    final resolvedModelId = modelId;
+    if (resolvedProviderId == null || resolvedModelId == null) {
+      throw StateError('انتخاب موتور محلی برای این وظیفه کامل نیست.');
+    }
     final matches = modelHub.providers.where((p) =>
-      p.id == providerId && p.role == 'training' && p.selectable &&
+      p.id == resolvedProviderId && p.role == 'training' && p.selectable &&
       p.contribution.tasks.contains(task) &&
       p.contribution.runtime.execution == 'on-device' &&
-      p.contribution.modelIds.contains(modelId) &&
+      p.contribution.modelIds.contains(resolvedModelId) &&
       modelExecutionBridge.canExecute(p.contribution)).toList();
     if (matches.length != 1) {
       throw StateError('موتور محلی انتخاب‌شده برای این وظیفه دیگر آماده یا سازگار نیست.');
     }
     yield* streamModelCompletion(
-      providerId: providerId,
-      modelId: modelId,
+      providerId: resolvedProviderId,
+      modelId: resolvedModelId,
       prompt: '[task:$task] $prompt',
       history: history,
     );
