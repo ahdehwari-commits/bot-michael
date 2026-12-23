@@ -25,6 +25,22 @@ A single offline bundle can contain:
 
 The outer signature authenticates the bundle; each plugin keeps its own publisher signature. No network is required: the user can import the bundle from local storage. The first implemented `.mdev` schema currently installs native DEX modules only; bundling `.mplugin` packages, model assets and host APK payloads is a later extension.
 
+## Offline .mdev package builder
+
+The repository now includes `tools/mdev/build_mdev.py`, a local Python CLI
+that builds the currently supported native-DEX bundle format. It creates the
+manifest, SHA-256 checksum map and detached Ed25519 signature expected by the
+Dart installer. The private key is read from a local PEM file and is never
+placed in the archive. Setup and usage are documented in
+`tools/mdev/README.md`; its only third-party dependency is the free
+`cryptography` Python package.
+
+A separate GitHub Actions workflow,
+`.github/workflows/test-mdev-builder.yml`, runs tests for package contents,
+hash verification, Ed25519 signature compatibility, invalid DEX input and
+unsafe identifiers. The workflow file and tests are committed, but no
+successful run has yet been observed; do not treat the builder as CI-verified.
+
 ## Native extension runtime
 The Android host must ship a small native module loader in its initial stable APK. It may load signed DEX modules from app-private storage through a dedicated class loader. Modules must:
 - implement only a published interface and register through a capability registry;
