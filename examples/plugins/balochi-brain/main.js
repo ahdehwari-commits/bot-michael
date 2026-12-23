@@ -20,7 +20,7 @@ if(answer==="لغو"||answer.toLowerCase()==="cancel")return reply("مرور ل�
 const items=Array.isArray(s.items)?s.items:[];
 const i=Number.isInteger(s.index)?s.index:0;
 if(i<0||i>=items.length||!items[i])return reply("جلسه مرور معتبر نیست.",{},false);
-const normalize=x=>clean(x).replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/\\s+/g," ").toLowerCase();
+const normalize=x=>clean(x).replace(/ي/g,"ی").replace(/ك/g,"ک").replace(/\s+/g," ").toLowerCase();
 const ok=normalize(answer)===normalize(items[i].meaning);
 const score=(Number.isInteger(s.correct)?s.correct:0)+(ok?1:0);
 const feedback=ok?"درست است.":"پاسخ ثبت‌شده آموزگار: "+clean(items[i].meaning);
