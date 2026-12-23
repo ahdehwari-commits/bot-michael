@@ -790,6 +790,15 @@ class MichaelPluginPlatform {
                 !const {'drive', 'stop'}.contains(request['operation'])) {
               return 'مرحله پیگیری فقط یک فرمان محدود حرکت یا توقف را می‌پذیرد.';
             }
+            if (request['operation'] == 'drive') {
+              final args = request['arguments'];
+              final left = args is Map<String, dynamic> ? args['left'] : null;
+              final right = args is Map<String, dynamic> ? args['right'] : null;
+              if (left is! int || right is! int ||
+                  left < -15 || left > 15 || right < -15 || right > 15) {
+                return 'سرعت فرمان پیگیری باید عدد صحیحی بین ۱۵- تا ۱۵+ باشد.';
+              }
+            }
             final followUpResults = await host.executeRequests(
               manifest: plugin.manifest,
               requests: followUpRequests,
