@@ -60,9 +60,7 @@ jobs:
           set -euo pipefail
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/michael-release.jks
           test -s android/app/michael-release.jks
-          export STORE_FILE="$GITHUB_WORKSPACE/mobile/android/app/michael-release.jks"
           python3 - <<'PY'
-          import os
           from pathlib import Path
           candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
           gradle = next((p for p in candidates if p.exists()), None)
@@ -122,10 +120,12 @@ jobs:
           APK="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
+          test -x "$AAPT"
           "$APKSIGNER" verify --verbose "$APK"
           sha256sum "$APK" | tee "$RUNNER_TEMP/michael-apk-sha256.txt"
-          aapt dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          "$AAPT" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
 
       - name: Publish signed APK release
         shell: bash
