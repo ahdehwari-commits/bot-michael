@@ -1063,11 +1063,22 @@ class MichaelPluginPlatform {
     for (final plugin in _installed.values) {
       if (!plugin.enabled || plugin.manifest.contextContributions.isEmpty) continue;
       final relevant = plugin.manifest.contextContributions.any((item) => item.topics.any((topic) => normalized.contains(topic.toLowerCase())));
-      if (!relevant) continue;
       try {
-        final runtime = await _runtimeFor(plugin);
         final knowledge = await _readPluginKnowledge(plugin.manifest.id);
-        final result = runtime.invokeContext(message, knowledgeRecords: knowledge);
+        // Prefer matching entries even beyond the first context window.
+        final matches = knowledge.where((record) {
+          final word = record['word'];
+          return word is String && word.trim().length >= 2 &&
+              normalized.contains(word.trim().toLowerCase());
+        }).toList(growable: false);
+        if (!relevant && matches.isEmpty) continue;
+        final matchingIds = matches.map((record) => record['id']).toSet();
+        final ordered = <Map<String, dynamic>>[
+          ...matches,
+          ...knowledge.where((record) => !matchingIds.contains(record['id'])),
+        ];
+        final runtime = await _runtimeFor(plugin);
+        final result = runtime.invokeContext(message, knowledgeRecords: ordered);
         final context = result?['context'];
         if (context is! String || context.trim().isEmpty) continue;
         final safe = context.trim();
