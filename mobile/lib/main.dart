@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import 'services/michael_ai_client.dart';
 import 'michael_personality_engine.dart';
+import 'michael_personality_profile.dart';
+import 'michael_personality_page.dart';
 import 'michael_aura_eyes.dart';
 import 'services/michael_memory_service.dart';
 import 'services/michael_continuous_voice_service.dart';
@@ -85,7 +87,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   final MichaelVoiceService _voice = MichaelVoiceService();
   final MichaelContinuousVoiceService _continuousVoice = MichaelContinuousVoiceService();
   final MichaelAiClient _ai = MichaelAiClient();
-  final MichaelPersonalityEngine _personality = const MichaelPersonalityEngine();
+  MichaelPersonalityProfile _personalityProfile = const MichaelPersonalityProfile();
+  MichaelPersonalityEngine get _personality => MichaelPersonalityEngine(profile: _personalityProfile);
   final MichaelMemoryService _memory = MichaelMemoryService();
   final MichaelWakePhraseProfile _wakeProfile = MichaelWakePhraseProfile();
   final MichaelBleTransport _bleTransport = MichaelBleTransport();
@@ -363,9 +366,34 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     WidgetsBinding.instance.addObserver(this);
     unawaited(_refreshDeviceProfile());
     _voiceInitialization = _initializeVoice();
+    unawaited(_loadPersonality());
     _initializeMemory();
     _loadWakeProfile();
     _initializePlugins();
+  }
+
+  Future<void> _loadPersonality() async {
+    try {
+      final profile = await MichaelPersonalityProfile.load();
+      if (mounted) setState(() => _personalityProfile = profile);
+    } catch (e) {
+      debugPrint('Personality load failed: $e');
+    }
+  }
+
+  Future<void> _openPersonality() async {
+    final profile = await Navigator.of(context).push<MichaelPersonalityProfile>(
+      MaterialPageRoute(builder: (_) => MichaelPersonalityPage(initial: _personalityProfile)),
+    );
+    if (profile == null || !mounted) return;
+    try {
+      await profile.save();
+      if (mounted) setState(() => _personalityProfile = profile);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ذخیره شخصیت ناموفق بود: $e')),
+      );
+    }
   }
 
   @override
@@ -1281,6 +1309,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           children: [
             _heroPanel(),
+            const SizedBox(height: 8),
+            _panel('شخصیت مایکل', ListTile(
+              leading: const Icon(Icons.psychology_outlined),
+              title: Text(_personalityProfile.name),
+              subtitle: Text('لحن: ${_personalityProfile.tone} • پاسخ: ${_personalityProfile.detail}'),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: _openPersonality,
+            )),
             ...[
               const SizedBox(height: 12),
               MichaelModelSelectorPanel(
