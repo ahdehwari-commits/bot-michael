@@ -110,7 +110,7 @@
       {
         "id": "org.michael.balochi.training",
         "displayName": "موتور ترکیبی آموزش بلوچی",
-        "description": "مدیر وظایف و مدل‌های تخصصی؛ تا نصب و آزمون runtime سازگار آماده اجرا نیست.",
+        "description": "Local-first training provider; eligible for all Balochi tasks when the trusted host runtime is ready.",
         "role": "training",
         "adapter": {
           "kind": "michael.model-provider",
@@ -129,7 +129,15 @@
         ],
         "modelIds": [
           "qwen2.5-0.5b-instruct-q4km"
-        ]
+        ],
+        "tasks": [
+          "dialogue",
+          "vocabulary",
+          "grammar",
+          "translation",
+          "review"
+        ],
+        "priority": 100
       }
     ]
   }
