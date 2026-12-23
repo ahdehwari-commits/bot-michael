@@ -30,6 +30,10 @@ void main() {
         adapter.supportsOperation('camera.capture', 'capture'),
         isTrue,
       );
+      expect(
+        adapter.supportsOperation('camera.capture', 'trackFaces'),
+        isTrue,
+      );
     });
 
     test('Aura presentation adapter exposes only host-owned controls', () {
