@@ -34,7 +34,7 @@ class MichaelPluginModelRuntimeDeclaration {
 }
 
 class MichaelPluginModelProviderContribution {
-  const MichaelPluginModelProviderContribution({required this.id, required this.displayName, required this.role, required this.adapter, required this.runtime, required this.capabilities, required this.modelIds, this.description});
+  const MichaelPluginModelProviderContribution({required this.id, required this.displayName, required this.role, required this.adapter, required this.runtime, required this.capabilities, required this.modelIds, this.description, this.tasks = const <String>{'dialogue', 'vocabulary', 'grammar', 'translation', 'review'}, this.priority = 1000});
   final String id;
   final String displayName;
   final String? description;
@@ -43,6 +43,10 @@ class MichaelPluginModelProviderContribution {
   final MichaelPluginModelRuntimeDeclaration runtime;
   final Set<String> capabilities;
   final List<String> modelIds;
+  /// Supported training task IDs. Older providers default to all known tasks.
+  final Set<String> tasks;
+  /// Lower values are preferred by the automatic local training router.
+  final int priority;
   factory MichaelPluginModelProviderContribution.fromJson(Map<String, dynamic> json) {
     final id = _requiredString(json, 'id');
     if (!RegExp(r'^[a-z0-9]+(\.[a-z0-9_-]+){2,}$').hasMatch(id)) throw const FormatException('Model provider id must be a lowercase reverse-domain identifier.');
@@ -59,7 +63,14 @@ class MichaelPluginModelProviderContribution {
     if (capabilities.isEmpty || !supportedCapabilities.containsAll(capabilities)) throw const FormatException('Model provider declares an unsupported capability.');
     final modelIds = _stringSet(json['modelIds'], 'model provider modelIds').toList(growable: false);
     if (modelIds.isEmpty || modelIds.length > 32 || modelIds.any((item) => item.length > 128 || !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._:-]*$').hasMatch(item))) throw const FormatException('Model provider must declare valid stable model IDs.');
-    return MichaelPluginModelProviderContribution(id: id, displayName: displayName, description: description, role: role, adapter: MichaelPluginModelAdapterDeclaration.fromJson(rawAdapter), runtime: MichaelPluginModelRuntimeDeclaration.fromJson(rawRuntime), capabilities: Set.unmodifiable(capabilities), modelIds: List.unmodifiable(modelIds));
+    const supportedTasks = {'dialogue', 'vocabulary', 'grammar', 'translation', 'review'};
+    final tasks = json['tasks'] == null
+        ? supportedTasks
+        : _stringSet(json['tasks'], 'model provider tasks');
+    if (tasks.isEmpty || !supportedTasks.containsAll(tasks)) throw const FormatException('Model provider declares an unsupported training task.');
+    final rawPriority = json['priority'] ?? 1000;
+    if (rawPriority is! int || rawPriority < 0 || rawPriority > 10000) throw const FormatException('Model provider priority must be an integer from 0 to 10000.');
+    return MichaelPluginModelProviderContribution(id: id, displayName: displayName, description: description, role: role, adapter: MichaelPluginModelAdapterDeclaration.fromJson(rawAdapter), runtime: MichaelPluginModelRuntimeDeclaration.fromJson(rawRuntime), capabilities: Set.unmodifiable(capabilities), modelIds: List.unmodifiable(modelIds), tasks: Set.unmodifiable(tasks), priority: rawPriority);
   }
 }
 
