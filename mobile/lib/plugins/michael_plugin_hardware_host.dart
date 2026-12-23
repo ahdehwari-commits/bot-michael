@@ -310,6 +310,9 @@ class MichaelPluginHardwareHost {
 /// Android camera driver using the same camera plugin as Michael's vision page.
 /// Image bytes are returned as bounded base64 JSON for on-device plugin analysis.
 class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
+  MichaelAndroidCameraPluginAdapter({this.resolvePluginAsset});
+
+  final Future<File?> Function(String pluginId, String relativePath)? resolvePluginAsset;
   final Map<String, CameraController> _active = <String, CameraController>{};
 
   @override
@@ -321,7 +324,7 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
   @override
   bool supportsOperation(String capabilityId, String operation) =>
       capabilityId == 'camera.capture' &&
-      const {'capture', 'analyzeObjects', 'analyzeFaces', 'trackObjects', 'trackFaces', 'trackPeople'}.contains(operation);
+      const {'capture', 'analyzeObjects', 'analyzeFaces', 'trackObjects', 'trackFaces', 'trackPeople', 'trackScene'}.contains(operation);
 
   @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
@@ -375,6 +378,12 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       (item) => item.lensDirection == lens,
       orElse: () => cameras.first,
     );
+    final sceneModel = operation == 'trackScene'
+        ? await resolvePluginAsset?.call(pluginId, 'models/door-wall.tflite')
+        : null;
+    if (operation == 'trackScene' && sceneModel == null) {
+      throw StateError('مدل محلی models/door-wall.tflite در بسته امضاشده افزونه پیدا نشد.');
+    }
     if (_active.containsKey(pluginId)) {
       throw StateError('This plugin already owns an active camera session.');
     }
@@ -405,6 +414,14 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
           controller: controller,
           camera: camera,
           arguments: arguments,
+        );
+      }
+      if (operation == 'trackScene') {
+        return await _trackObjects(
+          controller: controller,
+          camera: camera,
+          arguments: arguments,
+          customModelPath: sceneModel!.path,
         );
       }
       final photo = await controller.takePicture();
@@ -494,6 +511,7 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
     required CameraController controller,
     required CameraDescription camera,
     required Map<String, dynamic> arguments,
+    String? customModelPath,
   }) async {
     final requestedFrames = arguments['maxFrames'];
     final maxFrames = requestedFrames is int
@@ -504,11 +522,18 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
         ? requestedDuration.clamp(500, 4000).toInt()
         : 2200;
     final detector = ObjectDetector(
-      options: ObjectDetectorOptions(
-        mode: DetectionMode.stream,
-        classifyObjects: true,
-        multipleObjects: true,
-      ),
+      options: customModelPath == null
+          ? ObjectDetectorOptions(
+              mode: DetectionMode.stream,
+              classifyObjects: true,
+              multipleObjects: true,
+            )
+          : LocalObjectDetectorOptions(
+              mode: DetectionMode.stream,
+              modelPath: customModelPath,
+              classifyObjects: true,
+              multipleObjects: true,
+            ),
     );
     final frames = <Map<String, dynamic>>[];
     final completed = Completer<void>();
@@ -569,7 +594,10 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       throw StateError('ML Kit could not process camera frames: ${lastFrameError.runtimeType}');
     }
     return <String, dynamic>{
-      'analysis': 'object-tracking-stream',
+      'analysis': customModelPath == null
+          ? 'object-tracking-stream'
+          : 'custom-scene-object-tracking-stream',
+      'model': customModelPath == null ? 'mlkit-base' : 'plugin-local-tflite',
       'mode': 'stream',
       'frameCount': frames.length,
       'durationMs': durationMs,
