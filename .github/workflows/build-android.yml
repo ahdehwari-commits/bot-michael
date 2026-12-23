@@ -3,7 +3,7 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217, fix/michael-lazy-plugin-startup-20261220, feature/model-provider-plugin-contract-20261221, fix/michael-runtime-stability-20261221, feature/michael-balochi-brain-and-voice-pitch-20261221, feature/balochi-hybrid-brain-20261222]
+    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217, fix/michael-lazy-plugin-startup-20261220, feature/model-provider-plugin-contract-20261221, fix/michael-runtime-stability-20261221, feature/michael-balochi-brain-and-voice-pitch-20261221, feature/balochi-hybrid-brain-20261222, fix/no-dex-stable-plugin-host-20261223]
     paths:
       - "mobile/**"
       - "docs/PLUGIN_HOST_API_1.1.md"
@@ -86,27 +86,6 @@ jobs:
       - name: Generate Android platform files
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
-
-      - name: Install Michael native extension host
-        working-directory: mobile
-        shell: bash
-        run: |
-          set -euo pipefail
-          package_dir="android/app/src/main/kotlin/com/michael/robot/michael_mobile"
-          mkdir -p "$package_dir"
-          cp android_host/MainActivity.kt "$package_dir/MainActivity.kt"
-          python3 - <<'PY'
-          from pathlib import Path
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          source = manifest.read_text()
-          source = source.replace(
-              'android:name="io.flutter.embedding.android.FlutterActivity"',
-              'android:name=".MainActivity"',
-          )
-          if 'android:name=".MainActivity"' not in source:
-              raise SystemExit("Michael MainActivity is not registered in AndroidManifest.xml")
-          manifest.write_text(source)
-          PY
 
       - name: Add missing CameraX futures dependency
         working-directory: mobile
