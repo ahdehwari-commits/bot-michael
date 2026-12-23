@@ -26,11 +26,11 @@ class MichaelNativeModuleHost {
     _validateIdentity(moduleId, version, entrypoint);
     final support = await getApplicationSupportDirectory();
     final root = await Directory(
-      '\${support.path}/michael_native_modules',
+      '${support.path}/michael_native_modules',
     ).create(recursive: true);
     final canonicalRoot = await root.resolveSymbolicLinks();
     final canonicalDex = await dexFile.resolveSymbolicLinks();
-    if (!canonicalDex.startsWith('\$canonicalRoot\${Platform.pathSeparator}') ||
+    if (!canonicalDex.startsWith('$canonicalRoot${Platform.pathSeparator}') ||
         !canonicalDex.toLowerCase().endsWith('.dex')) {
       throw const FormatException(
         'Native DEX must be inside Michael private module storage.',
@@ -70,7 +70,7 @@ class MichaelNativeModuleHost {
       'invokeNativeModule',
       <String, Object?>{
         'pluginId': pluginId,
-        'methodName': '\$moduleId.\$method',
+        'methodName': '$moduleId.$method',
         'arguments': arguments,
       },
     );
@@ -100,7 +100,7 @@ class MichaelNativeModuleHost {
     if (!_validId.hasMatch(moduleId) || !_validMethod.hasMatch(method)) {
       throw const FormatException('Native module method identity is invalid.');
     }
-    return _channel.invokeMethod<T>('\$moduleId.\$method', arguments);
+    return _channel.invokeMethod<T>('$moduleId.$method', arguments);
   }
 
   void _validateIdentity(String moduleId, String version, String entrypoint) {
