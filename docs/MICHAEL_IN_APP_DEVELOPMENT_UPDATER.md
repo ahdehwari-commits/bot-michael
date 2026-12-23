@@ -1,84 +1,91 @@
-# Michael in-app development and update architecture
+# Michael in-app plugin updates — stable path
 
-## Objective
-Make future capabilities installable from inside Michael without replacing the whole APK for every feature. The installed host becomes a small, stable runtime; signed development packages add independently versioned capabilities.
+## Rule: no runtime DEX loading
 
-## What already exists
-- `.mplugin` packages can be selected from local storage and installed into app-private storage.
-- Packages are checked for publisher Ed25519 signatures, file hashes, safe ZIP paths, size limits and host/API compatibility.
-- Plugin upgrades keep the previous version on disk, preserve plugin settings, and restore the old runtime/registry if activation or migration fails.
-- The host loads the newest valid installed plugin version and can fall back to an older valid version at startup.
+The Android DEX loader and the `.mdev` prototype have been removed from this branch.
+They are not part of the supported architecture. Michael will not load arbitrary
+DEX/JAR/native code into its process. This avoids introducing a second Android
+class-loading and lifecycle surface while the existing app already has a
+working signed-plugin architecture.
 
-These are real plugin capabilities, not a general Android host self-update mechanism.
+No custom `MainActivity`, JNI bridge, native module loader, or package-installer
+fallback is needed for ordinary feature updates.
 
-## Two package layers
+## Supported update mechanism: signed `.mplugin`
 
-### 1. `.mplugin` — ordinary capability package
-Use for JS plugins, UI contributions, workflows, settings, knowledge, model adapters implemented against existing host APIs, and assets. This should remain the default and smallest update.
+The existing plugin system is the default delivery mechanism. It supports:
+- local offline import of signed ZIP packages;
+- Ed25519 publisher signature verification and SHA-256 file checks;
+- safe ZIP path validation, duplicate-path rejection and bounded extraction;
+- host version, host API and platform compatibility checks;
+- app-private versioned plugin storage;
+- preserving plugin settings when upgrading;
+- runtime activation and rollback to a prior installed version when activation
+  or migration fails;
+- JavaScript plugin execution in a bounded interpreter without direct Android
+  channels, fetch/XHR or arbitrary native access;
+- host-mediated permissions and hardware capabilities;
+- manifest contributions for commands, settings, home cards, knowledge,
+  conversations, model-provider metadata and UI actions.
 
-### 2. `.mdev` — signed development bundle
-A single offline bundle can contain:
-- one or more independently signed `.mplugin` packages;
-- optional native extension modules (DEX/APK-independent code) that implement a published, versioned native-module interface;
-- optional model/voice/assets as separately hashed payloads;
-- a signed bundle manifest declaring component IDs, versions, SHA-256 hashes, required host API, required capabilities and migration/rollback policy.
+A plugin can add features only through the host API already implemented in the
+installed app. The manifest and JavaScript runtime are the extension contract;
+they do not patch Dart/Flutter source code or add new Android permissions.
 
-The outer signature authenticates the bundle; each plugin keeps its own publisher signature. No network is required: the user can import the bundle from local storage. The first implemented `.mdev` schema currently installs native DEX modules only; bundling `.mplugin` packages, model assets and host APK payloads is a later extension.
+## What can be updated without an APK
 
-## Offline .mdev package builder
+If the installed host already exposes the required capability, a signed
+`.mplugin` can add or update:
+- conversational skills and workflows;
+- command phrases and command handlers;
+- plugin settings with stable IDs and defaults;
+- home-screen cards and bounded interactive components;
+- knowledge records and context contributions;
+- model-provider declarations and JavaScript request adapters for existing
+  model runtimes;
+- voice, Aura, camera, microphone, motion and BLE requests through existing
+  host capability brokers;
+- plugin assets and local knowledge files.
 
-The repository now includes `tools/mdev/build_mdev.py`, a local Python CLI
-that builds the currently supported native-DEX bundle format. It creates the
-manifest, SHA-256 checksum map and detached Ed25519 signature expected by the
-Dart installer. The private key is read from a local PEM file and is never
-placed in the archive. Setup and usage are documented in
-`tools/mdev/README.md`; its only third-party dependency is the free
-`cryptography` Python package.
+The plugin cannot create a new native inference engine merely by declaring a
+model provider. A compatible runtime driver must already exist in the host.
 
-A separate GitHub Actions workflow,
-`.github/workflows/test-mdev-builder.yml`, runs tests for package contents,
-hash verification, Ed25519 signature compatibility, invalid DEX input and
-unsafe identifiers. The workflow file and tests are committed, but no
-successful run has yet been observed; do not treat the builder as CI-verified.
+## When an APK is genuinely required
 
-## Native extension runtime
-The Android host must ship a small native module loader in its initial stable APK. It may load signed DEX modules from app-private storage through a dedicated class loader. Modules must:
-- implement only a published interface and register through a capability registry;
-- use host-provided services rather than reaching into private app classes;
-- run only after signature, hash, API, permission and compatibility checks;
-- be staged in a read-only directory before loading;
-- have bounded lifecycle, timeouts, resource release and crash isolation/restart policy;
-- be disabled and rolled back if activation/health checks fail.
+An in-place host APK update is required only when the feature needs something
+the current host does not expose, for example:
+- a new Android permission or exported platform component;
+- a new Flutter/native dependency or platform-channel implementation;
+- a new native inference backend or hardware driver;
+- a change to the host's built-in UI or safety boundary.
 
-A module cannot rewrite the APK, alter the Android manifest, add permissions, add exported activities/services/receivers, change package identity, or bypass Android permission prompts. New permissions/components or unsupported platform integration still require an APK update. The design goal is to expose the common native primitives in the initial host so this exception becomes rare.
+The Android package installer must perform any APK update with the user's
+approval. Ordinary plugin updates must never be routed through this mechanism.
 
-Dynamic native code is a privileged extension surface. Never load unsigned DEX, arbitrary URLs, or files from shared writable locations. Never grant a plugin unrestricted reflection or direct access to private host internals.
+## Safety and compatibility rules
 
-## Host APK update fallback
-When an unavoidable host change is required, the same in-app updater can verify and stage a signed APK update, then hand it to Android's official package installer. Android still requires user approval (and may require allowing installs from this source). The update must have the same application ID and compatible signing certificate and a higher version code. This is an in-place update, not uninstall/reinstall; app-private data normally remains. The app cannot silently replace itself or bypass Android's installer.
+1. Never execute arbitrary DEX, JAR, Kotlin, Java or native libraries from a plugin.
+2. Keep every plugin sandboxed in the existing JavaScript runtime.
+3. Validate every returned intent against the manifest, capability grants and
+   host safety supervisor.
+4. Unknown capabilities fail closed with a clear "host update required" result.
+5. Keep stable numeric/string setting IDs and migrate plugin-owned settings
+   transactionally.
+6. Keep the last known-good plugin version until the replacement activates.
+7. Do not fetch plugin code or customer data from the network. Package import
+   and model/asset provisioning remain explicit local operations.
 
-## Transaction and recovery
-1. Select a local `.mdev` file.
-2. Validate ZIP limits and reject path traversal/symlinks/duplicate paths.
-3. Verify bundle signature, publisher trust, every payload hash, component versions and host API compatibility.
-4. Stage all payloads in a new immutable version directory.
-5. Snapshot active component pointers and settings/migration state.
-6. Activate one component at a time; perform health checks.
-7. Commit active pointers only after all required components pass.
-8. On any failure, restore previous pointers and settings; retain the failed package in quarantine for diagnostics.
-9. Never delete the last known-good version during activation.
+## Acceptance and reporting
 
-## Implementation blocker discovered in this branch
-The repository intentionally generates the Flutter Android Gradle scaffold during CI with `flutter create`; those generated Gradle files are not checked in. This branch now contains a custom `MainActivity.kt` source copied into that generated scaffold by the Android build workflow, a Dart native-module bridge, a signed `.mdev` verifier/installer, startup restoration and a plugin hardware adapter using the explicit `native.module.invoke` permission and per-module plugin allowlists. This code has been committed but is not yet build- or device-verified. The Android PackageInstaller fallback for signed in-place APK updates is still a separate pending task. Verify the generated application ID, signing configuration, min/target SDK, Kotlin compilation and current A55 baseline before calling this production-ready.
+Report these statuses separately:
+- package signature and checksum validation;
+- plugin installation;
+- plugin activation;
+- automated test results;
+- Android APK build result;
+- device result.
 
-## Delivery sequence
-1. Build the new generated Android host scaffold with the custom `MainActivity.kt`; verify Kotlin compilation and the previous A55 baseline.
-2. Test the versioned native-module contract, module-to-plugin allowlists and permission/consent path.
-3. Test `.mdev` signature verification, publisher key pinning, staging, transactional activation, startup restore and rollback.
-4. Add `.mplugin` payloads and model/voice assets to `.mdev` bundles.
-5. Add PackageInstaller fallback for signed in-place APK updates.
-6. Add tests for invalid signatures, tampering, downgrade, incompatible API, partial failure, rollback and data preservation.
-7. Test on the Samsung A55 before treating the updater as production-ready.
-
-## Acceptance rule
-Report plugin package installation, native module activation, APK update handoff, successful APK installation, build success and phone validation as separate statuses. One must never be reported as another.
+A source commit is not a successful build, and a successful build is not a
+successful phone test. Do not ask the user to install a new APK until CI has
+produced a build and the changes are reviewed against the last known-good A55
+baseline.
