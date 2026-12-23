@@ -21,6 +21,8 @@ void main() {
   });
 
   test('empty message does not create an empty user-message section', () {
-    expect(engine.composePrompt('  '), MichaelPersonalityEngine.identity);
+    final prompt = engine.composePrompt('  ');
+    expect(prompt, contains(MichaelPersonalityEngine.identity));
+    expect(prompt, isNot(contains('پیام کاربر:')));
   });
 }
