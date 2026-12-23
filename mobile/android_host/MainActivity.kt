@@ -87,7 +87,7 @@ class MainActivity : FlutterActivity() {
         }
 
         try {
-            val moduleRoot = File(filesDir, "michael_native_modules").canonicalFile
+            val moduleRoot = File(filesDir, "app_flutter/michael_native_modules").canonicalFile
             val dexFile = File(dexPath).canonicalFile
             if (!dexFile.path.startsWith(moduleRoot.path + File.separator) ||
                 !dexFile.isFile || dexFile.extension != "dex" ||
