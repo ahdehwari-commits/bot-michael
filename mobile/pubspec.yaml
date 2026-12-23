@@ -29,6 +29,8 @@ dependencies:
   permission_handler: 11.3.1
   sensors_plus: ^6.1.2
   camera: ^0.11.0+2
+  # Use Camera2 instead of CameraX so Android ML Kit receives NV21 frames.
+  camera_android: ^0.10.8+18
   google_mlkit_object_detection: ^0.15.0
   google_mlkit_face_detection: ^0.13.1
   google_mlkit_pose_detection: ^0.14.0
