@@ -62,6 +62,7 @@ class MichaelDevelopmentBundleInstaller {
   static const int _maxDexBytes = 32 * 1024 * 1024;
   static const String _activePrefix = 'michael.native.module.active.';
   final MichaelNativeModuleHost _host;
+  MichaelNativeModuleHost get nativeModuleHost => _host;
   final String hostApiVersion;
   bool _initialized = false;
 
