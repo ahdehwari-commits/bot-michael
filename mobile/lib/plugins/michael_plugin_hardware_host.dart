@@ -398,6 +398,10 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       camera,
       ResolutionPreset.medium,
       enableAudio: false,
+      // ML Kit's Android InputImage bridge requires a single-plane NV21
+      // buffer. camera_android (Camera2) provides that format reliably;
+      // CameraX's default stream path has known NV21/YUV conversion issues.
+      imageFormatGroup: ImageFormatGroup.nv21,
     );
     _active[pluginId] = controller;
     try {
@@ -932,45 +936,33 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
     CameraImage image,
     CameraDescription camera,
   ) {
-    if (image.planes.length != 3 || image.width <= 0 || image.height <= 0 ||
-        image.width.isOdd || image.height.isOdd) {
-      return null;
-    }
     final width = image.width;
     final height = image.height;
-    final yPlane = image.planes[0];
-    final uPlane = image.planes[1];
-    final vPlane = image.planes[2];
-    final nv21 = Uint8List(width * height + (width * height ~/ 2));
-
-    var outputIndex = 0;
-    for (var row = 0; row < height; row++) {
-      final rowStart = row * yPlane.bytesPerRow;
-      for (var col = 0; col < width; col++) {
-        nv21[outputIndex++] =
-            yPlane.bytes[rowStart + col * (yPlane.bytesPerPixel ?? 1)];
-      }
-    }
-    for (var row = 0; row < height ~/ 2; row++) {
-      final uRowStart = row * uPlane.bytesPerRow;
-      final vRowStart = row * vPlane.bytesPerRow;
-      for (var col = 0; col < width ~/ 2; col++) {
-        final uIndex = uRowStart + col * (uPlane.bytesPerPixel ?? 1);
-        final vIndex = vRowStart + col * (vPlane.bytesPerPixel ?? 1);
-        nv21[outputIndex++] = vPlane.bytes[vIndex];
-        nv21[outputIndex++] = uPlane.bytes[uIndex];
-      }
+    if (width <= 0 ||
+        height <= 0 ||
+        width.isOdd ||
+        height.isOdd ||
+        image.planes.length != 1) {
+      return null;
     }
 
-    final rotation = InputImageRotationValue.fromRawValue(camera.sensorOrientation);
+    // camera_android emits NV21 as one plane. Do not reinterpret a
+    // three-plane YUV_420_888 frame as NV21 here: stride/padding layouts
+    // differ across CameraX devices and can produce corrupt ML Kit input.
+    final plane = image.planes.single;
+    final minimumBytes = width * height + (width * height ~/ 2);
+    if (plane.bytes.length < minimumBytes) return null;
+
+    final rotation =
+        InputImageRotationValue.fromRawValue(camera.sensorOrientation);
     if (rotation == null) return null;
     return InputImage.fromBytes(
-      bytes: nv21,
+      bytes: plane.bytes,
       metadata: InputImageMetadata(
         size: Size(width.toDouble(), height.toDouble()),
         rotation: rotation,
         format: InputImageFormat.nv21,
-        bytesPerRow: width,
+        bytesPerRow: plane.bytesPerRow,
       ),
     );
   }
