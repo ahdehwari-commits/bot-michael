@@ -693,6 +693,8 @@ class MichaelPluginPlatform {
         <String, dynamic>{
           'source': 'michael.voice',
           'locale': 'fa-IR',
+          if (plugin.manifest.permissions.contains('storage.localKnowledge'))
+            'approvedKnowledge': (await _readPluginKnowledge(pluginId)).take(80).toList(),
           if (voiceDiagnostic != null) 'voiceDiagnostic': voiceDiagnostic,
         },
         settings: await _pluginSettings(pluginId),
