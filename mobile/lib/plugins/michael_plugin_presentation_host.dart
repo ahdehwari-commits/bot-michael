@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../michael_aura_eyes.dart';
+import 'michael_plugin_capability_broker.dart';
 import 'michael_plugin_hardware_host.dart';
 
 /// Host-owned fullscreen Aura surface. Plugins can request presentation but
