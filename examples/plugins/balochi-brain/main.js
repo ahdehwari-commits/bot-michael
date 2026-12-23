@@ -32,8 +32,12 @@ const m=clean(input&&input.message);
 if(!m)return reply("لطفاً پاسخ متنی بفرست.",s);
 if(m==="لغو"||m.toLowerCase()==="cancel")return reply("جلسه لغو شد؛ چیزی ثبت نشد.",{},false);
 if(s.stage==="collect_entry")return reply("این فقط پیش‌نویس است. معنی فارسی و اگر می‌دانی تلفظ را بنویس.",{workflow:"teacher_entry",stage:"collect_meaning",dialect:"makrani",candidate:m});
-if(s.stage==="collect_meaning")return reply("پیش‌نویس:\nبلوچی: "+clean(s.candidate)+"\nمعنی/تلفظ: "+m+"\nبرای ثبت تأییدشده «تأیید» یا برای اصلاح «اصلاح» بنویس.",{workflow:"teacher_entry",stage:"approval",dialect:"makrani",candidate:clean(s.candidate),teacherNote:m});
-if(s.stage==="approval"&&m==="تأیید")return {message:"مورد با تأیید آموزگار به پایگاه دانش محلی افزوده شد. مورد بعدی را بفرست.",storageRequests:[{operation:"upsert",collection:"balochi-knowledge",record:{word:clean(s.candidate),meaning:clean(s.teacherNote),variant:"مکرانی"}}],conversation:{active:true,state:{workflow:"teacher_entry",stage:"collect_entry",dialect:"makrani"}}};
+if(s.stage==="collect_meaning")return reply("تلفظ این واژه را با خط فارسی یا لاتین بنویس؛ اگر فعلاً تلفظی ثبت نمی‌کنی «رد» بنویس.",{workflow:"teacher_entry",stage:"collect_pronunciation",dialect:"makrani",candidate:clean(s.candidate),teacherMeaning:m});
+if(s.stage==="collect_pronunciation"){
+const pronunciation=(m==="رد"||m.toLowerCase()==="skip")?"":m;
+return reply("پیش‌نویس برای بررسی تو:\nبلوچی: "+clean(s.candidate)+"\nمعنی فارسی: "+clean(s.teacherMeaning)+"\nتلفظ: "+(pronunciation||"ثبت نشده")+"\nبرای ثبت تأییدشده «تأیید» یا برای اصلاح «اصلاح» بنویس.",{workflow:"teacher_entry",stage:"approval",dialect:"makrani",candidate:clean(s.candidate),teacherNote:clean(s.teacherMeaning),pronunciation:clean(pronunciation)});
+}
+if(s.stage==="approval"&&m==="تأیید")return {message:"مورد با تأیید آموزگار به پایگاه دانش محلی افزوده شد. مورد بعدی را بفرست.",storageRequests:[{operation:"upsert",collection:"balochi-knowledge",record:{word:clean(s.candidate),meaning:clean(s.teacherNote),pronunciation:clean(s.pronunciation),variant:"مکرانی"}}],conversation:{active:true,state:{workflow:"teacher_entry",stage:"collect_entry",dialect:"makrani"}}};
 if(s.stage==="approval"&&m==="اصلاح")return reply("نسخه اصلاح‌شده را دوباره بفرست.",{workflow:"teacher_entry",stage:"collect_entry",dialect:"makrani"});
 return reply("برای ادامه «تأیید» یا «اصلاح» بنویس.",s);
 }
