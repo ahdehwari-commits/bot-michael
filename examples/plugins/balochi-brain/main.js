@@ -20,10 +20,12 @@ return reply("برای ادامه «تأیید» یا «اصلاح» بنویس.
 }
 function onContext(input){
 const m=clean(input&&input.message).toLowerCase();
-if(!["بلوچی","بلوچی مکرانی","balochi","makrani"].some(x=>m.indexOf(x)>=0))return null;
 const rows=input&&input.context&&Array.isArray(input.context.approvedKnowledge)?input.context.approvedKnowledge:[];
+const topicMatch=["بلوچی","بلوچی مکرانی","balochi","makrani","مکرانی"].some(x=>m.indexOf(x)>=0);
+const wordMatch=rows.some(x=>x&&typeof x.word==="string"&&m.indexOf(x.word.toLowerCase())>=0);
+if(!topicMatch&&!wordMatch)return null;
 const approved=rows.filter(x=>x&&x.status==="approved"&&x.variant==="مکرانی"&&typeof x.word==="string"&&typeof x.meaning==="string").slice(0,40);
-const learned=approved.length?"\nواژگان تأییدشده آموزگار:\\n"+approved.map(x=>"- "+clean(x.word)+" = "+clean(x.meaning)+(x.pronunciation?" ("+clean(x.pronunciation)+")":"")).join("\\n"):"\\nهنوز واژه تأییدشده‌ای در پایگاه محلی موجود نیست.";
+const learned=approved.length?"\nواژگان تأییدشده آموزگار:\n"+approved.map(x=>"- "+clean(x.word)+" = "+clean(x.meaning)+(x.pronunciation?" ("+clean(x.pronunciation)+")":"")).join("\n"):"\nهنوز واژه تأییدشده‌ای در پایگاه محلی موجود نیست.";
 return {context:"کاربر آموزگار بلوچی و مایکل زبان‌آموز است. فقط گونه مکرانی هدف است. واژه، معنی یا تلفظ تأییدنشده را حقیقت معرفی نکن. اگر داده تأییدشده در دسترس نیست از آموزگار سؤال کن و گونه‌های دیگر را به مکرانی تعمیم نده."+learned};
 }
 globalThis.MichaelPlugin=Object.freeze({onCommand:onCommand,onConversationMessage:onConversationMessage,onContext:onContext});
