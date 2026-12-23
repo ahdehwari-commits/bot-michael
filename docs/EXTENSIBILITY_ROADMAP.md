@@ -16,13 +16,24 @@ Keep personality, conversation, permissions and lifecycle in the host. Add domai
 - No APK build, Flutter test or device test is claimed by this document.
 
 ## In-app development updater
-See `docs/MICHAEL_IN_APP_DEVELOPMENT_UPDATER.md`. Existing `.mplugin` installation already supports signed package import, per-plugin version retention, settings preservation and runtime rollback. A signed `.mdev` bundle and native DEX module loader are not implemented. The checked branch currently lacks the complete Android Gradle/Kotlin host scaffold, so the native loader and Android PackageInstaller bridge must not be claimed or compiled until that baseline is restored.
+The supported extension route is the existing signed `.mplugin` installer and
+sandboxed JavaScript runtime. It already handles signature/hash checks,
+compatibility, versioned storage, settings preservation and activation rollback.
+Plugins can add commands, workflows, settings, home cards, knowledge and use
+existing host capability brokers. They cannot add arbitrary native code.
+
+The experimental `.mdev`/DEX loader has been removed from the stable path.
+Do not reintroduce dynamic DEX loading, a custom MainActivity, JNI bridges or
+native class loaders as a shortcut for plugin extensibility. A new Android
+permission, platform dependency, native inference backend or hardware driver
+requires a deliberate host APK change, tested separately from plugin packages.
+See `docs/MICHAEL_IN_APP_DEVELOPMENT_UPDATER.md`.
 
 ## Remaining work, in order
 1. Establish reproducible Flutter analysis, tests and Android build in CI; verify camera backend selection, NV21, rotation, ML Kit API compatibility and A55 startup. Preserve previous working baseline.
 2. Build and test a real local llama.cpp Android runtime driver behind the existing bridge, with explicit model import, memory limits, cancellation and no network fallback. Model files must be separately supplied with license and checksum; never auto-download.
 3. Complete plugin contribution registry: dynamically discover task descriptors, engine choices and settings; render task selection and priority reordering in the main UI. Namespaced IDs alone do not provide this UI.
-4. Implement signed `.mdev` development bundles, transactional multi-component install, native DEX module loader, health checks and rollback; add Android PackageInstaller handoff for unavoidable in-place host APK updates. Existing `.mplugin` lifecycle already covers individual plugin install/enable/disable/upgrade/settings migration/runtime rollback.
+4. Complete declarative contribution discovery and main-screen integration using the existing signed `.mplugin` lifecycle. Keep native host changes separate and only add them for capabilities that cannot be expressed through the current host API.
 5. Declarative UI and workflow extensions: bounded forms, menus, actions, state transitions and main-screen contributions. Expose host capabilities through versioned contracts, not arbitrary source modification. Keep stable IDs and defaults; no repeated permission prompts after valid consent.
 6. Balochi: vocabulary, pronunciation, grammar, translation, dialogue and review; approved local records; task-specific routing and lightweight local models. Add tests for corrections, persistence and recovery. No trained Balochi model is supplied.
 7. Model Hub: discover installed providers, runtime readiness, model compatibility, per-task priorities, timeouts and clear failure diagnostics. No cloud fallback. Local model files and signed plugin packages are separate.
