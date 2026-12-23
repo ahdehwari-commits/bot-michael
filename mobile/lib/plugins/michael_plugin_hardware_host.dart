@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Size;
 
 import 'package:camera/camera.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -270,6 +271,7 @@ class MichaelPluginHardwareHost {
         'camera.capture' => 'camera.frames.read',
         'microphone.capture' => 'microphone.audio.read',
         'speaker.playback' => 'speaker.playback',
+        'voice.output.control' => 'speaker.playback',
         'sensors.accelerometer' ||
         'sensors.gyroscope' ||
         'sensors.magnetometer' => 'sensors.motion.read',
@@ -561,7 +563,8 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
     CameraImage image,
     CameraDescription camera,
   ) {
-    if (image.planes.length != 3 || image.width <= 0 || image.height <= 0) {
+    if (image.planes.length != 3 || image.width <= 0 || image.height <= 0 ||
+        image.width.isOdd || image.height.isOdd) {
       return null;
     }
     final width = image.width;
@@ -576,15 +579,15 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       final rowStart = row * yPlane.bytesPerRow;
       for (var col = 0; col < width; col++) {
         nv21[outputIndex++] =
-            yPlane.bytes[rowStart + col * yPlane.bytesPerPixel!];
+            yPlane.bytes[rowStart + col * (yPlane.bytesPerPixel ?? 1)];
       }
     }
     for (var row = 0; row < height ~/ 2; row++) {
       final uRowStart = row * uPlane.bytesPerRow;
       final vRowStart = row * vPlane.bytesPerRow;
       for (var col = 0; col < width ~/ 2; col++) {
-        final uIndex = uRowStart + col * uPlane.bytesPerPixel!;
-        final vIndex = vRowStart + col * vPlane.bytesPerPixel!;
+        final uIndex = uRowStart + col * (uPlane.bytesPerPixel ?? 1);
+        final vIndex = vRowStart + col * (vPlane.bytesPerPixel ?? 1);
         nv21[outputIndex++] = vPlane.bytes[vIndex];
         nv21[outputIndex++] = uPlane.bytes[uIndex];
       }
