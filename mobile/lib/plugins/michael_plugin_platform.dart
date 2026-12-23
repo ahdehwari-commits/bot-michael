@@ -184,6 +184,7 @@ class MichaelPluginPlatform {
     }
     final matches = modelHub.providers.where((p) =>
       p.id == providerId && p.role == 'training' && p.selectable &&
+      p.contribution.tasks.contains(task) &&
       p.contribution.runtime.execution == 'on-device' &&
       p.contribution.modelIds.contains(modelId) &&
       modelExecutionBridge.canExecute(p.contribution)).toList();
