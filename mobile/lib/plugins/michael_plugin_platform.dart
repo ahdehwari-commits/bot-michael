@@ -167,6 +167,69 @@ class MichaelPluginPlatform {
     );
   }
 
+  // Per-task choices are explicit, local-only and validated again at use time.
+  // This is a host API; no automatic download or runtime installation occurs.
+  static const _trainingTasks = <String>{
+    'dialogue', 'vocabulary', 'grammar', 'translation', 'review',
+  };
+
+  Future<void> selectTrainingModel({
+    required String task,
+    required String providerId,
+    required String modelId,
+  }) async {
+    _ensureInitialized();
+    if (!_trainingTasks.contains(task)) {
+      throw ArgumentError.value(task, 'task');
+    }
+    final matches = modelHub.providers.where((p) =>
+      p.id == providerId && p.role == 'training' && p.selectable &&
+      p.contribution.runtime.execution == 'on-device' &&
+      p.contribution.modelIds.contains(modelId) &&
+      modelExecutionBridge.canExecute(p.contribution)).toList();
+    if (matches.length != 1) {
+      throw StateError('موتور محلی آموزش آماده اجرا نیست.');
+    }
+    await _secureStorage.write(
+      key: 'michael.training.task.$task',
+      value: jsonEncode({'providerId': providerId, 'modelId': modelId}),
+    );
+  }
+
+  Stream<String> streamTrainingTask({
+    required String task,
+    required String prompt,
+    List<Map<String, String>> history = const <Map<String, String>>[],
+  }) async* {
+    _ensureInitialized();
+    if (!_trainingTasks.contains(task)) {
+      throw ArgumentError.value(task, 'task');
+    }
+    final saved = await _secureStorage.read(key: 'michael.training.task.$task');
+    if (saved == null) throw StateError('برای این وظیفه موتور انتخاب نشده است.');
+    final selection = jsonDecode(saved);
+    if (selection is! Map<String, dynamic> ||
+        selection['providerId'] is! String || selection['modelId'] is! String) {
+      throw const FormatException('انتخاب موتور آموزش معتبر نیست.');
+    }
+    final providerId = selection['providerId'] as String;
+    final modelId = selection['modelId'] as String;
+    final matches = modelHub.providers.where((p) =>
+      p.id == providerId && p.role == 'training' && p.selectable &&
+      p.contribution.runtime.execution == 'on-device' &&
+      p.contribution.modelIds.contains(modelId) &&
+      modelExecutionBridge.canExecute(p.contribution)).toList();
+    if (matches.length != 1) {
+      throw StateError('موتور محلی انتخاب‌شده دیگر آماده نیست.');
+    }
+    yield* streamModelCompletion(
+      providerId: providerId,
+      modelId: modelId,
+      prompt: '[task:$task] $prompt',
+      history: history,
+    );
+  }
+
   /// Uses the stable role selection stored by the host.
   Stream<String> streamSelectedModelCompletion({
     required String role,
