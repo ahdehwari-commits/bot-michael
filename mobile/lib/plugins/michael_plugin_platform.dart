@@ -769,7 +769,41 @@ class MichaelPluginPlatform {
           manifest: plugin.manifest,
           requests: rawRequests,
         );
-        finalResult = runtime.invokeHardwareResult(hardwareResults) ?? result;
+        finalResult = runtime.invokeHardwareResult(
+              hardwareResults,
+              context: const <String, dynamic>{'stage': 'analysis'},
+            ) ??
+            result;
+
+        // A hardware-result callback may request one narrowly scoped follow-up
+        // motion action. This enables perception -> steering without allowing
+        // recursive plugin-controlled hardware chains.
+        final followUpRequests = finalResult?['hardwareRequests'];
+        if (followUpRequests != null) {
+          if (followUpRequests is! List || followUpRequests.length > 1) {
+            return 'افزونه بیش از یک فرمان حرکتی پیگیری درخواست کرد؛ میزبان آن را رد کرد.';
+          }
+          if (followUpRequests.isNotEmpty) {
+            final request = followUpRequests.single;
+            if (request is! Map<String, dynamic> ||
+                request['capability'] != 'robot.motion.request' ||
+                !const {'drive', 'stop'}.contains(request['operation'])) {
+              return 'مرحله پیگیری فقط یک فرمان محدود حرکت یا توقف را می‌پذیرد.';
+            }
+            final followUpResults = await host.executeRequests(
+              manifest: plugin.manifest,
+              requests: followUpRequests,
+            );
+            finalResult = runtime.invokeHardwareResult(
+                  followUpResults,
+                  context: const <String, dynamic>{'stage': 'motion'},
+                ) ??
+                finalResult;
+            if (finalResult?['hardwareRequests'] != null) {
+              return 'زنجیره فرمان سخت‌افزاری بیش از حد مجاز بود و متوقف شد.';
+            }
+          }
+        }
       }
       final message = finalResult?['message'] ?? result?['message'];
       if (message is String && message.trim().isNotEmpty) {
