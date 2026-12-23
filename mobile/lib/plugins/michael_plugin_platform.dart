@@ -961,6 +961,99 @@ class MichaelPluginPlatform {
   String _settingStorageKey(String pluginId, String settingId) =>
       'michael.plugin.setting.$pluginId.$settingId';
 
+  String _pluginKnowledgeFilePath(String pluginId) {
+    final safeId = sha256.convert(utf8.encode(pluginId)).toString();
+    return '${_root.path}/plugin-data/$safeId/knowledge.json';
+  }
+
+  Future<List<Map<String, dynamic>>> _readPluginKnowledge(
+    String pluginId,
+  ) async {
+    final file = File(_pluginKnowledgeFilePath(pluginId));
+    if (!await file.exists()) return <Map<String, dynamic>>[];
+    final bytes = await file.readAsBytes();
+    if (bytes.length > 5 * 1024 * 1024) {
+      throw const FormatException('Local plugin knowledge database exceeds 5 MB.');
+    }
+    final decoded = jsonDecode(utf8.decode(bytes));
+    if (decoded is! Map<String, dynamic> ||
+        decoded['schemaVersion'] != 1 ||
+        decoded['records'] is! List) {
+      throw const FormatException('Local plugin knowledge database is invalid.');
+    }
+    return (decoded['records'] as List)
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .take(10000)
+        .toList(growable: false);
+  }
+
+  /// Applies a narrowly-scoped, permission-gated local knowledge write.
+  /// Plugins cannot choose paths, access other plugins' data, or write files.
+  Future<void> _applyPluginStorageRequests(
+    MichaelManagedPlugin plugin,
+    dynamic rawRequests,
+  ) async {
+    if (rawRequests == null) return;
+    if (!plugin.manifest.permissions.contains('storage.localKnowledge')) {
+      throw StateError('Plugin did not declare storage.localKnowledge permission.');
+    }
+    if (rawRequests is! List || rawRequests.length > 4) {
+      throw const FormatException('Plugin local storage requests are invalid.');
+    }
+    final records = await _readPluginKnowledge(plugin.manifest.id);
+    for (final raw in rawRequests) {
+      if (raw is! Map<String, dynamic> ||
+          raw['operation'] != 'upsert' ||
+          raw['collection'] != 'balochi-knowledge' ||
+          raw['record'] is! Map<String, dynamic>) {
+        throw const FormatException('Unsupported local knowledge operation.');
+      }
+      final input = Map<String, dynamic>.from(raw['record'] as Map);
+      final word = input['word'];
+      final meaning = input['meaning'];
+      final pronunciation = input['pronunciation'];
+      if (word is! String || word.trim().isEmpty || word.length > 200 ||
+          meaning is! String || meaning.trim().isEmpty || meaning.length > 1000 ||
+          (pronunciation != null &&
+              (pronunciation is! String || pronunciation.length > 300))) {
+        throw const FormatException('Approved Balochi entry has invalid fields.');
+      }
+      final normalized = '${word.trim().toLowerCase()}\n${meaning.trim().toLowerCase()}';
+      final id = sha256.convert(utf8.encode(normalized)).toString();
+      final record = <String, dynamic>{
+        'id': id,
+        'word': word.trim(),
+        'meaning': meaning.trim(),
+        if (pronunciation is String && pronunciation.trim().isNotEmpty)
+          'pronunciation': pronunciation.trim(),
+        'variant': 'مکرانی',
+        'status': 'approved',
+        'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      };
+      final index = records.indexWhere((item) => item['id'] == id);
+      if (index >= 0) {
+        records[index] = record;
+      } else {
+        if (records.length >= 10000) {
+          throw const StateError('Local Balochi knowledge database is full.');
+        }
+        records.add(record);
+      }
+    }
+    final file = File(_pluginKnowledgeFilePath(plugin.manifest.id));
+    await file.parent.create(recursive: true);
+    final encoded = jsonEncode({'schemaVersion': 1, 'records': records});
+    final bytes = utf8.encode(encoded);
+    if (bytes.length > 5 * 1024 * 1024) {
+      throw const FormatException('Local plugin knowledge database exceeds 5 MB.');
+    }
+    final temporary = File('${file.path}.tmp');
+    await temporary.writeAsBytes(bytes, flush: true);
+    if (await file.exists()) await file.delete();
+    await temporary.rename(file.path);
+  }
+
   /// Collects bounded domain knowledge from enabled plugins for the main AI.
   Future<String> buildContextForMessage(String message) async {
     _ensureInitialized();
@@ -973,7 +1066,7 @@ class MichaelPluginPlatform {
       if (!relevant) continue;
       try {
         final runtime = await _runtimeFor(plugin);
-        final result = runtime.invokeContext(message);
+        final knowledge = await _readPluginKnowledge(plugin.manifest.id);\n        final result = runtime.invokeContext(message, knowledgeRecords: knowledge);
         final context = result?['context'];
         if (context is! String || context.trim().isEmpty) continue;
         final safe = context.trim();
@@ -1021,6 +1114,7 @@ class MichaelPluginPlatform {
       );
       if (result == null) return null;
       var finalResult = result;
+      await _applyPluginStorageRequests(plugin, result['storageRequests']);
       final rawRequests = result['hardwareRequests'];
       if (rawRequests != null) {
         if (rawRequests is! List) throw const FormatException('Plugin conversation hardware requests must be a list.');
