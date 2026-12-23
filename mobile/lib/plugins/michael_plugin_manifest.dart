@@ -300,6 +300,8 @@ class MichaelPluginHardwareDeclaration {
     const supported = <String>{
       'camera.capture',
       'microphone.capture',
+      'ui.aura.overlay',
+      'voice.output.control',
       'speaker.playback',
       'sensors.accelerometer',
       'sensors.gyroscope',
