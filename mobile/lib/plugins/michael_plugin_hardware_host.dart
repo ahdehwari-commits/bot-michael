@@ -320,7 +320,7 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
   @override
   bool supportsOperation(String capabilityId, String operation) =>
       capabilityId == 'camera.capture' &&
-      const {'capture', 'analyzeObjects', 'analyzeFaces', 'trackObjects'}.contains(operation);
+      const {'capture', 'analyzeObjects', 'analyzeFaces', 'trackObjects', 'trackFaces'}.contains(operation);
 
   @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
@@ -387,6 +387,13 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       await controller.initialize();
       if (operation == 'trackObjects') {
         return await _trackObjects(
+          controller: controller,
+          camera: camera,
+          arguments: arguments,
+        );
+      }
+      if (operation == 'trackFaces') {
+        return await _trackFaces(
           controller: controller,
           camera: camera,
           arguments: arguments,
@@ -555,6 +562,91 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
     }
     return <String, dynamic>{
       'analysis': 'object-tracking-stream',
+      'mode': 'stream',
+      'frameCount': frames.length,
+      'durationMs': durationMs,
+      'trackingIdsAvailable': true,
+      'frames': frames,
+    };
+  }
+
+  Future<Map<String, dynamic>> _trackFaces({
+    required CameraController controller,
+    required CameraDescription camera,
+    required Map<String, dynamic> arguments,
+  }) async {
+    final requestedFrames = arguments['maxFrames'];
+    final maxFrames = requestedFrames is int
+        ? requestedFrames.clamp(1, 24).toInt()
+        : 12;
+    final requestedDuration = arguments['durationMs'];
+    final durationMs = requestedDuration is int
+        ? requestedDuration.clamp(500, 4000).toInt()
+        : 2200;
+    final detector = FaceDetector(
+      options: FaceDetectorOptions(
+        performanceMode: FaceDetectorMode.fast,
+        enableTracking: true,
+      ),
+    );
+    final frames = <Map<String, dynamic>>[];
+    final completed = Completer<void>();
+    var processingFrame = false;
+    Object? lastFrameError;
+    Timer? timeout;
+
+    try {
+      await controller.startImageStream((CameraImage image) async {
+        if (processingFrame || completed.isCompleted) return;
+        processingFrame = true;
+        try {
+          final input = _cameraImageToInputImage(image, camera);
+          if (input == null) return;
+          final faces = await detector.processImage(input);
+          frames.add(<String, dynamic>{
+            'index': frames.length,
+            'faces': faces.map((face) => <String, dynamic>{
+              'trackingId': face.trackingId,
+              'bounds': <String, double>{
+                'left': face.boundingBox.left,
+                'top': face.boundingBox.top,
+                'right': face.boundingBox.right,
+                'bottom': face.boundingBox.bottom,
+              },
+              'yaw': face.headEulerAngleY,
+              'roll': face.headEulerAngleZ,
+            }).toList(growable: false),
+          });
+          if (frames.length >= maxFrames && !completed.isCompleted) {
+            completed.complete();
+          }
+        } catch (error) {
+          lastFrameError = error;
+        } finally {
+          processingFrame = false;
+        }
+      });
+      timeout = Timer(Duration(milliseconds: durationMs), () {
+        if (!completed.isCompleted) completed.complete();
+      });
+      await completed.future;
+    } finally {
+      timeout?.cancel();
+      if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+      final drainDeadline = DateTime.now().add(const Duration(milliseconds: 600));
+      while (processingFrame && DateTime.now().isBefore(drainDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await detector.close();
+    }
+
+    if (frames.isEmpty && lastFrameError != null) {
+      throw StateError('ML Kit could not process face frames: ${lastFrameError.runtimeType}');
+    }
+    return <String, dynamic>{
+      'analysis': 'face-tracking-stream',
       'mode': 'stream',
       'frameCount': frames.length,
       'durationMs': durationMs,
