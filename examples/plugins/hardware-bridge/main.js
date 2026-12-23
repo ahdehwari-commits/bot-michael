@@ -38,6 +38,9 @@ globalThis.MichaelPlugin = Object.freeze({
         return { hardwareRequests: [
           hardwareRequest("camera.capture", "trackScene", {
             lens: "back", maxFrames: 12, durationMs: 2400
+          }),
+          hardwareRequest("camera.capture", "classifyScene", {
+            lens: "back", maxFrames: 8, durationMs: 1800
           })
         ] };
       case "aura.show":
@@ -72,6 +75,18 @@ globalThis.MichaelPlugin = Object.freeze({
         return data.available
           ? "تله‌متری ربات دریافت شد؛ وضعیت اتصال و ایمنی بررسی شد."
           : "تله‌متری ربات هنوز در دسترس نیست.";
+      }
+      if (result.capability === "camera.capture" && data.analysis === "custom-scene-label-stream") {
+        const labels = new Map();
+        for (const frame of (data.frames || [])) {
+          for (const item of (frame.labels || [])) {
+            labels.set(item.label, Math.max(labels.get(item.label) || 0, item.confidence || 0));
+          }
+        }
+        return "طبقه‌بندی صحنه محلی انجام شد؛ برچسب‌ها: " +
+          (Array.from(labels.entries()).map(([label, score]) =>
+            label + " (" + Math.round(score * 100) + "%)").join("، ") || "هیچ برچسبی") +
+          "؛ این خروجی کادر مکانی ندارد.";
       }
       if (result.capability === "camera.capture" && data.analysis === "custom-scene-object-tracking-stream") {
         const labels = new Set();
