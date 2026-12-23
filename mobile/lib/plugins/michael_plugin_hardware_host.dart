@@ -879,6 +879,8 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
             ..addAll(currentCenters);
           frames.add(<String, dynamic>{
             'index': frames.length,
+            'imageWidth': image.width,
+            'imageHeight': image.height,
             'people': people,
           });
           if (frames.length >= maxFrames && !completed.isCompleted) {
