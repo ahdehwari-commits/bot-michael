@@ -20,16 +20,22 @@ interface MichaelNativeModule {
 
 class MichaelNativeModuleRegistrar internal constructor(
     private val moduleId: String,
-    private val register: (String, (Context, Any?, MethodChannel.Result) -> Unit) -> Unit
+    private val register: (String, Set<String>, (Context, String, Any?, MethodChannel.Result) -> Unit) -> Unit
 ) {
     fun registerMethod(
         methodName: String,
-        handler: (Context, Any?, MethodChannel.Result) -> Unit
+        allowedPluginIds: Set<String> = emptySet(),
+        handler: (Context, String, Any?, MethodChannel.Result) -> Unit
     ) {
         require(methodName.startsWith("$moduleId.") && methodName.length <= 160) {
             "Native module methods must be namespaced by module ID."
         }
-        register(methodName, handler)
+        require(allowedPluginIds.size <= 32 && allowedPluginIds.all {
+            it.matches(Regex("^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+){1,}$"))
+        }) {
+            "Native module plugin allowlist is invalid."
+        }
+        register(methodName, allowedPluginIds.toSet(), handler)
     }
 }
 
@@ -40,9 +46,13 @@ class MainActivity : FlutterActivity() {
     )
 
     private val channelName = "com.michael.robot.michael/native_modules"
+    private data class NativeMethod(
+        val allowedPluginIds: Set<String>,
+        val handler: (Context, String, Any?, MethodChannel.Result) -> Unit
+    )
+
     private val loadedModules = ConcurrentHashMap<String, LoadedModule>()
-    private val nativeMethods =
-        ConcurrentHashMap<String, (Context, Any?, MethodChannel.Result) -> Unit>()
+    private val nativeMethods = ConcurrentHashMap<String, NativeMethod>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -52,18 +62,8 @@ class MainActivity : FlutterActivity() {
                     "loadDexModule" -> loadDexModule(call.arguments, result)
                     "unloadDexModule" -> unloadDexModule(call.arguments, result)
                     "nativeModuleStatus" -> result.success(loadedModules.keys.toList())
-                    else -> {
-                        val handler = nativeMethods[call.method]
-                        if (handler == null) {
-                            result.notImplemented()
-                        } else {
-                            try {
-                                handler(this, call.arguments, result)
-                            } catch (error: Throwable) {
-                                result.error("NATIVE_MODULE_ERROR", error.message, null)
-                            }
-                        }
-                    }
+                    "invokeNativeModule" -> invokeNativeModule(call.arguments, result)
+                    else -> result.notImplemented()
                 }
             }
     }
@@ -114,9 +114,9 @@ class MainActivity : FlutterActivity() {
             val moduleClass = loader.loadClass(entrypoint)
             val instance = moduleClass.getDeclaredConstructor().newInstance() as? MichaelNativeModule
                 ?: throw IllegalArgumentException("Entrypoint must implement MichaelNativeModule.")
-            val registrar = MichaelNativeModuleRegistrar(moduleId) { methodName, handler ->
+            val registrar = MichaelNativeModuleRegistrar(moduleId) { methodName, allowedPluginIds, handler ->
                 check(!nativeMethods.containsKey(methodName)) { "Native method already registered: $methodName" }
-                nativeMethods[methodName] = handler
+                nativeMethods[methodName] = NativeMethod(allowedPluginIds, handler)
             }
             instance.onLoad(this, registrar)
             loadedModules[moduleId] = LoadedModule(instance, loader)
@@ -124,6 +124,32 @@ class MainActivity : FlutterActivity() {
         } catch (error: Throwable) {
             nativeMethods.keys.removeIf { it.startsWith("$moduleId.") }
             result.error("MODULE_LOAD_FAILED", error.message ?: error.javaClass.simpleName, null)
+        }
+    }
+
+    private fun invokeNativeModule(arguments: Any?, result: MethodChannel.Result) {
+        val args = arguments as? Map<*, *>
+        val pluginId = args?.get("pluginId") as? String
+        val methodName = args?.get("methodName") as? String
+        if (pluginId == null ||
+            !pluginId.matches(Regex("^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+){1,}$")) ||
+            methodName == null || methodName.length > 160) {
+            result.error("INVALID_NATIVE_CALL", "Native module call metadata is invalid.", null)
+            return
+        }
+        val method = nativeMethods[methodName]
+        if (method == null) {
+            result.error("UNKNOWN_NATIVE_METHOD", "Native module method is not registered.", null)
+            return
+        }
+        if (!method.allowedPluginIds.contains(pluginId)) {
+            result.error("NATIVE_CALL_DENIED", "This plugin is not authorized by the native module.", null)
+            return
+        }
+        try {
+            method.handler(this, pluginId, args["arguments"], result)
+        } catch (error: Throwable) {
+            result.error("NATIVE_MODULE_ERROR", error.message, null)
         }
     }
 
