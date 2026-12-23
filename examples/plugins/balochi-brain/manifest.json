@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "org.michael.balochi-brain",
   "name": "Balochi Brain Hybrid",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": {
     "id": "org.michael.samples",
     "keyId": "replace-with-real-publisher-key-id"
