@@ -47,7 +47,7 @@ class MichaelPluginJsRuntime implements MichaelModelAdapterExecutor {
       runtime.evaluate('''
         globalThis.MichaelPluginContext = Object.freeze({
           pluginId: ${jsonEncode(manifest.id)},
-          apiVersion: ${jsonEncode('1.2.0')}
+          apiVersion: ${jsonEncode('1.3.0')}
         });
       ''');
       runtime.evaluate(source);
