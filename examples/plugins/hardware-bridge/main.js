@@ -87,6 +87,42 @@ globalThis.MichaelPlugin = Object.freeze({
       };
     }
 
+    if (input?.context?.commandId !== "robot.follow.start") {
+      const lines = results.map(result => {
+        if (!result || result.ok !== true) {
+          return "درخواست سخت‌افزاری انجام نشد: " +
+            (result?.message || result?.error || "خطای نامشخص");
+        }
+        const data = result.data || {};
+        if (result.capability === "camera.capture") {
+          return data.analysis === "objects"
+            ? "تحلیل عکس انجام شد؛ " + data.count + " شیء پیدا شد."
+            : data.bytes
+              ? "عکس واقعی ثبت شد (" + data.bytes + " بایت)."
+              : "تحلیل دوربین انجام شد.";
+        }
+        if (result.capability === "ui.aura.overlay") {
+          return data.accepted ? "نمایش آورا فعال شد." : "نمایش آورا فعال نشد.";
+        }
+        if (result.capability === "microphone.capture") {
+          return "قطعه صوتی کوتاه ثبت شد (" + data.durationMs + " میلی‌ثانیه).";
+        }
+        if (result.capability.startsWith("sensors.")) {
+          return "از حسگر " + result.capability + " تعداد " + data.sampleCount + " نمونه دریافت شد.";
+        }
+        if (result.capability === "bluetooth.connect") {
+          return data.available
+            ? "وضعیت تله‌متری ربات دریافت شد."
+            : data.connected ? "اتصال BLE برقرار شد." : "وضعیت اتصال BLE بررسی شد.";
+        }
+        if (result.capability === "robot.motion.request") {
+          return data.accepted ? "فرمان حرکتی به کنترلر ارسال شد." : "کنترلر فرمان را نپذیرفت.";
+        }
+        return "عملیات سخت‌افزاری انجام شد.";
+      });
+      return { message: lines.join("\\n") };
+    }
+
     const cameraResult = results.find(result =>
       result?.capability === "camera.capture" &&
       result?.data?.analysis === "person-pose-tracking-stream"
