@@ -6,6 +6,8 @@ import 'package:michael_mobile/plugins/michael_plugin_voice_output_host.dart';
 import 'package:michael_mobile/services/michael_voice_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('Plugin Host API 1.3 adapters', () {
     test('manifest parser accepts the new host-owned capability IDs', () {
       final declaration = MichaelPluginHardwareDeclaration.fromJson({
