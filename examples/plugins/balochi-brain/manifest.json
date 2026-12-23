@@ -7,8 +7,13 @@
     "id": "org.michael.samples",
     "keyId": "replace-with-real-publisher-key-id"
   },
-  "host": { "minVersion": "0.3.0", "minBuild": 1 },
-  "api": { "min": "1.2.0" },
+  "host": {
+    "minVersion": "0.3.0",
+    "minBuild": 1
+  },
+  "api": {
+    "min": "1.2.0"
+  },
   "entrypoint": "main.js",
   "permissions": [
     "voice.registerCommand",
@@ -17,22 +22,48 @@
     "storage.localKnowledge"
   ],
   "platforms": {
-    "android": { "support": "partial" },
-    "ios": { "support": "partial" },
-    "web": { "support": "partial" }
+    "android": {
+      "support": "partial"
+    },
+    "ios": {
+      "support": "partial"
+    },
+    "web": {
+      "support": "partial"
+    }
   },
   "contributions": {
     "commands": [
       {
         "id": "balochi.lesson.start",
-        "phrases": ["شروع آموزش بلوچی", "تمرین بلوچی"],
+        "phrases": [
+          "شروع آموزش بلوچی",
+          "تمرین بلوچی"
+        ],
         "skill": "balochi.lesson.start"
+      },
+      {
+        "id": "balochi.lesson.review",
+        "phrases": [
+          "مرور بلوچی",
+          "آزمون بلوچی"
+        ],
+        "skill": "balochi.lesson.review"
       }
     ],
     "context": [
       {
         "id": "balochi.teacher.context",
-        "topics": ["بلوچی", "بلوچی مکرانی", "واژگان بلوچی", "مکرانی", "واژه", "معنی", "تلفظ", "ترجمه"],
+        "topics": [
+          "بلوچی",
+          "بلوچی مکرانی",
+          "واژگان بلوچی",
+          "مکرانی",
+          "واژه",
+          "معنی",
+          "تلفظ",
+          "ترجمه"
+        ],
         "description": "کاربر آموزگار است و مایکل زبان‌آموز بلوچی مکرانی است؛ فقط داده تأییدشده معتبر است."
       }
     ],
@@ -41,21 +72,31 @@
         "id": "balochi.variant",
         "kind": "select",
         "label": "گونه زبانی",
-        "options": ["مکرانی"],
+        "options": [
+          "مکرانی"
+        ],
         "defaultValue": "مکرانی"
       },
       {
         "id": "balochi.script",
         "kind": "select",
         "label": "خط نمایش",
-        "options": ["عربی", "لاتین"],
+        "options": [
+          "عربی",
+          "لاتین"
+        ],
         "defaultValue": "عربی"
       },
       {
         "id": "balochi.level",
         "kind": "select",
         "label": "سطح آموزشی مایکل",
-        "options": ["مقدماتی", "پایه", "متوسط", "پیشرفته"],
+        "options": [
+          "مقدماتی",
+          "پایه",
+          "متوسط",
+          "پیشرفته"
+        ],
         "defaultValue": "مقدماتی"
       },
       {
@@ -78,11 +119,17 @@
         },
         "runtime": {
           "engine": "llama.cpp.android",
-          "format": ["gguf"],
+          "format": [
+            "gguf"
+          ],
           "execution": "on-device"
         },
-        "capabilities": ["chat.completions"],
-        "modelIds": ["qwen2.5-0.5b-instruct-q4km"]
+        "capabilities": [
+          "chat.completions"
+        ],
+        "modelIds": [
+          "qwen2.5-0.5b-instruct-q4km"
+        ]
       }
     ]
   }
