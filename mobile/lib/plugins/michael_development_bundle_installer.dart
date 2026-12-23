@@ -346,8 +346,9 @@ class MichaelDevelopmentBundleInstaller {
     if (!Platform.isAndroid) return;
     final preferences = await SharedPreferences.getInstance();
     final support = await getApplicationSupportDirectory();
-    final root = await Directory('${support.path}/michael_native_modules')
-        .resolveSymbolicLinks();
+    final rootDirectory = Directory('${support.path}/michael_native_modules');
+    if (!await rootDirectory.exists()) return;
+    final root = await rootDirectory.resolveSymbolicLinks();
     for (final key in preferences.getKeys().where((k) => k.startsWith(_activePrefix))) {
       try {
         final metadata = jsonDecode(preferences.getString(key)!) as Map<String, dynamic>;
@@ -370,7 +371,6 @@ class MichaelDevelopmentBundleInstaller {
   }
 
   static const _validId = r'^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+){1,}$';
-  static final RegExp _idPattern = RegExp(_validId);
   static final RegExp _semver = RegExp(r'^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$');
 
   String _requiredString(Map<String, dynamic> json, String key) {
@@ -403,8 +403,8 @@ class MichaelDevelopmentBundleInstaller {
   }
 
   int _compareVersions(String a, String b) {
-    final aa = a.split('.').map((x) => int.parse(x)).toList();
-    final bb = b.split('.').map((x) => int.parse(x)).toList();
+    final aa = a.split(RegExp(r'[-+]')).first.split('.').map((x) => int.parse(x)).toList();
+    final bb = b.split(RegExp(r'[-+]')).first.split('.').map((x) => int.parse(x)).toList();
     for (var i = 0; i < 3; i++) {
       if (aa[i] != bb[i]) return aa[i].compareTo(bb[i]);
     }
