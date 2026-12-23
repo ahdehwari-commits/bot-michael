@@ -1066,7 +1066,8 @@ class MichaelPluginPlatform {
       if (!relevant) continue;
       try {
         final runtime = await _runtimeFor(plugin);
-        final knowledge = await _readPluginKnowledge(plugin.manifest.id);\n        final result = runtime.invokeContext(message, knowledgeRecords: knowledge);
+        final knowledge = await _readPluginKnowledge(plugin.manifest.id);
+        final result = runtime.invokeContext(message, knowledgeRecords: knowledge);
         final context = result?['context'];
         if (context is! String || context.trim().isEmpty) continue;
         final safe = context.trim();
