@@ -287,6 +287,7 @@ class MichaelPluginHardwareHost {
         'device.vibration' => 'device.vibration',
         'device.battery.read' => 'device.battery.read',
         'security.biometric.prompt' => 'security.biometric.prompt',
+        'native.module.invoke' => 'native.module.invoke',
         _ => null,
       };
 
