@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -28,7 +29,7 @@ class MichaelAuraPresentationAdapter extends MichaelPluginHardwareAdapter {
 
   @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async =>
-      capabilityId == 'ui.aura.overlay' && Theme.of(contextProvider()).platform != TargetPlatform.fuchsia
+      capabilityId == 'ui.aura.overlay' && Platform.isAndroid
           ? MichaelCapabilityState.available
           : MichaelCapabilityState.unsupported;
 
