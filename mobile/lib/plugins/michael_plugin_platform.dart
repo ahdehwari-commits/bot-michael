@@ -205,22 +205,44 @@ class MichaelPluginPlatform {
     if (!_trainingTasks.contains(task)) {
       throw ArgumentError.value(task, 'task');
     }
+
+    // A user-pinned task choice wins. Otherwise select the highest-priority
+    // ready, enabled, on-device provider that explicitly supports this task.
     final saved = await _secureStorage.read(key: 'michael.training.task.$task');
-    if (saved == null) throw StateError('برای این وظیفه موتور انتخاب نشده است.');
-    final selection = jsonDecode(saved);
-    if (selection is! Map<String, dynamic> ||
-        selection['providerId'] is! String || selection['modelId'] is! String) {
-      throw const FormatException('انتخاب موتور آموزش معتبر نیست.');
+    String? providerId;
+    String? modelId;
+    if (saved != null) {
+      final selection = jsonDecode(saved);
+      if (selection is! Map<String, dynamic> ||
+          selection['providerId'] is! String ||
+          selection['modelId'] is! String) {
+        throw const FormatException('انتخاب موتور آموزش معتبر نیست.');
+      }
+      providerId = selection['providerId'] as String;
+      modelId = selection['modelId'] as String;
+    } else {
+      final candidates = modelHub.providers.where((p) =>
+        p.role == 'training' && p.selectable &&
+        p.contribution.tasks.contains(task) &&
+        p.contribution.runtime.execution == 'on-device' &&
+        p.contribution.modelIds.isNotEmpty &&
+        modelExecutionBridge.canExecute(p.contribution)).toList()
+        ..sort((a, b) => a.contribution.priority.compareTo(b.contribution.priority));
+      if (candidates.isEmpty) {
+        throw StateError('برای این وظیفه هیچ موتور محلیِ آماده و سازگاری پیدا نشد.');
+      }
+      providerId = candidates.first.id;
+      modelId = candidates.first.contribution.modelIds.first;
     }
-    final providerId = selection['providerId'] as String;
-    final modelId = selection['modelId'] as String;
+
     final matches = modelHub.providers.where((p) =>
       p.id == providerId && p.role == 'training' && p.selectable &&
+      p.contribution.tasks.contains(task) &&
       p.contribution.runtime.execution == 'on-device' &&
       p.contribution.modelIds.contains(modelId) &&
       modelExecutionBridge.canExecute(p.contribution)).toList();
     if (matches.length != 1) {
-      throw StateError('موتور محلی انتخاب‌شده دیگر آماده نیست.');
+      throw StateError('موتور محلی انتخاب‌شده برای این وظیفه دیگر آماده یا سازگار نیست.');
     }
     yield* streamModelCompletion(
       providerId: providerId,
