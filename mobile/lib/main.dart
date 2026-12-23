@@ -21,6 +21,8 @@ import 'plugins/michael_plugin_platform.dart';
 import 'plugins/michael_model_selector_panel.dart';
 import 'plugins/michael_plugin_home_card.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
+import 'plugins/michael_plugin_presentation_host.dart';
+import 'plugins/michael_plugin_voice_output_host.dart';
 import 'michael_plugin_manager_page.dart';
 import 'michael_plugin_settings_page.dart';
 
@@ -93,6 +95,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     hardwareHost: MichaelPluginHardwareHost(
       adapters: <MichaelPluginHardwareAdapter>[
         MichaelAndroidCameraPluginAdapter(),
+        MichaelAuraPresentationAdapter(() => context),
+        MichaelAndroidVoiceOutputPluginAdapter(_voice),
         MichaelAndroidMicrophonePluginAdapter(),
         MichaelAndroidMotionSensorPluginAdapter(),
         MichaelAndroidBlePluginAdapter(_bleTransport),
