@@ -30,7 +30,7 @@ globalThis.MichaelPlugin = Object.freeze({
         ] };
       case "hardware.track.people":
         return { hardwareRequests: [
-          hardwareRequest("camera.capture", "trackObjects", {
+          hardwareRequest("camera.capture", "trackFaces", {
             lens: "back", maxFrames: 12, durationMs: 2400
           })
         ] };
@@ -67,15 +67,15 @@ globalThis.MichaelPlugin = Object.freeze({
           ? "تله‌متری ربات دریافت شد؛ وضعیت اتصال و ایمنی بررسی شد."
           : "تله‌متری ربات هنوز در دسترس نیست.";
       }
-      if (result.capability === "camera.capture" && data.analysis === "object-tracking-stream") {
+      if (result.capability === "camera.capture" && data.analysis === "face-tracking-stream") {
         const ids = new Set();
         for (const frame of (data.frames || [])) {
-          for (const object of (frame.objects || [])) {
-            if (object.trackingId !== null && object.trackingId !== undefined) ids.add(object.trackingId);
+          for (const face of (frame.faces || [])) {
+            if (face.trackingId !== null && face.trackingId !== undefined) ids.add(face.trackingId);
           }
         }
-        return "ردیابی زنده تمام شد؛ " + data.frameCount +
-          " فریم تحلیل شد و " + ids.size + " شناسه رهگیری در دسترس بود.";
+        return "ردیابی چهره زنده تمام شد؛ " + data.frameCount +
+          " فریم تحلیل شد و " + ids.size + " شناسه رهگیری موقت در دسترس بود.";
       }
       if (result.capability === "camera.capture") {
         return "عکس واقعی با موفقیت ثبت شد (" + data.bytes + " بایت).";
