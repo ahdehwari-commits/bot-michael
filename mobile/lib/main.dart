@@ -88,6 +88,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   final MichaelVoiceService _voice = MichaelVoiceService();
   final MichaelContinuousVoiceService _continuousVoice = MichaelContinuousVoiceService();
   final MichaelAiClient _ai = MichaelAiClient();
+  final MichaelDevelopmentBundleInstaller _developmentBundleInstaller = MichaelDevelopmentBundleInstaller();
   MichaelPersonalityProfile _personalityProfile = const MichaelPersonalityProfile();
   MichaelPersonalityEngine get _personality => MichaelPersonalityEngine(profile: _personalityProfile);
   final MichaelMemoryService _memory = MichaelMemoryService();
