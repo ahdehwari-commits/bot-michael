@@ -53,6 +53,33 @@ class MichaelPluginPlatform {
   List<MichaelManagedPlugin> get plugins =>
       _installed.values.toList(growable: false);
 
+  /// Resolves an asset only from the verified, installed package of the
+  /// requesting plugin. Relative paths and symlink escapes are rejected.
+  Future<File?> resolvePluginAsset({
+    required String pluginId,
+    required String relativePath,
+  }) async {
+    _ensureInitialized();
+    if (relativePath.trim().isEmpty ||
+        relativePath.startsWith('/') ||
+        relativePath.contains(r'\\') ||
+        relativePath.contains(':') ||
+        relativePath.split('/').any((part) =>
+            part.isEmpty || part == '.' || part == '..')) {
+      throw ArgumentError.value(relativePath, 'relativePath', 'Unsafe plugin asset path.');
+    }
+    final plugin = _installed[pluginId];
+    if (plugin == null || !plugin.enabled) return null;
+    final file = File('${plugin.directory.path}/$relativePath');
+    if (!await file.exists()) return null;
+    final rootPath = await plugin.directory.resolveSymbolicLinks();
+    final filePath = await file.resolveSymbolicLinks();
+    if (!filePath.startsWith('$rootPath${Platform.pathSeparator}')) {
+      throw const FormatException('Plugin asset resolves outside its signed package.');
+    }
+    return File(filePath);
+  }
+
   void _syncModelProviders(MichaelManagedPlugin plugin) {
     modelHub.registerPlugin(
       pluginId: plugin.manifest.id,
