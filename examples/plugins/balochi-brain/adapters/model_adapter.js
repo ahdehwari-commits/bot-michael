@@ -14,7 +14,7 @@
         typeof input.prompt !== "string" || !input.prompt.trim()) {
       throw new Error("Invalid model request");
     }
-    const match = /^\\[task:(dialogue|vocabulary|grammar|translation|review)\\]\\s*/.exec(input.prompt);
+    const match = /^\[task:(dialogue|vocabulary|grammar|translation|review)\]\s*/.exec(input.prompt);
     const task = match ? match[1] : "dialogue";
     const prompt = match ? input.prompt.slice(match[0].length) : input.prompt;
     if (!prompt.trim()) throw new Error("Empty task input");
