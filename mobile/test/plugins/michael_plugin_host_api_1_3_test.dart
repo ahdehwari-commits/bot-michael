@@ -1,11 +1,25 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:michael_mobile/plugins/michael_plugin_hardware_host.dart';
+import 'package:michael_mobile/plugins/michael_plugin_manifest.dart';
 import 'package:michael_mobile/plugins/michael_plugin_presentation_host.dart';
 import 'package:michael_mobile/plugins/michael_plugin_voice_output_host.dart';
 import 'package:michael_mobile/services/michael_voice_service.dart';
 
 void main() {
   group('Plugin Host API 1.3 adapters', () {
+    test('manifest parser accepts the new host-owned capability IDs', () {
+      final declaration = MichaelPluginHardwareDeclaration.fromJson({
+        'required': [],
+        'optional': ['ui.aura.overlay', 'voice.output.control'],
+        'useCases': {
+          'ui.aura.overlay': 'Show Michael Aura on request.',
+          'voice.output.control': 'Adjust shared speech output.',
+        },
+      });
+      expect(declaration.optionalCapabilities, {
+        'ui.aura.overlay', 'voice.output.control',
+      });
+    });
     test('camera adapter exposes bounded live ML Kit tracking', () {
       final adapter = MichaelAndroidCameraPluginAdapter();
       expect(
