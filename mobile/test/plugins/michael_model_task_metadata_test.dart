@@ -44,7 +44,14 @@ void main() {
       expect(provider.priority, 1000);
     });
 
-    test('rejects unknown task identifiers', () {
+    test('accepts namespaced plugin tasks', () {
+      final provider = MichaelPluginModelProviderContribution.fromJson(
+        providerJson(tasks: ['org.example.pronunciation']),
+      );
+      expect(provider.tasks, {'org.example.pronunciation'});
+    });
+
+    test('rejects unknown bare task identifiers', () {
       expect(
         () => MichaelPluginModelProviderContribution.fromJson(
           providerJson(tasks: ['hallucination']),
