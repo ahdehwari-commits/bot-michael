@@ -62,7 +62,7 @@ class MichaelPluginPlatform {
     _ensureInitialized();
     if (relativePath.trim().isEmpty ||
         relativePath.startsWith('/') ||
-        relativePath.contains(r'\\') ||
+        relativePath.contains(String.fromCharCode(92)) ||
         relativePath.contains(':') ||
         relativePath.split('/').any((part) =>
             part.isEmpty || part == '.' || part == '..')) {
