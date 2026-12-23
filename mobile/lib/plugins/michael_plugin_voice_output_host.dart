@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../services/michael_voice_service.dart';
+import 'michael_plugin_capability_broker.dart';
 import 'michael_plugin_hardware_host.dart';
 
 /// Narrow plugin control for Michael's shared speech-output pipeline.
