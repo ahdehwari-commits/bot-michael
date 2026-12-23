@@ -985,7 +985,7 @@ class MichaelPluginPlatform {
         .whereType<Map>()
         .map((item) => Map<String, dynamic>.from(item))
         .take(10000)
-        .toList(growable: false);
+        .toList(growable: true);
   }
 
   /// Applies a narrowly-scoped, permission-gated local knowledge write.
