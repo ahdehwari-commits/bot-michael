@@ -159,10 +159,17 @@ class MichaelPluginJsRuntime implements MichaelModelAdapterExecutor {
   /// Delivers host-validated hardware results back to the plugin as JSON.
   /// This callback has no direct access to platform channels or device APIs.
   /// Requests optional domain context from a plugin before the main AI call.
-  Map<String, dynamic>? invokeContext(String message) =>
+  Map<String, dynamic>? invokeContext(
+    String message, {
+    List<Map<String, dynamic>> knowledgeRecords = const <Map<String, dynamic>>[],
+  }) =>
       _invoke('onContext', {
         'message': message,
-        'context': {'locale': 'fa-IR', 'source': 'michael.ai'},
+        'context': {
+          'locale': 'fa-IR',
+          'source': 'michael.ai',
+          'approvedKnowledge': knowledgeRecords.take(80).toList(growable: false),
+        },
       });
 
   /// Invokes a manifest-declared home contribution without leaving the main chat.
