@@ -543,6 +543,10 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       if (controller.value.isStreamingImages) {
         await controller.stopImageStream();
       }
+      final drainDeadline = DateTime.now().add(const Duration(milliseconds: 600));
+      while (processingFrame && DateTime.now().isBefore(drainDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
       await detector.close();
     }
 
