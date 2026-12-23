@@ -6,7 +6,7 @@ import 'package:flutter_js_runtime/flutter_js_runtime.dart';
 import 'michael_plugin_manifest.dart';
 import 'michael_model_execution_bridge.dart';
 
-/// Host API 1.2.0: optional AI context providers and stateful chat workflows.
+/// Host API 1.3.0: bounded presentation, shared voice-output, live vision and motion follow-up intents.
 /// Executes a trusted, already-verified plugin entrypoint in a per-plugin
 /// JavaScript interpreter. No fetch/XHR or native channel is exposed here.
 ///
