@@ -28,6 +28,16 @@ globalThis.MichaelPlugin = Object.freeze({
         return { hardwareRequests: [
           hardwareRequest("microphone.capture", "capture", { durationMs: 700 })
         ] };
+      case "hardware.track.people":
+        return { hardwareRequests: [
+          hardwareRequest("camera.capture", "trackObjects", {
+            lens: "back", maxFrames: 12, durationMs: 2400
+          })
+        ] };
+      case "aura.show":
+        return { hardwareRequests: [
+          hardwareRequest("ui.aura.overlay", "show")
+        ] };
       case "robot.drive.forward":
         return { hardwareRequests: [
           hardwareRequest("robot.motion.request", "drive", { left: 20, right: 20 })
@@ -57,8 +67,21 @@ globalThis.MichaelPlugin = Object.freeze({
           ? "تله‌متری ربات دریافت شد؛ وضعیت اتصال و ایمنی بررسی شد."
           : "تله‌متری ربات هنوز در دسترس نیست.";
       }
+      if (result.capability === "camera.capture" && data.analysis === "object-tracking-stream") {
+        const ids = new Set();
+        for (const frame of (data.frames || [])) {
+          for (const object of (frame.objects || [])) {
+            if (object.trackingId !== null && object.trackingId !== undefined) ids.add(object.trackingId);
+          }
+        }
+        return "ردیابی زنده تمام شد؛ " + data.frameCount +
+          " فریم تحلیل شد و " + ids.size + " شناسه رهگیری در دسترس بود.";
+      }
       if (result.capability === "camera.capture") {
         return "عکس واقعی با موفقیت ثبت شد (" + data.bytes + " بایت).";
+      }
+      if (result.capability === "ui.aura.overlay") {
+        return data.accepted ? "نمایش آورا در میزبان مایکل فعال شد." : "نمایش آورا فعال نشد.";
       }
       if (result.capability === "sensors.gyroscope" ||
           result.capability === "sensors.accelerometer") {
