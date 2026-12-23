@@ -51,6 +51,71 @@ class MichaelNativeModuleHost {
     return result;
   }
 
+  Future<Object?> invokeFromPlugin({
+    required String moduleId,
+    required String pluginId,
+    required String method,
+    Object? arguments,
+  }) {
+    if (!_validModuleId.hasMatch(moduleId) ||
+        !_validModuleId.hasMatch(pluginId) ||
+        method.isEmpty ||
+        method.length > 120 ||
+        !RegExp(r'^[A-Za-z][A-Za-z0-9_]*
+    if (!_validModuleId.hasMatch(moduleId)) {
+      throw const FormatException('Native module ID is invalid.');
+    }
+    return await _channel.invokeMethod<bool>(
+          'unloadDexModule',
+          <String, Object?>{'moduleId': moduleId},
+        ) ??
+        false;
+  }
+
+  Future<List<String>> loadedModules() async {
+    final values = await _channel.invokeListMethod<String>('nativeModuleStatus');
+    return values ?? const <String>[];
+  }
+
+  Future<T?> invoke<T>({
+    required String moduleId,
+    required String method,
+    Object? arguments,
+  }) {
+    if (!_validModuleId.hasMatch(moduleId) ||
+        method.isEmpty ||
+        method.length > 120 ||
+        !RegExp(r'^[A-Za-z][A-Za-z0-9_]*$').hasMatch(method)) {
+      throw const FormatException('Native module method identity is invalid.');
+    }
+    return _channel.invokeMethod<T>('$moduleId.$method', arguments);
+  }
+
+  static final RegExp _validModuleId =
+      RegExp(r'^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+){1,}$');
+
+  void _validateIdentity(String moduleId, String version, String entrypoint) {
+    if (!_validModuleId.hasMatch(moduleId) ||
+        !RegExp(r'^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$')
+            .hasMatch(version) ||
+        !RegExp(r'^[A-Za-z_$][A-Za-z0-9_$.]*$').hasMatch(entrypoint)) {
+      throw const FormatException('Native module metadata is invalid.');
+    }
+  }
+}
+).hasMatch(method)) {
+      throw const FormatException('Native module invocation metadata is invalid.');
+    }
+    return _channel.invokeMethod<Object?>(
+      'invokeNativeModule',
+      <String, Object?>{
+        'pluginId': pluginId,
+        'methodName': '$moduleId.$method',
+        'arguments': arguments,
+      },
+    );
+  }
+
   Future<bool> unload(String moduleId) async {
     if (!_validModuleId.hasMatch(moduleId)) {
       throw const FormatException('Native module ID is invalid.');
