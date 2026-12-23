@@ -10,7 +10,7 @@ if(!items.length)return reply("هنوز واژه تأییدشده‌ای برا�
 return reply("مرور واژگان: معنی «"+items[0].word+"» چیست؟",{workflow:"review",items:items,index:0,correct:0});
 }
 if(clean(input&&input.commandId)!=="balochi.lesson.start")return null;
-return reply("درس بلوچی مکرانی را شروع می‌کنیم. تو آموزگار هستی و من زبان‌آموزم. یک واژه یا عبارت بلوچی را همراه معنی فارسی و اگر می‌دانی تلفظش بنویس. تا تأیید تو هیچ موردی را دانش قطعی ثبت نمی‌کنم.",{workflow:"teacher_entry",stage:"collect_entry",dialect:"makrani"});
+return reply("درس بلوچی مکرانی را شروع می‌کنیم. تو آموزگار هستی و من زبان‌آموزم. ابتدا فقط یک واژه یا عبارت بلوچی را بنویس؛ سپس معنی و تلفظ را جداگانه می‌پرسم. تا تأیید تو هیچ موردی را دانش قطعی ثبت نمی‌کنم.",{workflow:"teacher_entry",stage:"collect_entry",dialect:"makrani"});
 }
 function onConversationMessage(input){
 const s=input&&input.state&&typeof input.state==="object"?input.state:{};
@@ -31,7 +31,7 @@ if(s.workflow!=="teacher_entry")return null;
 const m=clean(input&&input.message);
 if(!m)return reply("لطفاً پاسخ متنی بفرست.",s);
 if(m==="لغو"||m.toLowerCase()==="cancel")return reply("جلسه لغو شد؛ چیزی ثبت نشد.",{},false);
-if(s.stage==="collect_entry")return reply("این فقط پیش‌نویس است. معنی فارسی و اگر می‌دانی تلفظ را بنویس.",{workflow:"teacher_entry",stage:"collect_meaning",dialect:"makrani",candidate:m});
+if(s.stage==="collect_entry")return reply("واژه دریافت شد. حالا فقط معنی فارسی آن را بنویس.",{workflow:"teacher_entry",stage:"collect_meaning",dialect:"makrani",candidate:m});
 if(s.stage==="collect_meaning")return reply("تلفظ این واژه را با خط فارسی یا لاتین بنویس؛ اگر فعلاً تلفظی ثبت نمی‌کنی «رد» بنویس.",{workflow:"teacher_entry",stage:"collect_pronunciation",dialect:"makrani",candidate:clean(s.candidate),teacherMeaning:m});
 if(s.stage==="collect_pronunciation"){
 const pronunciation=(m==="رد"||m.toLowerCase()==="skip")?"":m;
