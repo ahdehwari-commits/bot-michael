@@ -94,7 +94,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   late final MichaelPluginPlatform _pluginPlatform = MichaelPluginPlatform(
     hardwareHost: MichaelPluginHardwareHost(
       adapters: <MichaelPluginHardwareAdapter>[
-        MichaelAndroidCameraPluginAdapter(),
+        MichaelAndroidCameraPluginAdapter(
+          resolvePluginAsset: (pluginId, relativePath) =>
+              _pluginPlatform.resolvePluginAsset(
+            pluginId: pluginId,
+            relativePath: relativePath,
+          ),
+        ),
         MichaelAuraPresentationAdapter(() => context),
         MichaelAndroidVoiceOutputPluginAdapter(_voice),
         MichaelAndroidMicrophonePluginAdapter(),
