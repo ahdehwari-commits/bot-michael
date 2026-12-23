@@ -10,6 +10,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_mlkit_commons/google_mlkit_commons.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
+import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 import 'package:google_mlkit_object_detection/google_mlkit_object_detection.dart';
 import 'package:google_mlkit_pose_detection/google_mlkit_pose_detection.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -324,7 +325,7 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
   @override
   bool supportsOperation(String capabilityId, String operation) =>
       capabilityId == 'camera.capture' &&
-      const {'capture', 'analyzeObjects', 'analyzeFaces', 'trackObjects', 'trackFaces', 'trackPeople', 'trackScene'}.contains(operation);
+      const {'capture', 'analyzeObjects', 'analyzeFaces', 'trackObjects', 'trackFaces', 'trackPeople', 'trackScene', 'classifyScene'}.contains(operation);
 
   @override
   Future<MichaelCapabilityState> inspectCapability(String capabilityId) async {
@@ -378,11 +379,16 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       (item) => item.lensDirection == lens,
       orElse: () => cameras.first,
     );
-    final sceneModel = operation == 'trackScene'
-        ? await resolvePluginAsset?.call(pluginId, 'models/door-wall.tflite')
-        : null;
-    if (operation == 'trackScene' && sceneModel == null) {
-      throw StateError('مدل محلی models/door-wall.tflite در بسته امضاشده افزونه پیدا نشد.');
+    final sceneModelPath = switch (operation) {
+      'trackScene' => 'models/door-wall-objects.tflite',
+      'classifyScene' => 'models/door-wall-scene.tflite',
+      _ => null,
+    };
+    final sceneModel = sceneModelPath == null
+        ? null
+        : await resolvePluginAsset?.call(pluginId, sceneModelPath);
+    if (sceneModelPath != null && sceneModel == null) {
+      throw StateError('مدل محلی $sceneModelPath در بسته امضاشده افزونه پیدا نشد.');
     }
     if (_active.containsKey(pluginId)) {
       throw StateError('This plugin already owns an active camera session.');
@@ -418,6 +424,14 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       }
       if (operation == 'trackScene') {
         return await _trackObjects(
+          controller: controller,
+          camera: camera,
+          arguments: arguments,
+          customModelPath: sceneModel!.path,
+        );
+      }
+      if (operation == 'classifyScene') {
+        return await _classifyScene(
           controller: controller,
           camera: camera,
           arguments: arguments,
@@ -687,6 +701,87 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
       'frameCount': frames.length,
       'durationMs': durationMs,
       'trackingIdsAvailable': true,
+      'frames': frames,
+    };
+  }
+
+  Future<Map<String, dynamic>> _classifyScene({
+    required CameraController controller,
+    required CameraDescription camera,
+    required Map<String, dynamic> arguments,
+    required String customModelPath,
+  }) async {
+    final requestedFrames = arguments['maxFrames'];
+    final maxFrames = requestedFrames is int
+        ? requestedFrames.clamp(1, 16).toInt()
+        : 8;
+    final requestedDuration = arguments['durationMs'];
+    final durationMs = requestedDuration is int
+        ? requestedDuration.clamp(500, 3000).toInt()
+        : 1800;
+    final labeler = ImageLabeler(
+      options: LocalLabelerOptions(
+        modelPath: customModelPath,
+        confidenceThreshold: 0.35,
+        maxCount: 6,
+      ),
+    );
+    final frames = <Map<String, dynamic>>[];
+    final completed = Completer<void>();
+    var processingFrame = false;
+    Object? lastFrameError;
+    Timer? timeout;
+
+    try {
+      await controller.startImageStream((CameraImage image) async {
+        if (processingFrame || completed.isCompleted) return;
+        processingFrame = true;
+        try {
+          final input = _cameraImageToInputImage(image, camera);
+          if (input == null) return;
+          final labels = await labeler.processImage(input);
+          frames.add(<String, dynamic>{
+            'index': frames.length,
+            'labels': labels.map((label) => <String, dynamic>{
+              'label': label.label,
+              'confidence': label.confidence,
+              'index': label.index,
+            }).toList(growable: false),
+          });
+          if (frames.length >= maxFrames && !completed.isCompleted) {
+            completed.complete();
+          }
+        } catch (error) {
+          lastFrameError = error;
+        } finally {
+          processingFrame = false;
+        }
+      });
+      timeout = Timer(Duration(milliseconds: durationMs), () {
+        if (!completed.isCompleted) completed.complete();
+      });
+      await completed.future;
+    } finally {
+      timeout?.cancel();
+      if (controller.value.isStreamingImages) {
+        await controller.stopImageStream();
+      }
+      final drainDeadline = DateTime.now().add(const Duration(milliseconds: 600));
+      while (processingFrame && DateTime.now().isBefore(drainDeadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await labeler.close();
+    }
+
+    if (frames.isEmpty && lastFrameError != null) {
+      throw StateError('ML Kit could not classify scene frames: ${lastFrameError.runtimeType}');
+    }
+    return <String, dynamic>{
+      'analysis': 'custom-scene-label-stream',
+      'mode': 'stream',
+      'frameCount': frames.length,
+      'durationMs': durationMs,
+      'labelsHaveBoundingBoxes': false,
       'frames': frames,
     };
   }
