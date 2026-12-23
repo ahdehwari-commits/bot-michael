@@ -20,6 +20,7 @@ import 'michael_ble_control_panel.dart';
 import 'michael_vision_page.dart';
 import 'michael_robot_skills_page.dart';
 import 'plugins/michael_plugin_platform.dart';
+import 'plugins/michael_development_bundle_installer.dart';
 import 'plugins/michael_model_selector_panel.dart';
 import 'plugins/michael_plugin_home_card.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
@@ -367,6 +368,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     unawaited(_refreshDeviceProfile());
     _voiceInitialization = _initializeVoice();
     unawaited(_loadPersonality());
+    unawaited(_developmentBundleInstaller.initialize());
     _initializeMemory();
     _loadWakeProfile();
     _initializePlugins();
