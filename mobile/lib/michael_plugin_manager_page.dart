@@ -121,6 +121,28 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
       setState(() => _status = 'برای نصب بسته توسعه، کلید عمومی ناشر لازم است.');
       return;
     }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تأیید نصب ماژول بومی'),
+        content: const Text(
+          'ماژول بومی کد اجرایی است و با سطح دسترسی خود برنامه مایکل اجرا می‌شود. '
+          'فقط در صورتی نصب کن که ناشر و اثر انگشت کلید عمومی را از منبع مستقل تأیید کرده باشی. '
+          'بسته نامعتبر یا ناسازگار پیش از فعال‌سازی رد می‌شود.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('تأیید و نصب'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() {
       _busy = true;
       _status = 'در حال بررسی امضا، checksum، سازگاری و نصب تراکنشی ماژول‌ها...';
