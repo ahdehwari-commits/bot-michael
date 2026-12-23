@@ -21,6 +21,7 @@ import 'michael_vision_page.dart';
 import 'michael_robot_skills_page.dart';
 import 'plugins/michael_plugin_platform.dart';
 import 'plugins/michael_development_bundle_installer.dart';
+import 'plugins/michael_native_module_hardware_adapter.dart';
 import 'plugins/michael_model_selector_panel.dart';
 import 'plugins/michael_plugin_home_card.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
@@ -111,6 +112,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
         MichaelAndroidMicrophonePluginAdapter(),
         MichaelAndroidMotionSensorPluginAdapter(),
         MichaelAndroidBlePluginAdapter(_bleTransport),
+        MichaelNativeModuleHardwareAdapter(_developmentBundleInstaller.nativeModuleHost),
       ],
       requestConsent: _requestPluginHardwareConsent,
     ),
@@ -369,7 +371,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     unawaited(_refreshDeviceProfile());
     _voiceInitialization = _initializeVoice();
     unawaited(_loadPersonality());
-    unawaited(_developmentBundleInstaller.initialize());
     _initializeMemory();
     _loadWakeProfile();
     _initializePlugins();
@@ -457,6 +458,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       // Wait until Ganji/Sherpa has loaded its saved preferences. Applying the
       // plugin settings afterwards makes them the effective runtime values.
       await _voiceInitialization;
+      await _developmentBundleInstaller.initialize();
       await _pluginPlatform.initialize();
       final settings = await _pluginPlatform.loadPluginSettings();
       await _applyVoiceTonePluginSettings(settings);
