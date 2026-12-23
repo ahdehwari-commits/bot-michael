@@ -1,0 +1,32 @@
+// Run from repository root: node examples/plugins/balochi-brain/tests/teacher_workflow.test.js
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const ctx = {};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../main.js"), "utf8"), ctx);
+const plugin = ctx.MichaelPlugin;
+let result = plugin.onCommand({commandId:"balochi.lesson.start"});
+assert.equal(result.conversation.state.stage, "collect_entry");
+result = plugin.onConversationMessage({message:"گِدار",state:result.conversation.state});
+assert.equal(result.conversation.state.stage, "collect_meaning");
+result = plugin.onConversationMessage({message:"آب",state:result.conversation.state});
+assert.equal(result.conversation.state.stage, "collect_pronunciation");
+result = plugin.onConversationMessage({message:"gedār",state:result.conversation.state});
+assert.equal(result.conversation.state.stage, "approval");
+assert.match(result.message, /معنی فارسی: آب/);
+assert.match(result.message, /تلفظ: gedār/);
+result = plugin.onConversationMessage({message:"تأیید",state:result.conversation.state});
+assert.equal(result.storageRequests[0].record.word, "گِدار");
+assert.equal(result.storageRequests[0].record.meaning, "آب");
+assert.equal(result.storageRequests[0].record.pronunciation, "gedār");
+
+let noPron = plugin.onCommand({commandId:"balochi.lesson.start"});
+noPron = plugin.onConversationMessage({message:"واژه",state:noPron.conversation.state});
+noPron = plugin.onConversationMessage({message:"معنی",state:noPron.conversation.state});
+noPron = plugin.onConversationMessage({message:"رد",state:noPron.conversation.state});
+assert.equal(noPron.conversation.state.stage, "approval");
+assert.equal(noPron.conversation.state.pronunciation, "");
+noPron = plugin.onConversationMessage({message:"تأیید",state:noPron.conversation.state});
+assert.equal(noPron.storageRequests[0].record.pronunciation, "");
+console.log("Balochi teacher workflow tests passed");
