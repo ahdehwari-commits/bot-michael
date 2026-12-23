@@ -51,7 +51,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "loadDexModule" -> loadDexModule(call.arguments, result)
                     "unloadDexModule" -> unloadDexModule(call.arguments, result)
-                    "nativeModuleStatus" -> result.success(loadedModules.keys().toList())
+                    "nativeModuleStatus" -> result.success(loadedModules.keys.toList())
                     else -> {
                         val handler = nativeMethods[call.method]
                         if (handler == null) {
