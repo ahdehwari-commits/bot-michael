@@ -771,7 +771,7 @@ class MichaelPluginPlatform {
         );
         finalResult = runtime.invokeHardwareResult(
               hardwareResults,
-              context: const <String, dynamic>{'stage': 'analysis'},
+              context: <String, dynamic>{'stage': 'analysis', 'commandId': commandId},
             ) ??
             result;
 
@@ -796,7 +796,7 @@ class MichaelPluginPlatform {
             );
             finalResult = runtime.invokeHardwareResult(
                   followUpResults,
-                  context: const <String, dynamic>{'stage': 'motion'},
+                  context: <String, dynamic>{'stage': 'motion', 'commandId': commandId},
                 ) ??
                 finalResult;
             if (finalResult?['hardwareRequests'] != null) {
