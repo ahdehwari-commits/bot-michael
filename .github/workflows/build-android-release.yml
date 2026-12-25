@@ -180,7 +180,14 @@ jobs:
             echo "::error::sdkmanager executable was not found under Android SDK cmdline-tools"
             exit 1
           fi
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses >/dev/null
+          sdkmanager_status="${PIPESTATUS[1]}"
+          set -o pipefail
+          if [[ "$sdkmanager_status" != "0" ]]; then
+            echo "::error::sdkmanager license acceptance failed with exit code $sdkmanager_status"
+            exit "$sdkmanager_status"
+          fi
           "$SDKMANAGER" "platforms;android-36"
 
       - name: Align file_picker compile SDK with its lifecycle dependency
