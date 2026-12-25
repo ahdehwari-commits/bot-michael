@@ -78,10 +78,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/michael-release.jks
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/michael-release.jks
           test -s android/app/michael-release.jks
+          JKS_MAGIC="$(head -c 4 android/app/michael-release.jks | od -An -tx1 | tr -d ' \n')"
+          if [[ "$JKS_MAGIC" != "feedfeed" ]]; then
+            echo "::error::Decoded keystore is not a JKS file (invalid file header)."
+            exit 1
+          fi
           keytool -list -storetype JKS -keystore android/app/michael-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          echo "Persistent JKS file, store password, and alias validated."
+          keytool -certreq -storetype JKS -alias "$KEY_ALIAS" -keystore android/app/michael-release.jks -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" -file "$RUNNER_TEMP/michael-signing-check.csr" >/dev/null
+          test -s "$RUNNER_TEMP/michael-signing-check.csr"
+          rm -f "$RUNNER_TEMP/michael-signing-check.csr"
+          echo "JKS header, keystore password, alias, and private-key password validated."
           python3 - <<'PY'
           from pathlib import Path
           candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
