@@ -80,6 +80,8 @@ jobs:
           set -euo pipefail
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/michael-release.jks
           test -s android/app/michael-release.jks
+          keytool -list -storetype JKS -keystore android/app/michael-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          echo "Persistent JKS file, store password, and alias validated."
           python3 - <<'PY'
           from pathlib import Path
           candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
@@ -92,6 +94,7 @@ jobs:
           signingConfigs {
               create("michaelRelease") {
                   storeFile = file("michael-release.jks")
+                  storeType = "JKS"
                   storePassword = System.getenv("KEYSTORE_PASSWORD")
                   keyAlias = System.getenv("KEY_ALIAS")
                   keyPassword = System.getenv("KEY_PASSWORD")
@@ -106,6 +109,7 @@ jobs:
           signingConfigs {
               michaelRelease {
                   storeFile file("michael-release.jks")
+                  storeType "JKS"
                   storePassword System.getenv("KEYSTORE_PASSWORD")
                   keyAlias System.getenv("KEY_ALIAS")
                   keyPassword System.getenv("KEY_PASSWORD")
