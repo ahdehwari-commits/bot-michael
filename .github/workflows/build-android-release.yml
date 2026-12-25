@@ -203,7 +203,7 @@ jobs:
               }
           }
           '''
-          root.write_text(content.rstrip() + "\\n" + block)
+          root.write_text(content.rstrip() + "\n" + block)
           PY
 
       - name: Resolve dependencies and run tests
