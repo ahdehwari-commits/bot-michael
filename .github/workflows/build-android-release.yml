@@ -53,6 +53,26 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
 
+      # flutter create generates a placeholder widget_test.dart when the repository
+      # intentionally has no default scaffold test. Replace only that generated file
+      # with a smoke test for MichaelApp; preserve all existing project tests.
+      - name: Create Michael app smoke test for generated Flutter scaffold
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > test/widget_test.dart <<'DART'
+          import 'package:flutter_test/flutter_test.dart';
+          import 'package:michael_mobile/main.dart';
+
+          void main() {
+            testWidgets('Michael app root builds', (tester) async {
+              await tester.pumpWidget(const MichaelApp());
+              expect(find.byType(MichaelApp), findsOneWidget);
+            });
+          }
+          DART
+
       - name: Configure persistent Android release signing
         working-directory: mobile
         shell: bash
