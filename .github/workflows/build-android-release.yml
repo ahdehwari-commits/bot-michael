@@ -122,7 +122,7 @@ jobs:
           PY
           printf '%s\n' "android/app/michael-release.jks" >> .gitignore
 
-      - name: Align Java and Kotlin JVM targets with Java 17
+      - name: Align Kotlin target for flutter_js_runtime only
         working-directory: mobile
         shell: bash
         run: |
@@ -130,51 +130,40 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
-          root_gradle = next((p for p in candidates if p.exists()), None)
-          if root_gradle is None:
+          root = next((p for p in candidates if p.exists()), None)
+          if root is None:
               raise SystemExit("Generated Android root Gradle file was not found")
-          content = root_gradle.read_text()
-          marker = "// MICHAEL_JVM_TARGETS_17"
-          if marker not in content:
-              if root_gradle.suffix == ".kts":
-                  block = '''
-          // MICHAEL_JVM_TARGETS_17
-          // Configure tasks after all projects have been evaluated.
+          content = root.read_text()
+          if root.suffix == ".kts":
+              block = '''
+          // MICHAEL_JS_RUNTIME_KOTLIN_TARGET
           gradle.projectsEvaluated {
-              rootProject.subprojects {
-                  tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
-                      sourceCompatibility = "17"
-                      targetCompatibility = "17"
-                  }
-                  tasks.configureEach {
+              rootProject.findProject(":flutter_js_runtime")?.let { runtime ->
+                  runtime.tasks.configureEach {
                       if (name.startsWith("compile") && name.endsWith("Kotlin")) {
                           val options = javaClass.getMethod("getKotlinOptions").invoke(this)
-                          options.javaClass.getMethod("setJvmTarget", String::class.java).invoke(options, "17")
+                          options.javaClass.getMethod("setJvmTarget", String::class.java).invoke(options, "11")
                       }
                   }
               }
           }
           '''
-              else:
-                  block = '''
-          // MICHAEL_JVM_TARGETS_17
-          // Configure tasks after all projects have been evaluated.
+          else:
+              block = '''
+          // MICHAEL_JS_RUNTIME_KOTLIN_TARGET
           gradle.projectsEvaluated {
-              rootProject.subprojects {
-                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
-                      sourceCompatibility = "17"
-                      targetCompatibility = "17"
-                  }
-                  tasks.configureEach { task ->
+              def runtime = rootProject.findProject(":flutter_js_runtime")
+              if (runtime != null) {
+                  runtime.tasks.configureEach { task ->
                       if (task.name.startsWith("compile") && task.name.endsWith("Kotlin")) {
-                          task.kotlinOptions.jvmTarget = "17"
+                          task.kotlinOptions.jvmTarget = "11"
                       }
                   }
               }
           }
           '''
-              root_gradle.write_text(content.rstrip() + "\n" + block)
-          print(f"Configured Java and Kotlin JVM targets 17 in {root_gradle}")
+          root.write_text(content.rstrip() + "\n" + block)
+          print("Adjusted Kotlin target for flutter_js_runtime only; Android Java tasks unchanged.")
           PY
 
       - name: Resolve dependencies and run tests
