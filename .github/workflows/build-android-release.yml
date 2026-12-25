@@ -166,15 +166,22 @@ jobs:
           print("Adjusted Kotlin target for flutter_js_runtime only; Android Java tasks unchanged.")
           PY
 
-      - name: Install Android 36 SDK platform
-        uses: android-actions/setup-android@v3
-
       - name: Install Android 36 platform package
         shell: bash
         run: |
           set -euo pipefail
-          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT/cmdline-tools" ]]; then
+            echo "::error::Android SDK command-line tools directory is missing"
+            exit 1
+          fi
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "::error::sdkmanager executable was not found under Android SDK cmdline-tools"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-36"
 
       - name: Align file_picker compile SDK with its lifecycle dependency
         working-directory: mobile
