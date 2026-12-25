@@ -122,6 +122,61 @@ jobs:
           PY
           printf '%s\n' "android/app/michael-release.jks" >> .gitignore
 
+      - name: Align Java and Kotlin JVM targets with Java 17
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          candidates = [Path("android/build.gradle.kts"), Path("android/build.gradle")]
+          root_gradle = next((p for p in candidates if p.exists()), None)
+          if root_gradle is None:
+              raise SystemExit("Generated Android root Gradle file was not found")
+          content = root_gradle.read_text()
+          marker = "// MICHAEL_JVM_TARGETS_17"
+          if marker not in content:
+              if root_gradle.suffix == ".kts":
+                  block = '''
+          // MICHAEL_JVM_TARGETS_17
+          // Apply after Android plugin configuration so plugins cannot reset JVM targets.
+          subprojects {
+              afterEvaluate {
+                  tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+                      sourceCompatibility = "17"
+                      targetCompatibility = "17"
+                  }
+                  tasks.configureEach {
+                      if (name.startsWith("compile") && name.endsWith("Kotlin")) {
+                          val options = javaClass.getMethod("getKotlinOptions").invoke(this)
+                          options.javaClass.getMethod("setJvmTarget", String::class.java).invoke(options, "17")
+                      }
+                  }
+              }
+          }
+          '''
+              else:
+                  block = '''
+          // MICHAEL_JVM_TARGETS_17
+          // Apply after Android plugin configuration so plugins cannot reset JVM targets.
+          subprojects {
+              afterEvaluate {
+                  tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                      sourceCompatibility = "17"
+                      targetCompatibility = "17"
+                  }
+                  tasks.configureEach { task ->
+                      if (task.name.startsWith("compile") && task.name.endsWith("Kotlin")) {
+                          task.kotlinOptions.jvmTarget = "17"
+                      }
+                  }
+              }
+          }
+          '''
+              root_gradle.write_text(content.rstrip() + "\\n" + block)
+          print(f"Configured Java and Kotlin JVM targets 17 in {root_gradle}")
+          PY
+
       - name: Resolve dependencies and run tests
         working-directory: mobile
         run: |
