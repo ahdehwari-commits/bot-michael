@@ -166,12 +166,21 @@ jobs:
           print("Adjusted Kotlin target for flutter_js_runtime only; Android Java tasks unchanged.")
           PY
 
+      - name: Install Android 36 SDK platform
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 36 platform package
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
+
       - name: Align file_picker compile SDK with its lifecycle dependency
         working-directory: mobile
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "platforms;android-36"
           python3 - <<'PY'
           from pathlib import Path
           root = next((p for p in [Path("android/build.gradle.kts"), Path("android/build.gradle")] if p.exists()), None)
