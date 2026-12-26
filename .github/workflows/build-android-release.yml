@@ -6,6 +6,7 @@ on:
     branches: [feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226]
     paths:
       - "mobile/**"
+      - ".github/workflows/build-android-release.yml"
       - "tools/make_michael_delta.py"
       - "tools/test_michael_delta.py"
       - "tools/prepare_michael_release.py"
