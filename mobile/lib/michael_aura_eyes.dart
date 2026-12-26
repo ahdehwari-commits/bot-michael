@@ -11,10 +11,12 @@ class MichaelAuraEyes extends StatefulWidget {
     super.key,
     required this.enabled,
     required this.mood,
+    this.mouthShape = 'rest',
   });
 
   final bool enabled;
   final MichaelAuraEyeMood mood;
+  final String mouthShape;
 
   @override
   State<MichaelAuraEyes> createState() => _MichaelAuraEyesState();
@@ -59,6 +61,7 @@ class _MichaelAuraEyesState extends State<MichaelAuraEyes>
           painter: _MichaelFacePainter(
             phase: widget.enabled ? _controller.value : 0.12,
             mood: widget.mood,
+            mouthShape: widget.mouthShape,
             enabled: widget.enabled,
           ),
           child: const SizedBox.expand(),
@@ -72,11 +75,13 @@ class _MichaelFacePainter extends CustomPainter {
   const _MichaelFacePainter({
     required this.phase,
     required this.mood,
+    required this.mouthShape,
     required this.enabled,
   });
 
   final double phase;
   final MichaelAuraEyeMood mood;
+  final String mouthShape;
   final bool enabled;
 
   static const Color _cyan = Color(0xFF00EFFF);
@@ -148,7 +153,7 @@ class _MichaelFacePainter extends CustomPainter {
     _drawBrow(canvas, Offset(w * 0.715, h * 0.205), w * 0.30, h * 0.12,
         energy, mood, false, t);
 
-    _drawMouth(canvas, Offset(w * 0.5, h * 0.91), w, h, energy, t);
+    _drawMouth(canvas, Offset(w * 0.5, h * 0.91), w, h, energy, mouthShape);
   }
 
   void _drawEye(
@@ -334,13 +339,21 @@ class _MichaelFacePainter extends CustomPainter {
     double width,
     double height,
     double energy,
-    double phase,
+    String shape,
   ) {
-    final speaking = mood == MichaelAuraEyeMood.speaking;
-    // The mouth opens and closes while the TTS playback state is active.
-    final pulse = 0.5 + 0.5 * math.sin(phase * math.pi * 10);
-    final open = speaking ? 0.035 + 0.155 * pulse : 0.0;
-    final mouthWidth = width * (speaking ? 0.255 : 0.225);
+    final speaking = shape != 'rest';
+    // These shapes are selected from the Piper phoneme stream during playback.
+    final open = switch (shape) {
+      'closed' => 0.012,
+      'round' => 0.105,
+      'wide' => 0.060,
+      'teeth' => 0.045,
+      'back' => 0.085,
+      'open' => 0.175,
+      'soft' => 0.075,
+      _ => 0.0,
+    };
+    final mouthWidth = width * (shape == 'round' ? 0.17 : shape == 'wide' ? 0.29 : 0.255);
     final mouthHeight = height * (speaking ? 0.035 + open : 0.035);
     final rect = Rect.fromCenter(
       center: center.translate(0, -height * 0.015),
@@ -351,7 +364,7 @@ class _MichaelFacePainter extends CustomPainter {
     if (speaking && open > 0.065) {
       final opening = Path()
         ..moveTo(rect.left, rect.top)
-        ..quadraticBezierTo(center.dx, rect.bottom + height * 0.12, rect.right, rect.top)
+        ..quadraticBezierTo(center.dx, rect.bottom + height * (shape == 'open' ? 0.13 : 0.075), rect.right, rect.top)
         ..quadraticBezierTo(center.dx, rect.top + height * 0.02, rect.left, rect.top)
         ..close();
       canvas.drawPath(
@@ -375,7 +388,7 @@ class _MichaelFacePainter extends CustomPainter {
       ..moveTo(rect.left, rect.top)
       ..quadraticBezierTo(
         center.dx,
-        rect.bottom + (speaking ? height * 0.12 : height * 0.035),
+        rect.bottom + (speaking ? height * open * 0.72 : height * 0.035),
         rect.right,
         rect.top,
       );
@@ -398,5 +411,6 @@ class _MichaelFacePainter extends CustomPainter {
   bool shouldRepaint(covariant _MichaelFacePainter oldDelegate) =>
       oldDelegate.phase != phase ||
       oldDelegate.mood != mood ||
+      oldDelegate.mouthShape != mouthShape ||
       oldDelegate.enabled != enabled;
 }
