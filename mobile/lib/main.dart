@@ -1279,7 +1279,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
         child: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
-            backgroundColor: const Color(0xFF02070D),
+            backgroundColor: const Color(0xFF08152B),
             body: SafeArea(
               child: Semantics(
                 button: true,
@@ -1943,7 +1943,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                   width: 92,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF02070D),
+                    color: const Color(0xFF08152B),
                     borderRadius: BorderRadius.circular(13),
                     border: Border.all(color: const Color(0xFF168BFF).withOpacity(0.65)),
                     boxShadow: const [
