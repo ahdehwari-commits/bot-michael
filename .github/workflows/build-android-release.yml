@@ -3,10 +3,11 @@ name: Build Michael signed Android release
 on:
   workflow_dispatch:
   push:
-    branches: [feature/michael-in-app-updater-20261224, fix/release15-startup]
+    branches: [feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android-release.yml"
+      - "tools/make_michael_delta.py"
 
 permissions:
   contents: write
@@ -320,6 +321,85 @@ jobs:
           sha256sum "$APK" | tee "$RUNNER_TEMP/michael-apk-sha256.txt"
           "$AAPT" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
 
+      - name: Prepare and enforce smaller differential update
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="mobile/build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          mkdir -p "$RUNNER_TEMP/michael-base"
+          BASE_TAG="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,isDraft --jq 'map(select(.isDraft == false and (.tagName | startswith("michael-android-release-")))) | .[0].tagName')"
+          if [[ -z "$BASE_TAG" || "$BASE_TAG" == "null" ]]; then
+            echo "::error::No prior signed Michael release exists to construct a differential update."
+            exit 1
+          fi
+          gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern app-release.apk --dir "$RUNNER_TEMP/michael-base"
+          BASE_APK="$RUNNER_TEMP/michael-base/app-release.apk"
+          test -s "$BASE_APK"
+          AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          mapfile -t VERSION_INFO < <(python3 - "$AAPT" "$BASE_APK" "$APK" <<'PYVER'
+          import re, subprocess, sys
+          aapt, base, target = sys.argv[1:]
+          def info(path):
+              output = subprocess.check_output([aapt, "dump", "badging", path], text=True)
+              match = re.search(r"package: name='([^']+)' versionCode='(\\d+)' versionName='([^']*)'", output)
+              if not match:
+                  raise SystemExit(f"Could not read package/version metadata from {path}")
+              return match.groups()
+          b, t = info(base), info(target)
+          if b[0] != t[0]:
+              raise SystemExit("Base and target APK package IDs differ")
+          print(b[1])
+          print(t[1])
+          print(t[2])
+          PYVER
+          )
+          BASE_CODE="${VERSION_INFO[0]}"
+          TARGET_CODE="${VERSION_INFO[1]}"
+          TARGET_NAME="${VERSION_INFO[2]}"
+          if [[ -z "$BASE_CODE" || -z "$TARGET_CODE" || -z "$TARGET_NAME" || "$TARGET_CODE" -le "$BASE_CODE" ]]; then
+            echo "::error::Target versionCode must be greater than the exact base APK versionCode."
+            exit 1
+          fi
+          BASE_SHA="$(sha256sum "$BASE_APK" | awk '{print $1}')"
+          TARGET_SHA="$(sha256sum "$APK" | awk '{print $1}')"
+          PATCH="$RUNNER_TEMP/michael-update.mdel"
+          python3 tools/make_michael_delta.py "$BASE_APK" "$APK" "$PATCH"
+          PATCH_SHA="$(sha256sum "$PATCH" | awk '{print $1}')"
+          PATCH_SIZE="$(stat -c '%s' "$PATCH")"
+          APK_SIZE="$(stat -c '%s' "$APK")"
+          if (( PATCH_SIZE >= APK_SIZE )); then
+            echo "::error::Differential package is not smaller than the full APK ($PATCH_SIZE >= $APK_SIZE). Release publication is blocked."
+            exit 1
+          fi
+          export BASE_TAG BASE_CODE TARGET_CODE TARGET_NAME BASE_SHA TARGET_SHA PATCH_SHA PATCH_SIZE APK_SIZE
+          python3 - <<'PYMETA'
+          import json, os
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = f'michael-android-release-{os.environ["GITHUB_RUN_NUMBER"]}'
+          data = {
+              "versionCode": int(os.environ["TARGET_CODE"]),
+              "versionName": os.environ["TARGET_NAME"],
+              "sha256": os.environ["TARGET_SHA"],
+              "apkSize": int(os.environ["APK_SIZE"]),
+              "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/app-release.apk",
+              "baseVersionCode": int(os.environ["BASE_CODE"]),
+              "baseSha256": os.environ["BASE_SHA"],
+              "deltaUrl": f"https://github.com/{repo}/releases/download/{tag}/michael-update.mdel",
+              "deltaSha256": os.environ["PATCH_SHA"],
+              "deltaSize": int(os.environ["PATCH_SIZE"]),
+              "targetSize": int(os.environ["APK_SIZE"]),
+              "baseReleaseTag": os.environ["BASE_TAG"]
+          }
+          if data["deltaSize"] >= data["apkSize"]:
+              raise SystemExit("Delta must be strictly smaller than full APK")
+          with open("mobile/michael-update.json", "w") as out:
+              json.dump(data, out, indent=2)
+              out.write("\\n")
+          print(f"PASS: differential update is {data['deltaSize']} bytes vs full APK {data['apkSize']} bytes")
+          PYMETA
+          cp "$PATCH" mobile/michael-update.mdel
+
       - name: Publish signed APK release
         shell: bash
         run: |
@@ -328,9 +408,11 @@ jobs:
           test -s "$APK"
           TAG="michael-android-release-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" "$APK#Michael Android universal signed APK" \
-            "$RUNNER_TEMP/michael-apk-sha256.txt#APK SHA-256" \
+            "${RUNNER_TEMP}/michael-apk-sha256.txt#APK SHA-256" \\
+            "mobile/michael-update.mdel#Differential update package" \\
+            "mobile/michael-update.json#Michael updater metadata" \\
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Michael Android release ${GITHUB_RUN_NUMBER}" \
-            --notes "Universal ARM32 + ARM64 APK signed with the persistent Michael release key. Installation compatibility must be verified on a device before broad rollout." \
+            --notes "Universal ARM32 + ARM64 APK signed with the persistent Michael release key. Includes a SHA-256-verified differential package strictly smaller than the full APK. The updater still requires on-device validation." \
             --latest
