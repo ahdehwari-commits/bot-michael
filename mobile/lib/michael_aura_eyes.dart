@@ -144,9 +144,9 @@ class _MichaelFacePainter extends CustomPainter {
         blink, gazeX, gazeY, energy);
 
     _drawBrow(canvas, Offset(w * 0.285, h * 0.205), w * 0.30, h * 0.12,
-        energy, mood, true);
+        energy, mood, true, t);
     _drawBrow(canvas, Offset(w * 0.715, h * 0.205), w * 0.30, h * 0.12,
-        energy, mood, false);
+        energy, mood, false, t);
 
     _drawMouth(canvas, Offset(w * 0.5, h * 0.91), w, h, energy, t);
   }
@@ -302,8 +302,12 @@ class _MichaelFacePainter extends CustomPainter {
     double energy,
     MichaelAuraEyeMood mood,
     bool left,
+    double phase,
   ) {
-    final raise = mood == MichaelAuraEyeMood.listening ? height * 0.12 : 0.0;
+    final speechLift = mood == MichaelAuraEyeMood.speaking
+        ? height * (0.025 + 0.055 * (0.5 + 0.5 * math.sin(phase * math.pi * 8)))
+        : 0.0;
+    final raise = mood == MichaelAuraEyeMood.listening ? height * 0.12 : speechLift;
     final innerTilt = mood == MichaelAuraEyeMood.thinking ? height * 0.20 : 0.0;
     final path = Path();
     if (left) {
