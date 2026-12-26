@@ -85,10 +85,12 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
         bytes.addAll(chunk);
         if (bytes.length > 65536) throw const FormatException('Metadata too large');
       }
+      if (installed == null || installedAbi == null) {
+        throw StateError('نسخه یا معماری دستگاه هنوز مشخص نشده است');
+      }
       final m = MichaelUpdateMetadata.parse(
           jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
           abi: installedAbi);
-      if (installed == null) throw StateError('نسخه نصب‌شده مشخص نیست');
       if (mounted) setState(() {
         metadata = m.isNewerThan(installed!) ? m : null;
         status = metadata == null
@@ -196,7 +198,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
         decoration: const InputDecoration(labelText: 'نشانی فایل اطلاعات بروزرسان'),
         onChanged: (_) { if (metadata != null) setState(() { metadata = null; staged = false; }); }),
       const SizedBox(height: 12),
-      FilledButton(onPressed: busy ? null : check, child: const Text('بررسی نسخه')),
+      FilledButton(onPressed: busy || installed == null || installedAbi == null ? null : check, child: const Text('بررسی نسخه')),
       if (busy) LinearProgressIndicator(value: progress),
       Text(status),
       if (metadata != null) ...[
