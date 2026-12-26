@@ -133,7 +133,7 @@ jobs:
           ]:
               if permission not in text:
                   text = text.replace("<application",
-                      f'    <uses-permission android:name="{permission}" />\\n    <application', 1)
+                      f'    <uses-permission android:name="{permission}" />\n    <application', 1)
           if "android.intent.action.TTS_SERVICE" not in text:
               queries = """
               <queries>
@@ -141,7 +141,7 @@ jobs:
                   <intent><action android:name="android.speech.RecognitionService" /></intent>
               </queries>
               """
-              text = text.replace("<application", queries + "\\n    <application", 1)
+              text = text.replace("<application", queries + "\n    <application", 1)
           text = text.replace('android:label="michael_mobile"', 'android:label="مایکل"')
           p.write_text(text)
           PYMANIFEST
@@ -383,7 +383,7 @@ jobs:
           lock_lines = Path("pubspec.lock").read_text().splitlines()
           index = next(i for i, line in enumerate(lock_lines) if line.strip() == "file_picker:")
           version = next(line for line in lock_lines[index + 1:] if line.startswith("    version: "))
-          if version.split(":", 1)[1].strip().strip("\\\"").strip("\\'") != "8.1.7":
+          if version.split(":", 1)[1].strip() != "8.1.7":
               raise SystemExit("Unexpected file_picker version; expected pinned 8.1.7")
           print("PASS: file_picker is registered exactly once by Flutter embedding")
           PYPUB
