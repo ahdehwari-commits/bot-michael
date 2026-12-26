@@ -14,7 +14,7 @@ The user is the teacher; Michael is the student. The target dialect is Makrani B
 - model-catalog.json records model candidates, licenses, formats and readiness status.
 - docs/BALOCHI_BRAIN_HYBRID_RUNTIME_PLAN_1.0.md defines required native host work.
 
-The JS workflow is session-state only. It does not yet write a permanent dictionary. A host-owned local knowledge service is required for durable, versioned storage.
+The JavaScript workflow keeps only the active lesson state in the conversation session. Approved vocabulary is persisted by the host-owned, permission-gated local knowledge store (`storage.localKnowledge`); the host validates fields, dialect, size limits and writes atomically inside the plugin's private storage.
 
 ## Model candidates
 
