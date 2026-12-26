@@ -67,6 +67,35 @@ void main() {
     }, abi: 'armeabi-v7a'), throwsFormatException);
   });
 
+  test('rejects incomplete or cross-ABI variant metadata', () {
+    expect(() => MichaelUpdateMetadata.parse({
+      ...valid,
+      'variants': {
+        'arm64-v8a': {
+          'apkUrl': 'https://example.org/michael-arm64.apk',
+          'sha256': List.filled(64, 'D').join(),
+          'apkSize': 50000,
+        },
+      },
+    }, abi: 'arm64-v8a'), throwsFormatException);
+    expect(() => MichaelUpdateMetadata.parse({
+      ...valid,
+      'variants': {
+        'arm64-v8a': {
+          'apkUrl': 'https://example.org/michael-arm64.apk',
+          'sha256': List.filled(64, 'D').join(),
+          'apkSize': 50000,
+          'baseVersionCode': 11,
+          'baseSha256': List.filled(64, 'B').join(),
+          'deltaUrl': 'https://example.org/michael-arm64.mdel',
+          'deltaSha256': List.filled(64, 'E').join(),
+          'deltaSize': 50000,
+          'targetSize': 50000,
+        },
+      },
+    }, abi: 'arm64-v8a'), throwsFormatException);
+  });
+
   test('rejects invalid metadata and non-smaller or incomplete deltas', () {
     for (final change in <Map<String, dynamic>>[
       {'versionCode': 0}, {'versionCode': '12'}, {'versionName': ''},
