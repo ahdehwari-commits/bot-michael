@@ -276,6 +276,35 @@ jobs:
         working-directory: mobile
         run: flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
 
+      - name: Collect R8 diagnostic reports when available
+        if: always()
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p r8-diagnostics
+          for dir in build/app/outputs/mapping/release android/app/build/outputs/mapping/release; do
+            if [[ -d "$dir" ]]; then
+              for name in mapping.txt usage.txt configuration.txt seeds.txt; do
+                if [[ -f "$dir/$name" ]]; then
+                  cp "$dir/$name" "r8-diagnostics/$name"
+                fi
+              done
+            fi
+          done
+          if [[ -z "$(ls -A r8-diagnostics)" ]]; then
+            echo "No R8 reports generated (for example, when minification is disabled)." > r8-diagnostics/status.txt
+          fi
+
+      - name: Upload R8 diagnostic reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8-diagnostics-${{ github.run_number }}
+          path: mobile/r8-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Verify APK signature and package metadata
         working-directory: mobile
         shell: bash
