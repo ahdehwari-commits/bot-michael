@@ -98,10 +98,13 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
     final downloader = MichaelUpdateDownload();
     File? target;
     File? patch;
+    Directory? stagingDirectory;
     try {
       final dir = await getTemporaryDirectory();
-      target = File('${dir.path}/michael-update.apk');
-      patch = File('${dir.path}/michael-update.mdel');
+      stagingDirectory = Directory('${dir.path}/michael-staging');
+      await stagingDirectory.create(recursive: true);
+      target = File('${stagingDirectory.path}/michael-update.apk');
+      patch = File('${stagingDirectory.path}/michael-update.mdel');
       for (final file in [target, patch, File('${target.path}.part'), File('${patch.path}.part')]) {
         if (await file.exists()) await file.delete();
       }
@@ -109,7 +112,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
       if (m.hasDelta) {
         try {
           report('در حال بررسی نسخه پایه و دریافت بسته تفاضلی...');
-          final basePath = await channel.invokeMethod<String>('copyInstalledApk');
+          final basePath = await channel.invokeMethod<String>('installedApkPath');
           if (basePath == null || basePath.isEmpty) {
             throw StateError('نسخه پایه نصب‌شده در دسترس نیست');
           }
@@ -143,7 +146,9 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
     } catch (e) {
       report('دریافت یا بازسازی ناموفق: $e');
     } finally {
-      try { await channel.invokeMethod<void>('deleteInstalledApkCopy'); } catch (_) {}
+      if (stagingDirectory != null && await stagingDirectory.exists()) {
+        try { await stagingDirectory.delete(recursive: true); } catch (_) {}
+      }
       for (final file in [target, patch]) {
         if (file != null && await file.exists()) {
           try { await file.delete(); } catch (_) {}
