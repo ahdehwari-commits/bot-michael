@@ -20,9 +20,9 @@
     "sensors.motion.read",
     "bluetooth.scan",
     "bluetooth.connect",
-    "microphone.audio.read",
+    "microphone.audio.capture",
     "robot.motion.request",
-    "speaker.playback"
+    "speaker.audio.play"
   ],
   "platforms": {
     "android": {
