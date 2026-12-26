@@ -247,6 +247,31 @@ jobs:
           flutter pub get
           flutter test
 
+      - name: Disable release shrinking for startup compatibility
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = next((p for p in [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")] if p.exists()), None)
+          if p is None:
+              raise SystemExit("Generated app Gradle file missing")
+          s = p.read_text()
+          if p.suffix == ".kts":
+              pattern = r'(release\s*\{)'
+              settings = "\n            isMinifyEnabled = false\n            isShrinkResources = false\n"
+          else:
+              pattern = r'(release\s*\{)'
+              settings = "\n            minifyEnabled false\n            shrinkResources false\n"
+          s, count = re.subn(pattern, lambda m: m.group(1) + settings, s, count=1)
+          if count != 1:
+              raise SystemExit("Release build type not found; refusing unsafe modification")
+          p.write_text(s)
+          print("Release code and resource shrinking disabled for startup diagnosis.")
+          PY
+
       - name: Build universal signed APK
         working-directory: mobile
         run: flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
