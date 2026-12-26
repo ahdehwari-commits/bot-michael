@@ -7,12 +7,16 @@ on:
       - "examples/plugins/**"
       - "tools/package-mplugin.mjs"
       - ".github/workflows/validate-mplugin-examples.yml"
+      - ".github/workflows/build-android-release.yml"
+      - "tools/prepare_michael_release.py"
   pull_request:
     branches: [main, michael-football-tactics-goal-20261213]
     paths:
       - "examples/plugins/**"
       - "tools/package-mplugin.mjs"
       - ".github/workflows/validate-mplugin-examples.yml"
+      - ".github/workflows/build-android-release.yml"
+      - "tools/prepare_michael_release.py"
 
 permissions:
   contents: write

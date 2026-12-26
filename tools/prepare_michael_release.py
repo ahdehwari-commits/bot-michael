@@ -178,6 +178,9 @@ def main() -> None:
 
     apksigner = tool_path(sdk_root, "apksigner")
     aapt = tool_path(sdk_root, "aapt")
+    pubspec = Path("mobile/pubspec.yaml").read_text(encoding="utf-8")
+    version_line = next(line for line in pubspec.splitlines() if line.startswith("version:"))
+    expected_name, expected_code = version_line.split(":", 1)[1].strip().split("+")
     tag = RELEASE_PREFIX + run_number
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -189,10 +192,11 @@ def main() -> None:
         base=universal_base, target=universal_target, patch=universal_patch,
         aapt=aapt, apksigner=apksigner,
     )
-    if universal["targetVersionCode"] != universal["baseVersionCode"] + (
-        universal["targetVersionCode"] - universal["baseVersionCode"]
+    if (
+        str(universal["targetVersionName"]) != expected_name
+        or str(universal["targetVersionCode"]) != expected_code
     ):
-        raise RuntimeError("Invalid universal version transition")
+        raise RuntimeError("Built universal APK version does not match mobile/pubspec.yaml")
     shutil.copy2(universal_patch, args.output_dir / "michael-update.mdel")
 
     variants: dict[str, dict[str, Any]] = {}
