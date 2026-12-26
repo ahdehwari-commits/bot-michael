@@ -342,7 +342,7 @@ jobs:
           aapt, base, target = sys.argv[1:]
           def info(path):
               output = subprocess.check_output([aapt, "dump", "badging", path], text=True)
-              match = re.search(r"package: name='([^']+)' versionCode='(\\d+)' versionName='([^']*)'", output)
+              match = re.search(r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'", output)
               if not match:
                   raise SystemExit(f"Could not read package/version metadata from {path}")
               return match.groups()
@@ -395,7 +395,7 @@ jobs:
               raise SystemExit("Delta must be strictly smaller than full APK")
           with open("mobile/michael-update.json", "w") as out:
               json.dump(data, out, indent=2)
-              out.write("\\n")
+              out.write("\n")
           print(f"PASS: differential update is {data['deltaSize']} bytes vs full APK {data['apkSize']} bytes")
           PYMETA
           cp "$PATCH" mobile/michael-update.mdel
