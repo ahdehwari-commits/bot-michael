@@ -54,6 +54,34 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
 
+      - name: Configure Michael in-app update bridge
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYUPDATE'
+          from pathlib import Path
+          import shutil
+          root = Path("android/app/src/main")
+          activity = list((root / "kotlin").rglob("MainActivity.kt"))
+          if len(activity) != 1:
+              raise SystemExit("Expected one generated MainActivity")
+          shutil.copyfile("android-update/MainActivity.kt", activity[0])
+          manifest = root / "AndroidManifest.xml"
+          text = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\\n'
+          if "android.permission.REQUEST_INSTALL_PACKAGES" not in text:
+              text = text.replace("<application", permission + "    <application", 1)
+          provider = """
+              <provider android:name=".MichaelUpdateProvider"
+                  android:authorities="${applicationId}.michaelupdate"
+                  android:exported="false" android:grantUriPermissions="true" />
+          """
+          if "MichaelUpdateProvider" not in text:
+              text = text.replace("</application>", provider + "\\n    </application>", 1)
+          manifest.write_text(text)
+          PYUPDATE
+
       # flutter create generates a placeholder widget_test.dart when the repository
       # intentionally has no default scaffold test. Replace only that generated file
       # with a smoke test for MichaelApp; preserve all existing project tests.
