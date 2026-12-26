@@ -161,66 +161,137 @@ class _MichaelFacePainter extends CustomPainter {
     double gazeY,
     double energy,
   ) {
-    // Round, locally rendered optical eyes. Blink by closing the lids.
-    final radius = math.min(eyeWidth, eyeHeight) * 0.48;
-    final lid = math.max(0.035, 1.0 - blink * 0.965);
-    final eyeRect = Rect.fromCenter(center: center,
-        width: radius * 2, height: radius * 2 * lid);
-    final eye = Path()..addOval(eyeRect);
+    // Match the reference: large, rounded glass eyes rather than neon dots.
+    final eyeRect = Rect.fromCenter(
+      center: center,
+      width: eyeWidth * 1.10,
+      height: eyeHeight * 1.08 * (1 - blink * 0.94),
+    );
+    final eyePath = Path()..addOval(eyeRect);
     canvas.save();
-    canvas.clipPath(eye);
-    canvas.drawOval(eyeRect, Paint()
-      ..shader = const RadialGradient(
-        center: Alignment(-0.25, -0.35),
-        colors: [Color(0xFFE9F8FA), Color(0xFFB6D1DA), Color(0xFF426576)],
-        stops: [0.0, 0.68, 1.0],
-      ).createShader(eyeRect));
-    final iris = Offset(center.dx + gazeX * radius * 1.8,
-        center.dy + gazeY * radius * 1.8);
-    final ir = radius * 0.73;
-    final irRect = Rect.fromCircle(center: iris, radius: ir);
-    canvas.drawCircle(iris, ir, Paint()
-      ..shader = const RadialGradient(
-        colors: [Color(0xFFB5D9C6), Color(0xFF3F9BA8),
-          Color(0xFF23758E), Color(0xFF102E46)],
-        stops: [0.0, 0.48, 0.83, 1.0],
-      ).createShader(irRect));
-    // Deterministic radial fibres, crypts and concentric limbal rings.
-    for (int i = 0; i < 144; i++) {
-      final a = i * math.pi * 2 / 144;
-      final v = (math.sin(i * 19.73) + 1) * 0.5;
-      final dir = Offset(math.cos(a), math.sin(a));
-      final p = iris + dir * (ir * (0.40 + 0.15 * v));
-      final q = iris + dir * (ir * (0.80 + 0.17 * v));
-      canvas.drawLine(p, q, Paint()
-        ..color = (i.isEven ? const Color(0xFF9EE4D8) : const Color(0xFF16445B))
-            .withOpacity(0.28 + 0.32 * v)
-        ..strokeWidth = math.max(0.45, ir * 0.009)
-        ..strokeCap = StrokeCap.round);
+    canvas.clipPath(eyePath);
+
+    canvas.drawOval(
+      eyeRect,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-0.28, -0.36),
+          radius: 1.05,
+          colors: [
+            Color(0xFFFFFFFF),
+            Color(0xFFEAF7FF),
+            Color(0xFFB7D9EC),
+            Color(0xFF5C91B5),
+          ],
+          stops: [0.0, 0.48, 0.82, 1.0],
+        ).createShader(eyeRect),
+    );
+
+    final irisCenter = Offset(
+      center.dx + gazeX * eyeWidth * 0.72,
+      center.dy + gazeY * eyeHeight * 0.72,
+    );
+    final irisRadius = eyeWidth * 0.365;
+    final irisRect = Rect.fromCircle(center: irisCenter, radius: irisRadius);
+    canvas.drawCircle(
+      irisCenter,
+      irisRadius,
+      Paint()
+        ..shader = const RadialGradient(
+          colors: [
+            Color(0xFF061323),
+            Color(0xFF063D68),
+            Color(0xFF087FC0),
+            Color(0xFF24DDF5),
+            Color(0xFF07518A),
+          ],
+          stops: [0.0, 0.28, 0.62, 0.88, 1.0],
+        ).createShader(irisRect),
+    );
+
+    // Fine radial iris fibres create the detailed blue iris from the reference.
+    for (var i = 0; i < 112; i++) {
+      final angle = i * math.pi * 2 / 112;
+      final variation = (math.sin(i * 17.31) + 1) * 0.5;
+      final direction = Offset(math.cos(angle), math.sin(angle));
+      final inner = irisCenter + direction * (irisRadius * (0.39 + 0.09 * variation));
+      final outer = irisCenter + direction * (irisRadius * (0.78 + 0.16 * variation));
+      canvas.drawLine(
+        inner,
+        outer,
+        Paint()
+          ..color = (i.isEven
+                  ? const Color(0xFF9CFBFF)
+                  : const Color(0xFF1689D8))
+              .withOpacity(0.30 + variation * 0.42)
+          ..strokeWidth = math.max(0.55, irisRadius * 0.022)
+          ..strokeCap = StrokeCap.round,
+      );
     }
-    canvas.drawCircle(iris, ir * 0.96, Paint()
-      ..color = const Color(0xFF163A50)
-      ..style = PaintingStyle.stroke..strokeWidth = ir * 0.045);
-    canvas.drawCircle(iris, ir * 0.36, Paint()
-      ..color = const Color(0xFF030A12));
-    // Transparent corneal sheen and two reflected light sources.
-    canvas.drawCircle(iris, ir, Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(-0.55, -0.65),
-        radius: 1.25,
-        colors: [Colors.white.withOpacity(0.32), Colors.white.withOpacity(0.0)],
-      ).createShader(irRect));
-    canvas.drawOval(Rect.fromCenter(
-      center: iris.translate(-ir * 0.32, -ir * 0.38),
-      width: ir * 0.34, height: ir * 0.21),
-      Paint()..color = Colors.white.withOpacity(0.88));
-    canvas.drawCircle(iris.translate(ir * 0.28, ir * 0.22),
-      ir * 0.075, Paint()..color = Colors.white.withOpacity(0.72));
+
+    canvas.drawCircle(
+      irisCenter,
+      irisRadius * 0.94,
+      Paint()
+        ..color = const Color(0xFF6CEBFF).withOpacity(0.9)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.8, irisRadius * 0.025),
+    );
+    canvas.drawCircle(
+      irisCenter,
+      irisRadius * 0.39,
+      Paint()..color = const Color(0xFF01040A),
+    );
+
+    // Corneal glass sheen and crisp catchlights.
+    canvas.drawCircle(
+      irisCenter,
+      irisRadius,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.58, -0.66),
+          radius: 1.15,
+          colors: [
+            Colors.white.withOpacity(0.38),
+            Colors.white.withOpacity(0.08),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.35, 1.0],
+        ).createShader(irisRect),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: irisCenter.translate(-irisRadius * 0.31, -irisRadius * 0.39),
+        width: irisRadius * 0.34,
+        height: irisRadius * 0.22,
+      ),
+      Paint()..color = Colors.white.withOpacity(0.96),
+    );
+    canvas.drawCircle(
+      irisCenter.translate(irisRadius * 0.30, irisRadius * 0.20),
+      irisRadius * 0.075,
+      Paint()..color = Colors.white.withOpacity(0.88),
+    );
     canvas.restore();
-    canvas.drawOval(eyeRect, Paint()
-      ..color = const Color(0xFF43859B)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(0.8, radius * 0.018));
+
+    // Thin cyan rim and delicate upper eyelid, not a glowing filled dot.
+    canvas.drawOval(
+      eyeRect,
+      Paint()
+        ..color = _blue.withOpacity(0.82)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(1.0, eyeWidth * 0.018),
+    );
+    final upperLid = Path()
+      ..moveTo(eyeRect.left + eyeRect.width * 0.035, center.dy)
+      ..quadraticBezierTo(
+        center.dx,
+        eyeRect.top - eyeRect.height * 0.035,
+        eyeRect.right - eyeRect.width * 0.035,
+        center.dy,
+      );
+    _glowPath(canvas, upperLid, _cyan, math.max(0.8, eyeWidth * 0.012), 3.2,
+        0.42 * energy);
   }
 
   void _drawBrow(
@@ -250,7 +321,7 @@ class _MichaelFacePainter extends CustomPainter {
         center.dx + width * 0.48, center.dy + raise,
       );
     }
-    _glowPath(canvas, path, _cyan, math.max(1.4, width * 0.045), 5, 0.78 * energy);
+    _glowPath(canvas, path, _cyan, math.max(1.8, width * 0.070), 5.5, 0.82 * energy);
   }
 
   void _drawMouth(
@@ -262,38 +333,61 @@ class _MichaelFacePainter extends CustomPainter {
     double phase,
   ) {
     final speaking = mood == MichaelAuraEyeMood.speaking;
-    final open = speaking ? 0.035 + 0.075 * (0.5 + 0.5 * math.sin(phase * math.pi * 8)) : 0.0;
-    final smile = mood == MichaelAuraEyeMood.thinking ? -0.012 : 0.018;
-    final mouthWidth = width * (speaking ? 0.16 : 0.13);
-    final mouthHeight = height * (0.018 + open);
+    // The mouth opens and closes while the TTS playback state is active.
+    final pulse = 0.5 + 0.5 * math.sin(phase * math.pi * 10);
+    final open = speaking ? 0.035 + 0.155 * pulse : 0.0;
+    final mouthWidth = width * (speaking ? 0.255 : 0.225);
+    final mouthHeight = height * (speaking ? 0.035 + open : 0.035);
     final rect = Rect.fromCenter(
-      center: center.translate(0, -height * 0.008),
+      center: center.translate(0, -height * 0.015),
       width: mouthWidth,
       height: math.max(mouthHeight, 1.0),
     );
-    final path = Path()
-      ..moveTo(rect.left, rect.top)
-      ..quadraticBezierTo(center.dx, rect.bottom + height * smile,
-          rect.right, rect.top);
-    if (speaking && open > 0.045) {
-      final inside = Path()
+
+    if (speaking && open > 0.065) {
+      final opening = Path()
         ..moveTo(rect.left, rect.top)
-        ..quadraticBezierTo(center.dx, rect.bottom + height * smile,
-            rect.right, rect.top)
-        ..quadraticBezierTo(center.dx, rect.bottom + height * 0.10,
-            rect.left, rect.top)
+        ..quadraticBezierTo(center.dx, rect.bottom + height * 0.12, rect.right, rect.top)
+        ..quadraticBezierTo(center.dx, rect.top + height * 0.02, rect.left, rect.top)
         ..close();
       canvas.drawPath(
-        inside,
+        opening,
         Paint()
           ..shader = const LinearGradient(
-            colors: [Color(0xFF42F8FF), Color(0xFF0079B9)],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
+            colors: [Color(0xFF07152A), Color(0xFF02040B), Color(0xFF431C43)],
           ).createShader(rect),
       );
+      final tongue = Path()
+        ..moveTo(rect.left + mouthWidth * 0.20, rect.bottom - height * 0.025)
+        ..quadraticBezierTo(center.dx, rect.bottom + height * 0.055,
+            rect.right - mouthWidth * 0.20, rect.bottom - height * 0.025)
+        ..close();
+      canvas.drawPath(tongue, Paint()..color = const Color(0xFFFF719E).withOpacity(0.82));
     }
-    _glowPath(canvas, path, _cyan, math.max(1.2, width * 0.018), 4, 0.88 * energy);
+
+    final smile = Path()
+      ..moveTo(rect.left, rect.top)
+      ..quadraticBezierTo(
+        center.dx,
+        rect.bottom + (speaking ? height * 0.12 : height * 0.035),
+        rect.right,
+        rect.top,
+      );
+    _glowPath(canvas, smile, _cyan, math.max(1.8, width * 0.022), 5.5,
+        0.92 * energy);
+    if (!speaking) {
+      final lowerSmile = Path()
+        ..moveTo(rect.left + mouthWidth * 0.12, rect.top + height * 0.015)
+        ..quadraticBezierTo(center.dx, rect.bottom + height * 0.04,
+            rect.right - mouthWidth * 0.12, rect.top + height * 0.015);
+      canvas.drawPath(lowerSmile, Paint()
+        ..color = _blue.withOpacity(0.78)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.8, width * 0.009)
+        ..strokeCap = StrokeCap.round);
+    }
   }
 
   @override
