@@ -80,6 +80,14 @@ class MichaelAuraPresentationAdapter extends MichaelPluginHardwareAdapter {
     };
   }
 
+  /// Open the same host-owned Aura surface from the home screen.
+  void showFromHome() => _show();
+
+  /// Keep the face in sync with the host voice state.
+  void setHostMood(MichaelAuraEyeMood mood) {
+    if (_mood.value != mood) _mood.value = mood;
+  }
+
   void _show() {
     if (_route?.isActive == true) return;
     final navigator = Navigator.of(contextProvider(), rootNavigator: true);
