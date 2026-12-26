@@ -79,9 +79,9 @@ class _MichaelFacePainter extends CustomPainter {
   final MichaelAuraEyeMood mood;
   final bool enabled;
 
-  static const Color _cyan = Color(0xFF00EFFF);
-  static const Color _blue = Color(0xFF168BFF);
-  static const Color _deep = Color(0xFF00111F);
+  static const Color _cyan = Color(0xFFFFB52E);
+  static const Color _blue = Color(0xFFFF761A);
+  static const Color _deep = Color(0xFF241000);
 
   double get _energy => switch (mood) {
         MichaelAuraEyeMood.idle => 0.82,
@@ -182,7 +182,7 @@ class _MichaelFacePainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFBFFFFF), Color(0xFF26DFFF), Color(0xFF087DCE)],
+          colors: [Color(0xFFFFE6A6), Color(0xFFFFB52E), Color(0xFFDF650D)],
         ).createShader(rect),
     );
 
@@ -199,14 +199,14 @@ class _MichaelFacePainter extends CustomPainter {
       radius,
       Paint()
         ..shader = const RadialGradient(
-          colors: [Color(0xFF061B31), Color(0xFF075F9C), Color(0xFF37F5FF)],
+          colors: [Color(0xFF291204), Color(0xFFA84B0B), Color(0xFFFFCB55)],
           stops: [0.0, 0.70, 1.0],
         ).createShader(irisRect),
     );
     canvas.drawCircle(
       irisCenter,
       radius * 0.58,
-      Paint()..color = const Color(0xFF020A13),
+      Paint()..color = const Color(0xFF130A02),
     );
     canvas.drawCircle(
       irisCenter.translate(-radius * 0.25, -radius * 0.28),
@@ -218,7 +218,7 @@ class _MichaelFacePainter extends CustomPainter {
     canvas.drawCircle(
       irisCenter.translate(radius * 0.27, radius * 0.20),
       radius * 0.065,
-      Paint()..color = const Color(0xFFBFFFFF),
+      Paint()..color = const Color(0xFFFFE6A6),
     );
     canvas.restore();
 
@@ -294,7 +294,7 @@ class _MichaelFacePainter extends CustomPainter {
         inside,
         Paint()
           ..shader = const LinearGradient(
-            colors: [Color(0xFF42F8FF), Color(0xFF0079B9)],
+            colors: [Color(0xFFFFD35A), Color(0xFFDC5D08)],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ).createShader(rect),
