@@ -75,6 +75,7 @@ void main() {
           'apkUrl': 'https://example.org/michael-arm64.apk',
           'sha256': List.filled(64, 'D').join(),
           'apkSize': 50000,
+          'deltaUrl': 'https://example.org/michael-arm64.mdel',
         },
       },
     }, abi: 'arm64-v8a'), throwsFormatException);
