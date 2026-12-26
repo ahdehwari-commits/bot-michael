@@ -161,73 +161,66 @@ class _MichaelFacePainter extends CustomPainter {
     double gazeY,
     double energy,
   ) {
-    final height = eyeHeight * (1 - blink * 0.91);
-    final rect = Rect.fromCenter(
-      center: center,
-      width: eyeWidth,
-      height: math.max(height, 1.2),
-    );
-    final eye = Path()
-      ..moveTo(rect.left, center.dy)
-      ..cubicTo(rect.left + eyeWidth * 0.08, rect.top - height * 0.06,
-          rect.right - eyeWidth * 0.08, rect.top - height * 0.06, rect.right, center.dy)
-      ..cubicTo(rect.right - eyeWidth * 0.08, rect.bottom + height * 0.06,
-          rect.left + eyeWidth * 0.08, rect.bottom + height * 0.06, rect.left, center.dy)
-      ..close();
-
-    _glowPath(canvas, eye, _cyan, math.max(1.1, eyeWidth * 0.018), 5, 0.52 * energy);
-    canvas.drawPath(
-      eye,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFBFFFFF), Color(0xFF00EFFF), Color(0xFF087DCE)],
-        ).createShader(rect),
-    );
-
+    // Round, locally rendered optical eyes. Blink by closing the lids.
+    final radius = math.min(eyeWidth, eyeHeight) * 0.48;
+    final lid = math.max(0.035, 1.0 - blink * 0.965);
+    final eyeRect = Rect.fromCenter(center: center,
+        width: radius * 2, height: radius * 2 * lid);
+    final eye = Path()..addOval(eyeRect);
     canvas.save();
     canvas.clipPath(eye);
-    final irisCenter = Offset(
-      center.dx + gazeX * eyeWidth,
-      center.dy + gazeY * eyeHeight,
-    );
-    final radius = math.max(eyeWidth * 0.36, 1.0);
-    final irisRect = Rect.fromCircle(center: irisCenter, radius: radius);
-    canvas.drawCircle(
-      irisCenter,
-      radius,
-      Paint()
-        ..shader = const RadialGradient(
-          colors: [Color(0xFF061B31), Color(0xFF075F9C), Color(0xFF37F5FF)],
-          stops: [0.0, 0.70, 1.0],
-        ).createShader(irisRect),
-    );
-    canvas.drawCircle(
-      irisCenter,
-      radius * 0.58,
-      Paint()..color = const Color(0xFF020A13),
-    );
-    canvas.drawCircle(
-      irisCenter.translate(-radius * 0.25, -radius * 0.28),
-      radius * 0.17,
-      Paint()
-        ..color = Colors.white.withOpacity(0.96)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2),
-    );
-    canvas.drawCircle(
-      irisCenter.translate(radius * 0.27, radius * 0.20),
-      radius * 0.065,
-      Paint()..color = const Color(0xFFBFFFFF),
-    );
+    canvas.drawOval(eyeRect, Paint()
+      ..shader = const RadialGradient(
+        center: Alignment(-0.25, -0.35),
+        colors: [Color(0xFFE9F8FA), Color(0xFFB6D1DA), Color(0xFF426576)],
+        stops: [0.0, 0.68, 1.0],
+      ).createShader(eyeRect));
+    final iris = Offset(center.dx + gazeX * radius * 1.8,
+        center.dy + gazeY * radius * 1.8);
+    final ir = radius * 0.73;
+    final irRect = Rect.fromCircle(center: iris, radius: ir);
+    canvas.drawCircle(iris, ir, Paint()
+      ..shader = const RadialGradient(
+        colors: [Color(0xFFB5D9C6), Color(0xFF3F9BA8),
+          Color(0xFF23758E), Color(0xFF102E46)],
+        stops: [0.0, 0.48, 0.83, 1.0],
+      ).createShader(irRect));
+    // Deterministic radial fibres, crypts and concentric limbal rings.
+    for (int i = 0; i < 144; i++) {
+      final a = i * math.pi * 2 / 144;
+      final v = (math.sin(i * 19.73) + 1) * 0.5;
+      final dir = Offset(math.cos(a), math.sin(a));
+      final p = iris + dir * (ir * (0.40 + 0.15 * v));
+      final q = iris + dir * (ir * (0.80 + 0.17 * v));
+      canvas.drawLine(p, q, Paint()
+        ..color = (i.isEven ? const Color(0xFF9EE4D8) : const Color(0xFF16445B))
+            .withOpacity(0.28 + 0.32 * v)
+        ..strokeWidth = math.max(0.45, ir * 0.009)
+        ..strokeCap = StrokeCap.round);
+    }
+    canvas.drawCircle(iris, ir * 0.96, Paint()
+      ..color = const Color(0xFF163A50)
+      ..style = PaintingStyle.stroke..strokeWidth = ir * 0.045);
+    canvas.drawCircle(iris, ir * 0.36, Paint()
+      ..color = const Color(0xFF030A12));
+    // Transparent corneal sheen and two reflected light sources.
+    canvas.drawCircle(iris, ir, Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.55, -0.65),
+        radius: 1.25,
+        colors: [Colors.white.withOpacity(0.32), Colors.white.withOpacity(0.0)],
+      ).createShader(irRect));
+    canvas.drawOval(Rect.fromCenter(
+      center: iris.translate(-ir * 0.32, -ir * 0.38),
+      width: ir * 0.34, height: ir * 0.21),
+      Paint()..color = Colors.white.withOpacity(0.88));
+    canvas.drawCircle(iris.translate(ir * 0.28, ir * 0.22),
+      ir * 0.075, Paint()..color = Colors.white.withOpacity(0.72));
     canvas.restore();
-
-    // Fine lower iris glint gives the glass-like Aura finish.
-    final glint = Path()
-      ..moveTo(center.dx - eyeWidth * 0.20, center.dy + height * 0.30)
-      ..quadraticBezierTo(center.dx, center.dy + height * 0.39,
-          center.dx + eyeWidth * 0.20, center.dy + height * 0.30);
-    _glowPath(canvas, glint, _cyan, math.max(0.8, eyeWidth * 0.012), 2.5, 0.65 * energy);
+    canvas.drawOval(eyeRect, Paint()
+      ..color = const Color(0xFF43859B)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(0.8, radius * 0.018));
   }
 
   void _drawBrow(
