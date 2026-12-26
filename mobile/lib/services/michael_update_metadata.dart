@@ -50,18 +50,14 @@ class MichaelUpdateMetadata {
       if (variants is! Map) {
         throw const FormatException('Invalid architecture variants');
       }
-      // Keep the universal APK as the safe fallback for architectures without
-      // a dedicated package; arm64 devices select the smaller arm64 package.
-      final selected = abi == null ? null : variants[abi];
-      if (selected != null) {
-        if (selected is! Map) {
-          throw const FormatException('Invalid architecture package metadata');
-        }
-        json = <String, dynamic>{
-          ...json,
-          ...Map<String, dynamic>.from(selected),
-        };
+      // Never install a package built for another CPU ABI.
+      if (abi == null || variants[abi] is! Map) {
+        throw const FormatException('No signed update package exists for this device ABI');
       }
+      json = <String, dynamic>{
+        ...json,
+        ...Map<String, dynamic>.from(variants[abi] as Map),
+      };
     }
     final code = json['versionCode'];
     final name = json['versionName'];
