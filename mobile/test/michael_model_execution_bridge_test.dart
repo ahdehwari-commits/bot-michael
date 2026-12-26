@@ -16,6 +16,19 @@ class _FakeAdapter implements MichaelModelAdapterExecutor {
   };
 }
 
+class _AlternateModelAdapter implements MichaelModelAdapterExecutor {
+  @override
+  Future<Map<String, dynamic>> prepareModelRequest({
+    required String pluginId,
+    required String entrypoint,
+    required Map<String, dynamic> input,
+  }) async => {
+    'modelId': 'other-model',
+    'prompt': 'Prepared: ${input['prompt']}',
+    'options': input['options'],
+  };
+}
+
 class _EmptyModelDriver implements MichaelModelRuntimeDriver {
   @override
   String get engine => 'test.engine';
@@ -63,7 +76,7 @@ MichaelModelProviderEntry _provider() {
       execution: 'on-device',
     ),
     capabilities: {'chat.completions', 'streaming'},
-    modelIds: ['test-model'],
+    modelIds: ['test-model', 'other-model'],
   );
   return const MichaelModelProviderEntry(
     pluginId: 'com.example.plugin',
@@ -91,6 +104,22 @@ void main() {
     expect(chunks.join(), 'مایکل آماده است');
     expect(driver.lastRequest?.prompt, 'Prepared: سلام');
     expect(driver.lastRequest?.engine, 'test.engine');
+  });
+
+  test('rejects an adapter-selected model that is declared but not installed', () async {
+    final bridge = MichaelModelExecutionBridge()..registerDriver(_FakeDriver());
+    await expectLater(
+      bridge.streamCompletion(
+        provider: _provider(),
+        request: const MichaelModelCompletionRequest(
+          providerId: 'com.example.test.provider',
+          modelId: 'test-model',
+          prompt: 'سلام',
+        ),
+        adapter: _AlternateModelAdapter(),
+      ).toList(),
+      throwsStateError,
+    );
   });
 
   test('does not mark a provider ready when runtime has no declared model installed', () {
