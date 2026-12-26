@@ -16,12 +16,43 @@ void main() {
     expect(metadata.matchesDigest(List.filled(64, 'a').join()), isTrue);
     expect(metadata.matchesDigest('bad'), isFalse);
   });
-  test('rejects invalid metadata', () {
+  test('accepts a complete smaller delta and normalizes hashes', () {
+    final metadata = MichaelUpdateMetadata.parse({
+      ...valid,
+      'apkSize': 100000,
+      'baseVersionCode': 11,
+      'baseSha256': List.filled(64, 'B').join(),
+      'deltaUrl': 'https://example.org/michael.mdel',
+      'deltaSha256': List.filled(64, 'C').join(),
+      'deltaSize': 20000,
+      'targetSize': 100000,
+    });
+    expect(metadata.hasDelta, isTrue);
+    expect(metadata.baseVersionCode, 11);
+    expect(metadata.deltaSize, 20000);
+    expect(metadata.targetSize, 100000);
+  });
+  test('rejects invalid metadata and non-smaller or incomplete deltas', () {
     for (final change in <Map<String, dynamic>>[
       {'versionCode': 0}, {'versionCode': '12'}, {'versionName': ''},
       {'sha256': 'abc'}, {'apkUrl': 'http://example.org/a.apk'},
       {'apkUrl': 'https://user@example.org/a.apk'},
       {'apkUrl': 'https://example.org/a.apk#fragment'},
+      {'baseVersionCode': 11},
+      {
+        'apkSize': 100000, 'baseVersionCode': 11,
+        'baseSha256': List.filled(64, 'B').join(),
+        'deltaUrl': 'https://example.org/michael.mdel',
+        'deltaSha256': List.filled(64, 'C').join(),
+        'deltaSize': 100000, 'targetSize': 100000,
+      },
+      {
+        'apkSize': 100000, 'baseVersionCode': 12,
+        'baseSha256': List.filled(64, 'B').join(),
+        'deltaUrl': 'https://example.org/michael.mdel',
+        'deltaSha256': List.filled(64, 'C').join(),
+        'deltaSize': 1000, 'targetSize': 100000,
+      },
     ]) {
       expect(() => MichaelUpdateMetadata.parse({...valid, ...change}),
           throwsFormatException);
