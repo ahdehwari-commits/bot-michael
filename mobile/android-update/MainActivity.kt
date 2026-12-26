@@ -23,9 +23,30 @@ class MainActivity : FlutterActivity() {
                         val info = packageManager.getPackageInfo(packageName, 0)
                         result.success(if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong())
                     }
+                    "copyInstalledApk" -> {
+                        val source = File(packageManager.getApplicationInfo(packageName, 0).sourceDir)
+                        require(source.isFile && source.length() > 0) { "Installed base APK unavailable" }
+                        val target = File(cacheDir, "michael-base.apk")
+                        source.copyTo(target, overwrite = true)
+                        result.success(target.absolutePath)
+                    }
+                    "deleteInstalledApkCopy" -> {
+                        File(cacheDir, "michael-base.apk").delete()
+                        result.success(true)
+                    }
+                    "stageUpdate" -> {
+                        val sourcePath = call.argument<String>("path")
+                            ?: error("Staged APK path missing")
+                        val source = File(sourcePath)
+                        require(source.isFile && source.length() > 0) { "Staged APK missing" }
+                        val target = File(cacheDir, "michael-update.apk")
+                        source.copyTo(target, overwrite = true)
+                        require(target.length() == source.length()) { "Staged APK copy incomplete" }
+                        result.success(true)
+                    }
                     "install" -> {
                         val file = File(cacheDir, "michael-update.apk")
-                        require(file.isFile) { "Update file missing" }
+                        require(file.isFile && file.length() > 0) { "Update file missing" }
                         require(android.os.Build.VERSION.SDK_INT >= 28) { "Updater requires Android 9 or newer" }
                         val flags = PackageManager.GET_SIGNING_CERTIFICATES
                         val archive = packageManager.getPackageArchiveInfo(file.absolutePath, flags)
