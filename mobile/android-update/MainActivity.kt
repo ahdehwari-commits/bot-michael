@@ -42,8 +42,8 @@ class MainActivity : FlutterActivity() {
                     "install" -> {
                         val file = File(cacheDir, "michael-update.apk")
                         require(file.isFile && file.length() > 0) { "Update file missing" }
-                        require(android.os.Build.VERSION.SDK_INT >= 28) { "Updater requires Android 9 or newer" }
-                        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+                        val flags = if (android.os.Build.VERSION.SDK_INT >= 28)
+                            PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
                         val archive = packageManager.getPackageArchiveInfo(file.absolutePath, flags)
                             ?: error("Invalid APK")
                         val current = packageManager.getPackageInfo(packageName, flags)
@@ -53,8 +53,18 @@ class MainActivity : FlutterActivity() {
                         require(av > cv) { "Version is not newer" }
                         val expected = call.argument<Number>("versionCode")?.toLong()
                         require(expected != null && av == expected) { "Version mismatch" }
-                        val a = archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
-                        val b = current.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+                        val a = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                            archive.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+                        } else {
+                            @Suppress("DEPRECATION")
+                            archive.signatures?.map { it.toCharsString() }?.toSet()
+                        }
+                        val b = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                            current.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+                        } else {
+                            @Suppress("DEPRECATION")
+                            current.signatures?.map { it.toCharsString() }?.toSet()
+                        }
                         require(!a.isNullOrEmpty() && a == b) { "Signing certificate mismatch" }
                         if (!packageManager.canRequestPackageInstalls()) {
                             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
