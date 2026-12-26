@@ -18,7 +18,8 @@
   "permissions": [
     "voice.registerCommand",
     "settings.registerField",
-    "models.registerProvider"
+    "models.registerProvider",
+    "storage.localKnowledge"
   ],
   "platforms": {
     "android": {
