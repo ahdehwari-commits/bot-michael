@@ -15,7 +15,7 @@ class MichaelUpdatePage extends StatefulWidget {
 
 class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
   static const channel = MethodChannel('michael/update');
-  final url = TextEditingController();
+  final url = TextEditingController(text: 'https://github.com/ahdehwari-commits/bot-michael/releases/latest/download/michael-update.json');
   bool busy = false;
   bool staged = false;
   String status = 'نشانی HTTPS فایل michael-update.json را وارد کن.';
@@ -50,10 +50,29 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
     setState(() { busy = true; metadata = null; staged = false; });
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
-      final req = await client.getUrl(uri);
-      req.followRedirects = false;
-      final res = await req.close().timeout(const Duration(seconds: 20));
-      if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}');
+      var currentUri = uri;
+      late HttpClientResponse res;
+      for (var redirects = 0; ; redirects++) {
+        final req = await client.getUrl(currentUri).timeout(const Duration(seconds: 20));
+        req.followRedirects = false;
+        res = await req.close().timeout(const Duration(seconds: 20));
+        if (![301, 302, 303, 307, 308].contains(res.statusCode)) break;
+        final location = res.headers.value(HttpHeaders.locationHeader);
+        await res.drain<void>();
+        if (redirects >= 5 || location == null) {
+          throw const FormatException('نشانی بروزرسانی نامعتبر است.');
+        }
+        final next = currentUri.resolve(location);
+        if (next.scheme != 'https' || next.host.isEmpty ||
+            next.userInfo.isNotEmpty || next.hasFragment) {
+          throw const FormatException('مسیر تغییرمسیر ناامن است.');
+        }
+        currentUri = next;
+      }
+      if (res.statusCode != 200) {
+        await res.drain<void>();
+        throw HttpException('HTTP ${res.statusCode}');
+      }
       final bytes = <int>[];
       await for (final chunk in res.timeout(const Duration(seconds: 20))) {
         bytes.addAll(chunk);
