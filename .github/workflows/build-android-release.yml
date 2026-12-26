@@ -464,9 +464,9 @@ jobs:
           print("Release code and resource shrinking disabled for startup diagnosis.")
           PY
 
-      - name: Build universal signed APK
+      - name: Build separate signed ARM64 and ARM32 APKs
         working-directory: mobile
-        run: flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+        run: flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
 
       - name: Collect R8 diagnostic reports when available
         if: always()
@@ -497,38 +497,58 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Verify APK signature and package metadata
+      - name: Verify ARM APK signatures and package metadata
         working-directory: mobile
         shell: bash
         run: |
           set -euo pipefail
-          APK="build/app/outputs/flutter-apk/app-release.apk"
-          test -s "$APK"
           APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -name aapt -type f | sort -V | tail -n 1)"
-          test -x "$APKSIGNER"
-          test -x "$AAPT"
-          "$APKSIGNER" verify --verbose "$APK"
-          sha256sum "$APK" | tee "$RUNNER_TEMP/michael-apk-sha256.txt"
-          "$AAPT" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          for ABI in arm64-v8a armeabi-v7a; do
+            APK="build/app/outputs/flutter-apk/app-$ABI-release.apk"
+            test -s "$APK"
+            "$APKSIGNER" verify --verbose "$APK"
+            sha256sum "$APK"
+            "$AAPT" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          done
 
-      - name: Prepare and enforce smaller differential update
+      - name: Prepare and enforce smaller architecture-specific differential updates
         shell: bash
         run: |
           set -euo pipefail
-          APK="mobile/build/app/outputs/flutter-apk/app-release.apk"
-          test -s "$APK"
-          mkdir -p "$RUNNER_TEMP/michael-base"
+          APK_DIR="mobile/build/app/outputs/flutter-apk"
+          BASE_ROOT="$RUNNER_TEMP/michael-base"
+          PATCH_ROOT="$RUNNER_TEMP/michael-deltas"
+          mkdir -p "$BASE_ROOT" "$PATCH_ROOT"
           BASE_TAG="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,isDraft --jq 'map(select(.isDraft == false and (.tagName | startswith("michael-android-release-")))) | .[0].tagName')"
           if [[ -z "$BASE_TAG" || "$BASE_TAG" == "null" ]]; then
-            echo "::error::No prior signed Michael release exists to construct a differential update."
+            echo "::error::No prior signed Michael release exists to construct differential updates."
             exit 1
           fi
-          gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern app-release.apk --dir "$RUNNER_TEMP/michael-base"
-          BASE_APK="$RUNNER_TEMP/michael-base/app-release.apk"
-          test -s "$BASE_APK"
           AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -name aapt -type f | sort -V | tail -n 1)"
-          mapfile -t VERSION_INFO < <(python3 - "$AAPT" "$BASE_APK" "$APK" <<'PYVER'
+          APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          TAG="michael-android-release-${GITHUB_RUN_NUMBER}"
+          : > "$RUNNER_TEMP/michael-variants.tsv"
+
+          for ABI in arm64-v8a armeabi-v7a; do
+            ASSET="app-$ABI-release.apk"
+            TARGET="$APK_DIR/$ASSET"
+            test -s "$TARGET"
+            "$APKSIGNER" verify --verbose "$TARGET"
+
+            ABI_BASE_DIR="$BASE_ROOT/$ABI"
+            mkdir -p "$ABI_BASE_DIR"
+            if gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir "$ABI_BASE_DIR"; then
+              BASE="$ABI_BASE_DIR/$ASSET"
+            else
+              echo "Previous release has no $ASSET; using its universal APK as the exact migration base."
+              gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern app-release.apk --dir "$ABI_BASE_DIR"
+              BASE="$ABI_BASE_DIR/app-release.apk"
+            fi
+            test -s "$BASE"
+            "$APKSIGNER" verify --verbose "$BASE"
+
+            mapfile -t VERSION_INFO < <(python3 - "$AAPT" "$BASE" "$TARGET" <<'PYVER'
           import re, subprocess, sys
           aapt, base, target = sys.argv[1:]
           def info(path):
@@ -540,70 +560,86 @@ jobs:
           b, t = info(base), info(target)
           if b[0] != t[0]:
               raise SystemExit("Base and target APK package IDs differ")
+          if int(t[1]) <= int(b[1]):
+              raise SystemExit("Target versionCode must exceed the exact base APK versionCode")
           print(b[1])
           print(t[1])
           print(t[2])
           PYVER
-          )
-          BASE_CODE="${VERSION_INFO[0]}"
-          TARGET_CODE="${VERSION_INFO[1]}"
-          TARGET_NAME="${VERSION_INFO[2]}"
-          if [[ -z "$BASE_CODE" || -z "$TARGET_CODE" || -z "$TARGET_NAME" || "$TARGET_CODE" -le "$BASE_CODE" ]]; then
-            echo "::error::Target versionCode must be greater than the exact base APK versionCode."
-            exit 1
-          fi
-          BASE_SHA="$(sha256sum "$BASE_APK" | awk '{print $1}')"
-          TARGET_SHA="$(sha256sum "$APK" | awk '{print $1}')"
-          PATCH="$RUNNER_TEMP/michael-update.mdel"
-          python3 tools/make_michael_delta.py "$BASE_APK" "$APK" "$PATCH"
-          PATCH_SHA="$(sha256sum "$PATCH" | awk '{print $1}')"
-          PATCH_SIZE="$(stat -c '%s' "$PATCH")"
-          APK_SIZE="$(stat -c '%s' "$APK")"
-          if (( PATCH_SIZE >= APK_SIZE )); then
-            echo "::error::Differential package is not smaller than the full APK ($PATCH_SIZE >= $APK_SIZE). Release publication is blocked."
-            exit 1
-          fi
-          export BASE_TAG BASE_CODE TARGET_CODE TARGET_NAME BASE_SHA TARGET_SHA PATCH_SHA PATCH_SIZE APK_SIZE
-          python3 - <<'PYMETA'
-          import json, os
-          repo = os.environ["GITHUB_REPOSITORY"]
-          tag = f'michael-android-release-{os.environ["GITHUB_RUN_NUMBER"]}'
-          data = {
-              "versionCode": int(os.environ["TARGET_CODE"]),
-              "versionName": os.environ["TARGET_NAME"],
-              "sha256": os.environ["TARGET_SHA"],
-              "apkSize": int(os.environ["APK_SIZE"]),
-              "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/app-release.apk",
-              "baseVersionCode": int(os.environ["BASE_CODE"]),
-              "baseSha256": os.environ["BASE_SHA"],
-              "deltaUrl": f"https://github.com/{repo}/releases/download/{tag}/michael-update.mdel",
-              "deltaSha256": os.environ["PATCH_SHA"],
-              "deltaSize": int(os.environ["PATCH_SIZE"]),
-              "targetSize": int(os.environ["APK_SIZE"]),
-              "baseReleaseTag": os.environ["BASE_TAG"]
-          }
-          if data["deltaSize"] >= data["apkSize"]:
-              raise SystemExit("Delta must be strictly smaller than full APK")
-          with open("mobile/michael-update.json", "w") as out:
-              json.dump(data, out, indent=2)
-              out.write("\n")
-          print(f"PASS: differential update is {data['deltaSize']} bytes vs full APK {data['apkSize']} bytes")
-          PYMETA
-          cp "$PATCH" mobile/michael-update.mdel
+            )
+            BASE_CODE="${VERSION_INFO[0]}"
+            TARGET_CODE="${VERSION_INFO[1]}"
+            TARGET_NAME="${VERSION_INFO[2]}"
+            BASE_SHA="$(sha256sum "$BASE" | awk '{print $1}')"
+            TARGET_SHA="$(sha256sum "$TARGET" | awk '{print $1}')"
+            PATCH="$PATCH_ROOT/michael-update-$ABI.mdel"
+            python3 tools/make_michael_delta.py "$BASE" "$TARGET" "$PATCH"
+            PATCH_SHA="$(sha256sum "$PATCH" | awk '{print $1}')"
+            PATCH_SIZE="$(stat -c '%s' "$PATCH")"
+            APK_SIZE="$(stat -c '%s' "$TARGET")"
+            if (( PATCH_SIZE >= APK_SIZE )); then
+              echo "::error::$ABI differential package is not smaller than its APK ($PATCH_SIZE >= $APK_SIZE)."
+              exit 1
+            fi
+            cp "$PATCH" "mobile/michael-update-$ABI.mdel"
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+              "$ABI" "$TARGET_CODE" "$TARGET_NAME" "$TARGET_SHA" "$APK_SIZE" \
+              "$BASE_CODE" "$BASE_SHA" "$PATCH_SHA" "$PATCH_SIZE" >> "$RUNNER_TEMP/michael-variants.tsv"
+            echo "PASS: $ABI delta is $PATCH_SIZE bytes vs full APK $APK_SIZE bytes"
+          done
 
-      - name: Publish signed APK release
+          export GITHUB_REPOSITORY TAG BASE_TAG
+          python3 - "$RUNNER_TEMP/michael-variants.tsv" <<'PYMETA'
+          import json, os, sys
+          variants = {}
+          with open(sys.argv[1], encoding="utf-8") as source:
+              for line in source:
+                  abi, code, name, target_sha, apk_size, base_code, base_sha, delta_sha, delta_size = line.rstrip("\n").split("\t")
+                  variants[abi] = {
+                      "apkUrl": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['TAG']}/app-{abi}-release.apk",
+                      "sha256": target_sha,
+                      "apkSize": int(apk_size),
+                      "baseVersionCode": int(base_code),
+                      "baseSha256": base_sha,
+                      "deltaUrl": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['TAG']}/michael-update-{abi}.mdel",
+                      "deltaSha256": delta_sha,
+                      "deltaSize": int(delta_size),
+                      "targetSize": int(apk_size),
+                  }
+          if set(variants) != {"arm64-v8a", "armeabi-v7a"}:
+              raise SystemExit("Both ARM architectures must have complete update packages")
+          pubspec = open("mobile/pubspec.yaml", encoding="utf-8").read()
+          version_line = next(line for line in pubspec.splitlines() if line.startswith("version:"))
+          version_name, version_code = version_line.split(":", 1)[1].strip().split("+")
+          data = {
+              "versionCode": int(version_code),
+              "versionName": version_name,
+              "baseReleaseTag": os.environ["BASE_TAG"],
+              "variants": variants,
+          }
+          with open("mobile/michael-update.json", "w", encoding="utf-8") as output:
+              json.dump(data, output, ensure_ascii=False, indent=2)
+              output.write("\n")
+          for abi, variant in variants.items():
+              if variant["deltaSize"] >= variant["apkSize"]:
+                  raise SystemExit(f"{abi} delta is not smaller than its APK")
+          print("PASS: ARM64 and ARM32 each have SHA-256-verified, strictly smaller differential packages")
+          PYMETA
+
+      - name: Publish signed ARM64 and ARM32 release
         shell: bash
         run: |
           set -euo pipefail
-          APK="mobile/build/app/outputs/flutter-apk/app-release.apk"
-          test -s "$APK"
+          APK_DIR="mobile/build/app/outputs/flutter-apk"
           TAG="michael-android-release-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" "$APK#Michael Android universal signed APK" \
-            "${RUNNER_TEMP}/michael-apk-sha256.txt#APK SHA-256" \\
-            "mobile/michael-update.mdel#Differential update package" \\
-            "mobile/michael-update.json#Michael updater metadata" \\
+          gh release create "$TAG" \
+            "$APK_DIR/app-arm64-v8a-release.apk#Michael Android ARM64 signed APK" \
+            "$APK_DIR/app-armeabi-v7a-release.apk#Michael Android ARM32 signed APK" \
+            "mobile/michael-update-arm64-v8a.mdel#ARM64 differential update" \
+            "mobile/michael-update-armeabi-v7a.mdel#ARM32 differential update" \
+            "mobile/michael-update.json#Michael architecture-aware updater metadata" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Michael Android release ${GITHUB_RUN_NUMBER}" \
-            --notes "Universal ARM32 + ARM64 APK signed with the persistent Michael release key. Includes a SHA-256-verified differential package strictly smaller than the full APK. The updater still requires on-device validation." \
+            --notes "Separate signed ARM64 and ARM32 Release APKs. Each architecture has an SHA-256-verified differential package strictly smaller than its corresponding full APK. No debug APK is published. On-device install remains user-confirmed." \
             --latest
