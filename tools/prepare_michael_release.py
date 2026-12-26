@@ -1,0 +1,271 @@
+"""Prepare signed universal and per-ABI Michael Release updates.
+
+This script is deliberately separate from the workflow YAML so the release
+selection, signing, digest, version and strict delta-size checks are testable.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from make_michael_delta import make
+
+ABIS = ("arm64-v8a", "armeabi-v7a")
+RELEASE_PREFIX = "michael-android-release-"
+
+
+def run(args: list[str], *, capture: bool = False) -> str:
+    result = subprocess.run(
+        args,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE if capture else None,
+        stderr=subprocess.PIPE if capture else None,
+    )
+    return result.stdout if capture else ""
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def release_tags(repository: str) -> list[str]:
+    raw = run([
+        "gh", "release", "list", "--repo", repository, "--limit", "50",
+        "--json", "tagName,isDraft",
+    ], capture=True)
+    records = json.loads(raw)
+    return [
+        item["tagName"] for item in records
+        if not item.get("isDraft") and item.get("tagName", "").startswith(RELEASE_PREFIX)
+    ]
+
+
+def download_asset(repository: str, tag: str, asset: str, destination: Path) -> Path | None:
+    if destination.exists():
+        shutil.rmtree(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(
+        ["gh", "release", "download", tag, "--repo", repository,
+         "--pattern", asset, "--dir", str(destination)],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    candidate = destination / asset
+    if result.returncode != 0 or not candidate.is_file():
+        return None
+    return candidate
+
+
+def tool_path(sdk_root: Path, name: str) -> Path:
+    matches = sorted((sdk_root / "build-tools").glob(f"*/{name}"))
+    if not matches:
+        raise RuntimeError(f"Android SDK tool not found: {name}")
+    return matches[-1]
+
+
+def apk_info(aapt: Path, apk: Path) -> dict[str, Any]:
+    output = run([str(aapt), "dump", "badging", str(apk)], capture=True)
+    match = re.search(
+        r"package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'",
+        output,
+    )
+    if not match:
+        raise RuntimeError(f"Could not read package/version metadata: {apk}")
+    return {
+        "package": match.group(1),
+        "versionCode": int(match.group(2)),
+        "versionName": match.group(3),
+    }
+
+
+def signer_digest(apksigner: Path, apk: Path) -> str:
+    run([str(apksigner), "verify", "--verbose", str(apk)])
+    output = run([str(apksigner), "verify", "--print-certs", str(apk)], capture=True)
+    match = re.search(
+        r"Signer #1 certificate SHA-256 digest:\s*([0-9A-Fa-f]+)",
+        output,
+    )
+    if not match:
+        raise RuntimeError(f"Could not read signing certificate digest: {apk}")
+    return match.group(1).lower()
+
+
+def require_same_signer(apksigner: Path, base: Path, target: Path) -> None:
+    if signer_digest(apksigner, base) != signer_digest(apksigner, target):
+        raise RuntimeError(f"Signing certificate mismatch: {base.name} -> {target.name}")
+
+
+def build_delta(
+    *,
+    base: Path,
+    target: Path,
+    patch: Path,
+    aapt: Path,
+    apksigner: Path,
+) -> dict[str, Any]:
+    require_same_signer(apksigner, base, target)
+    base_info = apk_info(aapt, base)
+    target_info = apk_info(aapt, target)
+    if base_info["package"] != target_info["package"]:
+        raise RuntimeError("Base and target APK package IDs differ")
+    if target_info["versionCode"] <= base_info["versionCode"]:
+        raise RuntimeError("Target versionCode must exceed base versionCode")
+
+    generated = make(base, target, patch)
+    patch_size = patch.stat().st_size
+    apk_size = target.stat().st_size
+    if patch_size >= apk_size:
+        patch.unlink(missing_ok=True)
+        raise RuntimeError(
+            f"Delta must be strictly smaller than APK: {patch_size} >= {apk_size}"
+        )
+    return {
+        "baseVersionCode": base_info["versionCode"],
+        "baseSha256": sha256_file(base),
+        "sha256": sha256_file(target),
+        "apkSize": apk_size,
+        "deltaSha256": sha256_file(patch),
+        "deltaSize": patch_size,
+        "targetSize": apk_size,
+        "targetVersionCode": target_info["versionCode"],
+        "targetVersionName": target_info["versionName"],
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--apk-dir", required=True, type=Path)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--temp-dir", required=True, type=Path)
+    args = parser.parse_args()
+
+    repository = os.environ.get("GITHUB_REPOSITORY", "")
+    run_number = os.environ.get("GITHUB_RUN_NUMBER", "")
+    sdk_root = Path(os.environ.get("ANDROID_SDK_ROOT", ""))
+    if not repository or not run_number or not sdk_root.is_dir():
+        raise RuntimeError("GITHUB_REPOSITORY, GITHUB_RUN_NUMBER and ANDROID_SDK_ROOT are required")
+
+    tags = release_tags(repository)
+    if not tags:
+        raise RuntimeError("No previous signed Michael Android release was found")
+
+    args.temp_dir.mkdir(parents=True, exist_ok=True)
+    base_tag = ""
+    universal_base = None
+    for candidate_tag in tags:
+        universal_base = download_asset(
+            repository, candidate_tag, "app-release.apk",
+            args.temp_dir / f"universal-{candidate_tag}",
+        )
+        if universal_base:
+            base_tag = candidate_tag
+            break
+    if universal_base is None:
+        raise RuntimeError("No previous universal APK exists for legacy updater compatibility")
+
+    apksigner = tool_path(sdk_root, "apksigner")
+    aapt = tool_path(sdk_root, "aapt")
+    tag = RELEASE_PREFIX + run_number
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+
+    universal_target = args.apk_dir / "app-release.apk"
+    if not universal_target.is_file():
+        raise RuntimeError("Universal Release APK is missing")
+    universal_patch = args.temp_dir / "michael-update.mdel"
+    universal = build_delta(
+        base=universal_base, target=universal_target, patch=universal_patch,
+        aapt=aapt, apksigner=apksigner,
+    )
+    if universal["targetVersionCode"] != universal["baseVersionCode"] + (
+        universal["targetVersionCode"] - universal["baseVersionCode"]
+    ):
+        raise RuntimeError("Invalid universal version transition")
+    shutil.copy2(universal_patch, args.output_dir / "michael-update.mdel")
+
+    variants: dict[str, dict[str, Any]] = {}
+    for abi in ABIS:
+        asset = f"app-{abi}-release.apk"
+        target = args.apk_dir / asset
+        if not target.is_file():
+            raise RuntimeError(f"Missing ABI APK: {asset}")
+
+        # Use the exact split APK as the next base only when the latest release
+        # itself contains a universal asset. During first migration, the old
+        # installed app is universal, so use that exact universal base instead.
+        base = universal_base
+        if base_tag == tags[0]:
+            split_base = download_asset(
+                repository, base_tag, asset, args.temp_dir / f"base-{abi}",
+            )
+            if split_base is not None:
+                base = split_base
+
+        patch = args.temp_dir / f"michael-update-{abi}.mdel"
+        delta = build_delta(
+            base=base, target=target, patch=patch, aapt=aapt, apksigner=apksigner,
+        )
+        if (
+            delta["targetVersionCode"] != universal["targetVersionCode"]
+            or delta["targetVersionName"] != universal["targetVersionName"]
+        ):
+            raise RuntimeError(f"{abi} APK version does not match universal APK")
+        shutil.copy2(patch, args.output_dir / f"michael-update-{abi}.mdel")
+        variants[abi] = {
+            "apkUrl": f"https://github.com/{repository}/releases/download/{tag}/{asset}",
+            "sha256": delta["sha256"],
+            "apkSize": delta["apkSize"],
+            "baseVersionCode": delta["baseVersionCode"],
+            "baseSha256": delta["baseSha256"],
+            "deltaUrl": f"https://github.com/{repository}/releases/download/{tag}/michael-update-{abi}.mdel",
+            "deltaSha256": delta["deltaSha256"],
+            "deltaSize": delta["deltaSize"],
+            "targetSize": delta["targetSize"],
+            "baseReleaseTag": base_tag,
+        }
+        print(
+            f"PASS {abi}: delta {delta['deltaSize']} bytes / "
+            f"APK {delta['apkSize']} bytes (base {base.name})"
+        )
+
+    metadata = {
+        "versionCode": universal["targetVersionCode"],
+        "versionName": universal["targetVersionName"],
+        "sha256": universal["sha256"],
+        "apkSize": universal["apkSize"],
+        "apkUrl": f"https://github.com/{repository}/releases/download/{tag}/app-release.apk",
+        "baseVersionCode": universal["baseVersionCode"],
+        "baseSha256": universal["baseSha256"],
+        "deltaUrl": f"https://github.com/{repository}/releases/download/{tag}/michael-update.mdel",
+        "deltaSha256": universal["deltaSha256"],
+        "deltaSize": universal["deltaSize"],
+        "targetSize": universal["targetSize"],
+        "baseReleaseTag": base_tag,
+        "variants": variants,
+    }
+    if set(variants) != set(ABIS):
+        raise RuntimeError("Both ARM architectures must have complete update packages")
+    with (args.output_dir / "michael-update.json").open("w", encoding="utf-8") as output:
+        json.dump(metadata, output, ensure_ascii=False, indent=2)
+        output.write("\n")
+
+    print(
+        f"PASS universal: delta {universal['deltaSize']} bytes / "
+        f"APK {universal['apkSize']} bytes (base {base_tag})"
+    )
+
+
+if __name__ == "__main__":
+    main()
