@@ -676,7 +676,7 @@ jobs:
               exit 1
             fi
             cp "$PATCH" "mobile/michael-update-$ABI.mdel"
-            printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' \
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
               "$ABI" "$ABI_TARGET_CODE" "$ABI_TARGET_NAME" "$TARGET_SHA" "$APK_SIZE" \
               "$BASE_CODE" "$BASE_SHA" "$PATCH_SHA" "$PATCH_SIZE" "$VARIANT_BASE_TAG" >> "$RUNNER_TEMP/michael-variants.tsv"
             echo "PASS: $ABI delta is $PATCH_SIZE bytes vs full APK $APK_SIZE bytes (base: $VARIANT_BASE_TAG)"
@@ -691,7 +691,7 @@ jobs:
           target_names = set()
           with open(sys.argv[1], encoding="utf-8") as source:
               for line in source:
-                  abi, code, name, target_sha, apk_size, base_code, base_sha, delta_sha, delta_size, base_tag = line.rstrip("\\n").split("\\t")
+                  abi, code, name, target_sha, apk_size, base_code, base_sha, delta_sha, delta_size, base_tag = line.rstrip("\n").split("\t")
                   target_codes.add(int(code))
                   target_names.add(name)
                   variants[abi] = {
@@ -735,7 +735,7 @@ jobs:
                   raise SystemExit(f"{abi} delta is not strictly smaller than its APK")
           with open("mobile/michael-update.json", "w", encoding="utf-8") as output:
               json.dump(data, output, ensure_ascii=False, indent=2)
-              output.write("\\n")
+              output.write("\n")
           print("PASS: legacy universal and both ARM-specific updates are complete and strictly smaller")
           PYMETA
 
