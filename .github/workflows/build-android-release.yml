@@ -739,9 +739,6 @@ jobs:
           print("PASS: legacy universal and both ARM-specific updates are complete and strictly smaller")
           PYMETA
 
-   print("PASS: ARM64 and ARM32 each have SHA-256-verified, strictly smaller differential packages")
-          PYMETA
-
       - name: Publish universal compatibility APK and smaller ARM releases
         shell: bash
         run: |
