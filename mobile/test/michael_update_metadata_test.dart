@@ -16,7 +16,7 @@ void main() {
     expect(metadata.matchesDigest(List.filled(64, 'a').join()), isTrue);
     expect(metadata.matchesDigest('bad'), isFalse);
   });
-  test('accepts a complete smaller delta and normalizes hashes', () {
+  test('accepts legacy universal delta metadata and normalizes hashes', () {
     final metadata = MichaelUpdateMetadata.parse({
       ...valid,
       'apkSize': 100000,
