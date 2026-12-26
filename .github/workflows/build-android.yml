@@ -103,6 +103,31 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
 
+      - name: Configure Michael update bridge
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYUPDATE'
+          from pathlib import Path
+          import shutil
+          root = Path("android/app/src/main")
+          activity = list((root / "kotlin").rglob("MainActivity.kt"))
+          if len(activity) != 1:
+              raise SystemExit("Expected one generated MainActivity")
+          shutil.copyfile("android-update/MainActivity.kt", activity[0])
+          manifest = root / "AndroidManifest.xml"
+          text = manifest.read_text()
+          text = text.replace("<application", '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\\n    <application', 1)
+          provider = """
+              <provider android:name=".MichaelUpdateProvider"
+                  android:authorities="${applicationId}.michaelupdate"
+                  android:exported="false" android:grantUriPermissions="true" />
+          """
+          text = text.replace("</application>", provider + "\\n    </application>", 1)
+          manifest.write_text(text)
+          PYUPDATE
+
       - name: Add missing CameraX futures dependency
         working-directory: mobile
         shell: bash
