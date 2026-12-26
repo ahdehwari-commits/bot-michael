@@ -8,6 +8,10 @@ on:
       - "mobile/**"
       - ".github/workflows/build-android-release.yml"
       - "tools/make_michael_delta.py"
+      - "tools/package-mplugin.mjs"
+      - "examples/plugins/**"
+      - "docs/PLUGIN_HOST_API_1.1.md"
+      - "docs/MICHAEL_BALOCHI_BRAIN_PLUGIN_AUTHORING_1.0.md"
 
 permissions:
   contents: write
@@ -28,6 +32,37 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate football, RoboFootball and Balochi plugin workflows
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check --input-type=module < examples/plugins/footballer/main.js
+          node examples/plugins/footballer/test-conversation.mjs
+          node --check --input-type=module < examples/plugins/robofootball/main.js
+          node tools/package-mplugin.mjs --check examples/plugins/robofootball
+          node examples/plugins/robofootball/test-conversation.mjs
+          node --check --input-type=module < examples/plugins/balochi-brain/main.js
+          node --check --input-type=module < examples/plugins/balochi-brain/adapters/model_adapter.js
+          node tools/package-mplugin.mjs --check examples/plugins/balochi-brain
+          node examples/plugins/balochi-brain/tests/teacher_workflow.test.js
+          node examples/plugins/balochi-brain/tests/task_router.test.js
+          node examples/plugins/balochi-brain/tests/model_adapter.test.js
+          python3 - <<'PYPLUGIN'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("examples/plugins/balochi-brain/manifest.json").read_text())
+          permissions = set(manifest.get("permissions", []))
+          assert {"models.registerProvider", "voice.registerCommand",
+                  "settings.registerField", "storage.localKnowledge"} <= permissions
+          assert manifest["api"]["min"] == "1.2.0"
+          assert manifest["contributions"].get("models")
+          print("PASS: plugin contracts, Balochi local knowledge and model provider validated")
+          PYPLUGIN
+
 
       - uses: actions/setup-java@v4
         with:
