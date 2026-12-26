@@ -93,18 +93,32 @@ def apk_info(aapt: Path, apk: Path) -> dict[str, Any]:
 
 def signer_digest(apksigner: Path, apk: Path) -> str:
     run([str(apksigner), "verify", "--verbose", str(apk)])
-    output = run([str(apksigner), "verify", "--print-certs", str(apk)], capture=True)
+    result = subprocess.run(
+        [str(apksigner), "verify", "--print-certs", str(apk)],
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+    )
+    output = result.stdout
     match = re.search(
-        r"Signer #1 certificate SHA-256 digest:\s*([0-9A-Fa-f]+)",
+        r"Signer #1 certificate SHA-256 digest:\\s*([0-9A-Fa-f]+)",
         output,
+        re.IGNORECASE,
     )
     if not match:
-        raise RuntimeError(f"Could not read signing certificate digest: {apk}")
+        raise RuntimeError(
+            f"Could not read signing certificate digest for {apk}: {output[-1200:]}"
+        )
     return match.group(1).lower()
 
 
 def require_same_signer(apksigner: Path, base: Path, target: Path) -> None:
-    if signer_digest(apksigner, base) != signer_digest(apksigner, target):
+    base_digest = signer_digest(apksigner, base)
+    target_digest = signer_digest(apksigner, target)
+    print(f"Signer SHA-256 {base.name}: {base_digest}")
+    print(f"Signer SHA-256 {target.name}: {target_digest}")
+    if base_digest != target_digest:
         raise RuntimeError(f"Signing certificate mismatch: {base.name} -> {target.name}")
 
 
