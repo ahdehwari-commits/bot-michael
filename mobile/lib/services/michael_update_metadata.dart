@@ -47,13 +47,21 @@ class MichaelUpdateMetadata {
   factory MichaelUpdateMetadata.parse(Map<String, dynamic> json, {String? abi}) {
     final variants = json['variants'];
     if (variants != null) {
-      if (variants is! Map || abi == null || variants[abi] is! Map) {
-        throw const FormatException('No update package is available for this device architecture');
+      if (variants is! Map) {
+        throw const FormatException('Invalid architecture variants');
       }
-      json = <String, dynamic>{
-        ...json,
-        ...Map<String, dynamic>.from(variants[abi] as Map),
-      };
+      // Keep the universal APK as the safe fallback for architectures without
+      // a dedicated package; arm64 devices select the smaller arm64 package.
+      final selected = abi == null ? null : variants[abi];
+      if (selected != null) {
+        if (selected is! Map) {
+          throw const FormatException('Invalid architecture package metadata');
+        }
+        json = <String, dynamic>{
+          ...json,
+          ...Map<String, dynamic>.from(selected),
+        };
+      }
     }
     final code = json['versionCode'];
     final name = json['versionName'];
