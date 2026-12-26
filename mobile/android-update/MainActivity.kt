@@ -23,16 +23,11 @@ class MainActivity : FlutterActivity() {
                         val info = packageManager.getPackageInfo(packageName, 0)
                         result.success(if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong())
                     }
-                    "copyInstalledApk" -> {
+                    "installedApkPath" -> {
                         val source = File(packageManager.getApplicationInfo(packageName, 0).sourceDir)
                         require(source.isFile && source.length() > 0) { "Installed base APK unavailable" }
-                        val target = File(cacheDir, "michael-base.apk")
-                        source.copyTo(target, overwrite = true)
-                        result.success(target.absolutePath)
-                    }
-                    "deleteInstalledApkCopy" -> {
-                        File(cacheDir, "michael-base.apk").delete()
-                        result.success(true)
+                        // Read the installed base APK directly: do not duplicate a 200+ MB file in cache.
+                        result.success(source.absolutePath)
                     }
                     "stageUpdate" -> {
                         val sourcePath = call.argument<String>("path")
