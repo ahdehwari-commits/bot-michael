@@ -3,7 +3,7 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217, fix/michael-lazy-plugin-startup-20261220, feature/model-provider-plugin-contract-20261221, fix/michael-runtime-stability-20261221, feature/michael-balochi-brain-and-voice-pitch-20261221, feature/balochi-hybrid-brain-20261222, fix/no-dex-stable-plugin-host-20261223]
+    branches: [fix/balochi-approved-knowledge-20261226, michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217, fix/michael-lazy-plugin-startup-20261220, feature/model-provider-plugin-contract-20261221, fix/michael-runtime-stability-20261221, feature/michael-balochi-brain-and-voice-pitch-20261221, feature/balochi-hybrid-brain-20261222, fix/no-dex-stable-plugin-host-20261223]
     paths:
       - "mobile/**"
       - "docs/PLUGIN_HOST_API_1.1.md"
