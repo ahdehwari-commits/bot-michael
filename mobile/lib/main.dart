@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'services/michael_ai_client.dart';
+import 'services/michael_update_page.dart';
 import 'michael_personality_engine.dart';
 import 'michael_personality_profile.dart';
 import 'michael_personality_page.dart';
@@ -1325,6 +1326,13 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'بروزرسان داخلی',
+              icon: const Icon(Icons.system_update_alt),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const MichaelUpdatePage()),
+              ),
+            ),
             IconButton(
               tooltip: 'بینایی واقعی دوربین و تشخیص افراد و اشیا',
               icon: const Icon(Icons.camera_alt_outlined),
