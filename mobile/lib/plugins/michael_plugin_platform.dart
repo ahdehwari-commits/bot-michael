@@ -1219,8 +1219,14 @@ class MichaelPluginPlatform {
     }
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsBytes(bytes, flush: true);
-    if (await file.exists()) await file.delete();
-    await temporary.rename(file.path);
+    // Keep the previous approved knowledge if replacement fails.
+    // The files share a directory so the rename stays on the same filesystem.
+    try {
+      await temporary.rename(file.path);
+    } catch (_) {
+      if (await temporary.exists()) await temporary.delete();
+      rethrow;
+    }
   }
 
   /// Collects bounded domain knowledge from enabled plugins for the main AI.
