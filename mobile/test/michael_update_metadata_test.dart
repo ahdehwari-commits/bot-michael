@@ -41,6 +41,7 @@ void main() {
       'apkSize': 100000,
       'variants': {
         'arm64-v8a': {
+          'versionCode': 2007,
           'apkUrl': 'https://example.org/michael-arm64.apk',
           'sha256': List.filled(64, 'D').join(),
           'apkSize': 50000,
@@ -53,6 +54,7 @@ void main() {
         },
       },
     }, abi: 'arm64-v8a');
+    expect(metadata.versionCode, 2007);
     expect(metadata.apkUri.toString(), 'https://example.org/michael-arm64.apk');
     expect(metadata.apkSize, 50000);
     expect(metadata.deltaSize, 8000);
@@ -62,6 +64,7 @@ void main() {
       ...valid,
       'variants': {
         'arm64-v8a': {
+          'versionCode': 2007,
           'apkUrl': 'https://example.org/michael-arm64.apk',
           'sha256': List.filled(64, 'D').join(),
           'apkSize': 50000,
@@ -75,6 +78,7 @@ void main() {
       ...valid,
       'variants': {
         'arm64-v8a': {
+          'versionCode': 2007,
           'apkUrl': 'https://example.org/michael-arm64.apk',
           'sha256': List.filled(64, 'D').join(),
           'apkSize': 50000,
@@ -86,6 +90,7 @@ void main() {
       ...valid,
       'variants': {
         'arm64-v8a': {
+          'versionCode': 2007,
           'apkUrl': 'https://example.org/michael-arm64.apk',
           'sha256': List.filled(64, 'D').join(),
           'apkSize': 50000,
@@ -98,6 +103,30 @@ void main() {
         },
       },
     }, abi: 'arm64-v8a'), throwsFormatException);
+  });
+
+  test('does not inherit a universal delta into a full-only ABI variant', () {
+    final metadata = MichaelUpdateMetadata.parse({
+      ...valid,
+      'apkSize': 100000,
+      'baseVersionCode': 11,
+      'baseSha256': List.filled(64, 'B').join(),
+      'deltaUrl': 'https://example.org/universal.mdel',
+      'deltaSha256': List.filled(64, 'C').join(),
+      'deltaSize': 20000,
+      'targetSize': 100000,
+      'variants': {
+        'arm64-v8a': {
+          'versionCode': 2012,
+          'apkUrl': 'https://example.org/arm64.apk',
+          'sha256': List.filled(64, 'D').join(),
+          'apkSize': 50000,
+        },
+      },
+    }, abi: 'arm64-v8a');
+    expect(metadata.versionCode, 2012);
+    expect(metadata.hasDelta, isFalse);
+    expect(metadata.apkUri.toString(), 'https://example.org/arm64.apk');
   });
 
   test('rejects invalid metadata and non-smaller or incomplete deltas', () {

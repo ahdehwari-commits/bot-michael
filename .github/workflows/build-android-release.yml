@@ -9,6 +9,7 @@ on:
       - "tools/make_michael_delta.py"
       - "tools/test_michael_delta.py"
       - "tools/prepare_michael_release.py"
+      - "tools/test_prepare_michael_release.py"
       - "tools/package-mplugin.mjs"
       - "examples/plugins/**"
       - "docs/PLUGIN_HOST_API_1.1.md"
@@ -443,6 +444,7 @@ jobs:
 
       - name: Test differential APK generator round-trip and size
         run: python3 tools/test_michael_delta.py
+        run: python3 tools/test_prepare_michael_release.py
 
       - name: Run Flutter unit tests
         working-directory: mobile
@@ -477,15 +479,24 @@ jobs:
         working-directory: mobile
         run: |
           set -euo pipefail
-          flutter build apk --release --target-platform android-arm,android-arm64 --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+          flutter build apk --release --target-platform android-arm,android-arm64 --split-debug-info="$RUNNER_TEMP/michael-symbols/universal" --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/michael-universal-release.apk"
 
       - name: Build smaller signed ARM64 and ARM32 APKs
         working-directory: mobile
         run: |
           set -euo pipefail
-          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --split-debug-info="$RUNNER_TEMP/michael-symbols/abi" --dart-define=MICHAEL_API_BASE_URL=https://bot-michael-ahdehwari.vercel.app
           cp "$RUNNER_TEMP/michael-universal-release.apk" build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Upload Release symbol maps for crash diagnosis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-release-symbols-${{ github.run_number }}
+          path: ${{ runner.temp }}/michael-symbols/
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Collect R8 diagnostic reports when available
         if: always()
@@ -545,16 +556,22 @@ jobs:
           set -euo pipefail
           APK_DIR="mobile/build/app/outputs/flutter-apk"
           TAG="michael-android-release-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" \
-            "$APK_DIR/app-release.apk#Michael Android universal signed APK (legacy updater compatibility)" \
-            "$APK_DIR/app-arm64-v8a-release.apk#Michael Android ARM64 signed APK" \
-            "$APK_DIR/app-armeabi-v7a-release.apk#Michael Android ARM32 signed APK" \
-            "mobile/michael-update.mdel#Universal differential update for older installed versions" \
-            "mobile/michael-update-arm64-v8a.mdel#ARM64 differential update" \
-            "mobile/michael-update-armeabi-v7a.mdel#ARM32 differential update" \
-            "mobile/michael-update.json#Michael universal and architecture-aware updater metadata" \
+          ASSETS=(
+            "$APK_DIR/app-release.apk#Michael Android universal signed APK (legacy updater compatibility)"
+            "$APK_DIR/app-arm64-v8a-release.apk#Michael Android ARM64 signed APK"
+            "$APK_DIR/app-armeabi-v7a-release.apk#Michael Android ARM32 signed APK"
+            "mobile/michael-update.json#Michael universal and architecture-aware updater metadata"
+          )
+          for DELTA in mobile/michael-update.mdel mobile/michael-update-arm64-v8a.mdel mobile/michael-update-armeabi-v7a.mdel; do
+            if [[ -s "$DELTA" ]]; then
+              ASSETS+=("$DELTA#Differential update (strictly smaller than its target APK)")
+            else
+              echo "No delta asset published for $DELTA; verified full APK fallback remains available."
+            fi
+          done
+          gh release create "$TAG" "${ASSETS[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Michael Android release ${GITHUB_RUN_NUMBER}" \
-            --notes "Signed Release APKs: universal compatibility build plus smaller ARM64 and ARM32 builds. The old in-app updater reads the universal metadata and delta; the updated app selects its exact ABI package. All three differential packages are SHA-256 verified and strictly smaller than their matching APKs." \
+            --notes "Signed Release APKs: universal compatibility build plus smaller ARM64 and ARM32 builds. The old in-app updater reads the universal metadata and delta; the updated app selects its exact ABI package. Each differential package is SHA-256 verified and published only when strictly smaller than its exact target APK; otherwise the matching full signed APK remains available." \
             --latest

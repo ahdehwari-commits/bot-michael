@@ -91,6 +91,20 @@ def apk_info(aapt: Path, apk: Path) -> dict[str, Any]:
     }
 
 
+def parse_signer_digest(output: str) -> str:
+    patterns = (
+        r"Signer #\d+ certificate SHA-256 digest:\s*([0-9a-f]{64})",
+        r"certificate SHA-256 digest:\s*([0-9a-f]{64})",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, output, re.IGNORECASE)
+        if match:
+            return match.group(1).lower()
+    raise ValueError(
+        f"Android signer SHA-256 digest not found in apksigner output: {output[-1200:]}"
+    )
+
+
 def signer_digest(apksigner: Path, apk: Path) -> str:
     run([str(apksigner), "verify", "--verbose", str(apk)])
     result = subprocess.run(
@@ -100,17 +114,7 @@ def signer_digest(apksigner: Path, apk: Path) -> str:
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
-    output = result.stdout
-    match = re.search(
-        r"Signer #1 certificate SHA-256 digest:\s*([0-9A-Fa-f]+)",
-        output,
-        re.IGNORECASE,
-    )
-    if not match:
-        raise RuntimeError(
-            f"Could not read signing certificate digest for {apk}: {output[-1200:]}"
-        )
-    return match.group(1).lower()
+    return parse_signer_digest(result.stdout)
 
 
 def require_same_signer(apksigner: Path, base: Path, target: Path) -> None:
@@ -141,22 +145,31 @@ def build_delta(
     generated = make(base, target, patch)
     patch_size = patch.stat().st_size
     apk_size = target.stat().st_size
-    if patch_size >= apk_size:
+    if generated.get("deltaSize") != patch_size:
         patch.unlink(missing_ok=True)
-        raise RuntimeError(
-            f"Delta must be strictly smaller than APK: {patch_size} >= {apk_size}"
-        )
-    return {
+        raise RuntimeError("Delta generator size report does not match the output file")
+    result = {
         "baseVersionCode": base_info["versionCode"],
         "baseSha256": sha256_file(base),
         "sha256": sha256_file(target),
         "apkSize": apk_size,
-        "deltaSha256": sha256_file(patch),
-        "deltaSize": patch_size,
         "targetSize": apk_size,
         "targetVersionCode": target_info["versionCode"],
         "targetVersionName": target_info["versionName"],
+        "deltaAvailable": patch_size < apk_size,
     }
+    if patch_size < apk_size:
+        result.update({
+            "deltaSha256": sha256_file(patch),
+            "deltaSize": patch_size,
+        })
+    else:
+        patch.unlink(missing_ok=True)
+        print(
+            f"NO DELTA {target.name}: generated patch {patch_size} bytes is not "
+            f"smaller than the full APK ({apk_size} bytes); full APK fallback retained."
+        )
+    return result
 
 
 def main() -> None:
@@ -211,7 +224,10 @@ def main() -> None:
         or str(universal["targetVersionCode"]) != expected_code
     ):
         raise RuntimeError("Built universal APK version does not match mobile/pubspec.yaml")
-    shutil.copy2(universal_patch, args.output_dir / "michael-update.mdel")
+    universal_delta_output = args.output_dir / "michael-update.mdel"
+    universal_delta_output.unlink(missing_ok=True)
+    if universal["deltaAvailable"]:
+        shutil.copy2(universal_patch, universal_delta_output)
 
     variants: dict[str, dict[str, Any]] = {}
     for abi in ABIS:
@@ -235,28 +251,42 @@ def main() -> None:
         delta = build_delta(
             base=base, target=target, patch=patch, aapt=aapt, apksigner=apksigner,
         )
+        expected_variant_code = int(expected_code) + (2000 if abi == "arm64-v8a" else 1000)
         if (
-            delta["targetVersionCode"] != universal["targetVersionCode"]
+            delta["targetVersionCode"] != expected_variant_code
             or delta["targetVersionName"] != universal["targetVersionName"]
         ):
-            raise RuntimeError(f"{abi} APK version does not match universal APK")
-        shutil.copy2(patch, args.output_dir / f"michael-update-{abi}.mdel")
-        variants[abi] = {
+            raise RuntimeError(
+                f"{abi} APK version mismatch: expected versionCode {expected_variant_code}, "
+                f"got {delta['targetVersionCode']}"
+            )
+        delta_output = args.output_dir / f"michael-update-{abi}.mdel"
+        delta_output.unlink(missing_ok=True)
+        variant = {
+            "versionCode": delta["targetVersionCode"],
+            "versionName": delta["targetVersionName"],
             "apkUrl": f"https://github.com/{repository}/releases/download/{tag}/{asset}",
             "sha256": delta["sha256"],
             "apkSize": delta["apkSize"],
-            "baseVersionCode": delta["baseVersionCode"],
-            "baseSha256": delta["baseSha256"],
-            "deltaUrl": f"https://github.com/{repository}/releases/download/{tag}/michael-update-{abi}.mdel",
-            "deltaSha256": delta["deltaSha256"],
-            "deltaSize": delta["deltaSize"],
-            "targetSize": delta["targetSize"],
             "baseReleaseTag": base_tag,
         }
-        print(
-            f"PASS {abi}: delta {delta['deltaSize']} bytes / "
-            f"APK {delta['apkSize']} bytes (base {base.name})"
-        )
+        if delta["deltaAvailable"]:
+            shutil.copy2(patch, delta_output)
+            variant.update({
+                "baseVersionCode": delta["baseVersionCode"],
+                "baseSha256": delta["baseSha256"],
+                "deltaUrl": f"https://github.com/{repository}/releases/download/{tag}/michael-update-{abi}.mdel",
+                "deltaSha256": delta["deltaSha256"],
+                "deltaSize": delta["deltaSize"],
+                "targetSize": delta["targetSize"],
+            })
+            print(
+                f"PASS {abi}: delta {delta['deltaSize']} bytes / "
+                f"APK {delta['apkSize']} bytes (base {base.name})"
+            )
+        else:
+            print(f"PASS {abi}: full APK fallback; no oversized delta will be published.")
+        variants[abi] = variant
 
     metadata = {
         "versionCode": universal["targetVersionCode"],
@@ -264,25 +294,31 @@ def main() -> None:
         "sha256": universal["sha256"],
         "apkSize": universal["apkSize"],
         "apkUrl": f"https://github.com/{repository}/releases/download/{tag}/app-release.apk",
-        "baseVersionCode": universal["baseVersionCode"],
-        "baseSha256": universal["baseSha256"],
-        "deltaUrl": f"https://github.com/{repository}/releases/download/{tag}/michael-update.mdel",
-        "deltaSha256": universal["deltaSha256"],
-        "deltaSize": universal["deltaSize"],
-        "targetSize": universal["targetSize"],
         "baseReleaseTag": base_tag,
         "variants": variants,
     }
+    if universal["deltaAvailable"]:
+        metadata.update({
+            "baseVersionCode": universal["baseVersionCode"],
+            "baseSha256": universal["baseSha256"],
+            "deltaUrl": f"https://github.com/{repository}/releases/download/{tag}/michael-update.mdel",
+            "deltaSha256": universal["deltaSha256"],
+            "deltaSize": universal["deltaSize"],
+            "targetSize": universal["targetSize"],
+        })
     if set(variants) != set(ABIS):
         raise RuntimeError("Both ARM architectures must have complete update packages")
     with (args.output_dir / "michael-update.json").open("w", encoding="utf-8") as output:
         json.dump(metadata, output, ensure_ascii=False, indent=2)
         output.write("\n")
 
-    print(
-        f"PASS universal: delta {universal['deltaSize']} bytes / "
-        f"APK {universal['apkSize']} bytes (base {base_tag})"
-    )
+    if universal["deltaAvailable"]:
+        print(
+            f"PASS universal: delta {universal['deltaSize']} bytes / "
+            f"APK {universal['apkSize']} bytes (base {base_tag})"
+        )
+    else:
+        print("PASS universal: full APK fallback; no oversized delta will be published.")
 
 
 if __name__ == "__main__":

@@ -54,10 +54,21 @@ class MichaelUpdateMetadata {
       if (abi == null || variants[abi] is! Map) {
         throw const FormatException('No signed update package exists for this device ABI');
       }
-      json = <String, dynamic>{
-        ...json,
-        ...Map<String, dynamic>.from(variants[abi] as Map),
-      };
+      final variant = Map<String, dynamic>.from(variants[abi] as Map);
+      if (variant['versionCode'] is! int || (variant['versionCode'] as int) < 1) {
+        throw const FormatException('ABI package is missing its exact Android versionCode');
+      }
+      final resolved = Map<String, dynamic>.from(json);
+      // A universal delta is never valid for an ABI-specific target. Remove
+      // inherited delta fields and restore them only from the selected variant.
+      for (final key in const [
+        'baseVersionCode', 'baseSha256', 'deltaUrl',
+        'deltaSha256', 'deltaSize', 'targetSize',
+      ]) {
+        resolved.remove(key);
+      }
+      resolved.addAll(variant);
+      json = resolved;
     }
     final code = json['versionCode'];
     final name = json['versionName'];
