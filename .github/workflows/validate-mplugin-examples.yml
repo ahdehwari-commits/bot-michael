@@ -24,6 +24,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Validate signed Android release workflow YAML
+        run: ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/build-android-release.yml"); puts "PASS: signed Release workflow YAML syntax"'
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
