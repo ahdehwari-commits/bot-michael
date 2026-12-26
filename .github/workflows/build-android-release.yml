@@ -603,7 +603,7 @@ jobs:
           base_codes = set()
           with open(sys.argv[1], encoding="utf-8") as source:
               for line in source:
-                  abi, code, name, target_sha, apk_size, base_code, base_sha, delta_sha, delta_size = line.rstrip("\\n").split("\\t")
+                  abi, code, name, target_sha, apk_size, base_code, base_sha, delta_sha, delta_size = line.rstrip("\n").split("\t")
                   target_codes.add(int(code))
                   target_names.add(name)
                   base_codes.add(int(base_code))
