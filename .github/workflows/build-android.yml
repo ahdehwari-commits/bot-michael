@@ -597,7 +597,7 @@ jobs:
             --prerelease
 
       - name: Publish signed RoboFootball plugin and matching public key
-        if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/michael-universal-android-runtime-20261217' || github.ref == 'refs/heads/fix/michael-lazy-plugin-startup-20261220' || github.ref == 'refs/heads/fix/balochi-approved-knowledge-20261226')
+        if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/michael-universal-android-runtime-20261217' || github.ref == 'refs/heads/fix/michael-lazy-plugin-startup-20261220')
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
