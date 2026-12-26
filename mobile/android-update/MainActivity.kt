@@ -5,6 +5,8 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.database.MatrixCursor
+import android.provider.OpenableColumns
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.Settings
@@ -34,9 +36,14 @@ class MainActivity : FlutterActivity() {
                             ?: error("Staged APK path missing")
                         val source = File(sourcePath)
                         require(source.isFile && source.length() > 0) { "Staged APK missing" }
+                        val staging = File(cacheDir, "michael-staging").canonicalFile
+                        require(source.canonicalFile.parentFile == staging) { "Staged APK path is outside the updater cache" }
                         val target = File(cacheDir, "michael-update.apk")
-                        source.copyTo(target, overwrite = true)
-                        require(target.length() == source.length()) { "Staged APK copy incomplete" }
+                        if (target.exists()) require(target.delete()) { "Could not remove previous staged APK" }
+                        // Both paths are inside this app's cache directory; rename avoids
+                        // creating a second full-size APK and temporarily doubling storage.
+                        require(source.renameTo(target)) { "Could not atomically stage update APK" }
+                        require(target.isFile && target.length() > 0) { "Staged APK move incomplete" }
                         result.success(true)
                     }
                     "install" -> {
@@ -95,7 +102,20 @@ class MichaelUpdateProvider : ContentProvider() {
         return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY)
     }
     override fun getType(uri: Uri) = "application/vnd.android.package-archive"
-    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
+        val target = file(uri)
+        val columns = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        val cursor = MatrixCursor(columns, 1)
+        val row = Array<Any?>(columns.size) { index ->
+            when (columns[index]) {
+                OpenableColumns.DISPLAY_NAME -> "michael-update.apk"
+                OpenableColumns.SIZE -> target.length()
+                else -> null
+            }
+        }
+        cursor.addRow(row)
+        return cursor
+    }
     override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException()
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = throw UnsupportedOperationException()

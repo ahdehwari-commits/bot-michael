@@ -18,7 +18,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
   final url = TextEditingController(text: 'https://github.com/ahdehwari-commits/bot-michael/releases/latest/download/michael-update.json');
   bool busy = false;
   bool staged = false;
-  String status = 'نشانی HTTPS فایل michael-update.json را وارد کن.';
+  String status = 'برای بررسی نسخهٔ جدید مایکل آماده است.';
   MichaelUpdateMetadata? metadata;
   int? installed;
   double? progress;
@@ -112,6 +112,9 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
       if (m.hasDelta) {
         try {
           report('در حال بررسی نسخه پایه و دریافت بسته تفاضلی...');
+          if (m.baseVersionCode != installed) {
+            throw StateError('نسخه نصب‌شده با نسخه پایه بسته تفاضلی یکسان نیست.');
+          }
           final basePath = await channel.invokeMethod<String>('installedApkPath');
           if (basePath == null || basePath.isEmpty) {
             throw StateError('نسخه پایه نصب‌شده در دسترس نیست');
