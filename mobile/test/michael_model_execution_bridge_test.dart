@@ -16,6 +16,19 @@ class _FakeAdapter implements MichaelModelAdapterExecutor {
   };
 }
 
+class _EmptyModelDriver implements MichaelModelRuntimeDriver {
+  @override
+  String get engine => 'test.engine';
+  @override
+  Set<String> get formats => {'gguf'};
+  @override
+  Set<String> get executionModes => {'on-device'};
+  @override
+  bool hasModel(String modelId) => false;
+  @override
+  Stream<String> generate(MichaelModelRuntimeRequest request) async* {}
+}
+
 class _FakeDriver implements MichaelModelRuntimeDriver {
   @override
   String get engine => 'test.engine';
@@ -23,6 +36,8 @@ class _FakeDriver implements MichaelModelRuntimeDriver {
   Set<String> get formats => {'gguf'};
   @override
   Set<String> get executionModes => {'on-device'};
+  @override
+  bool hasModel(String modelId) => modelId == 'test-model';
   MichaelModelRuntimeRequest? lastRequest;
   @override
   Stream<String> generate(MichaelModelRuntimeRequest request) async* {
@@ -76,6 +91,11 @@ void main() {
     expect(chunks.join(), 'مایکل آماده است');
     expect(driver.lastRequest?.prompt, 'Prepared: سلام');
     expect(driver.lastRequest?.engine, 'test.engine');
+  });
+
+  test('does not mark a provider ready when runtime has no declared model installed', () {
+    final bridge = MichaelModelExecutionBridge()..registerDriver(_EmptyModelDriver());
+    expect(bridge.canExecute(_provider().contribution), isFalse);
   });
 
   test('fails closed when a native runtime is missing', () async {

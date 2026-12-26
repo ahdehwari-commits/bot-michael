@@ -55,6 +55,9 @@ abstract interface class MichaelModelRuntimeDriver {
   String get engine;
   Set<String> get formats;
   Set<String> get executionModes;
+  /// True only when this driver can load the exact declared model ID locally.
+  /// A runtime binary alone is not enough to mark a provider ready.
+  bool hasModel(String modelId);
   Stream<String> generate(MichaelModelRuntimeRequest request);
 }
 
@@ -86,6 +89,7 @@ class MichaelModelExecutionBridge {
     return driver != null &&
         provider.runtime.formats.any(driver.formats.contains) &&
         driver.executionModes.contains(provider.runtime.execution) &&
+        provider.modelIds.any(driver.hasModel) &&
         provider.capabilities.contains('chat.completions');
   }
 
