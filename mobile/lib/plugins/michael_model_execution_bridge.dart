@@ -127,6 +127,9 @@ class MichaelModelExecutionBridge {
         !driver.executionModes.contains(contribution.runtime.execution)) {
       throw StateError('No compatible native runtime is registered for ${contribution.runtime.engine}.');
     }
+    if (!driver.hasModel(request.modelId)) {
+      throw StateError('The selected model is not installed or loadable on this device: ${request.modelId}.');
+    }
     if (!contribution.capabilities.contains('chat.completions')) {
       throw StateError('This provider does not declare chat.completions.');
     }
@@ -146,6 +149,9 @@ class MichaelModelExecutionBridge {
         prompt.length > 64000 ||
         rawOptions is! Map<String, dynamic>) {
       throw const FormatException('The signed model adapter returned an invalid runtime request.');
+    }
+    if (!driver.hasModel(preparedModelId)) {
+      throw StateError('The adapter selected a model that is not installed or loadable on this device: $preparedModelId.');
     }
     final maxTokensValue = rawOptions['maxTokens'] ?? request.maxTokens;
     final temperatureValue = rawOptions['temperature'] ?? request.temperature;
