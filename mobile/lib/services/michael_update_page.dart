@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'michael_update_metadata.dart';
 import 'michael_update_download.dart';
+import 'michael_delta.dart';
 
 class MichaelUpdatePage extends StatefulWidget {
   const MichaelUpdatePage({super.key});
@@ -16,15 +17,18 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
   static const channel = MethodChannel('michael/update');
   final url = TextEditingController();
   bool busy = false;
+  bool staged = false;
   String status = 'نشانی HTTPS فایل michael-update.json را وارد کن.';
   MichaelUpdateMetadata? metadata;
   int? installed;
   double? progress;
+
   @override
   void initState() {
     super.initState();
     _version();
   }
+
   Future<void> _version() async {
     try {
       final v = await channel.invokeMethod<int>('version');
@@ -33,7 +37,9 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
       if (mounted) setState(() => status = 'خواندن نسخه ناموفق: $e');
     }
   }
+
   void report(String s) { if (mounted) setState(() => status = s); }
+
   Future<void> check() async {
     if (busy) return;
     final uri = Uri.tryParse(url.text.trim());
@@ -41,7 +47,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
         uri.userInfo.isNotEmpty || uri.hasFragment) {
       report('نشانی HTTPS معتبر لازم است.'); return;
     }
-    setState(() { busy = true; metadata = null; });
+    setState(() { busy = true; metadata = null; staged = false; });
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
       final req = await client.getUrl(uri);
@@ -53,44 +59,99 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
         bytes.addAll(chunk);
         if (bytes.length > 65536) throw const FormatException('Metadata too large');
       }
-      final m = MichaelUpdateMetadata.parse(jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>);
-      if (installed == null) throw StateError('نسخه نصب شده مشخص نیست');
+      final m = MichaelUpdateMetadata.parse(
+          jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>);
+      if (installed == null) throw StateError('نسخه نصب‌شده مشخص نیست');
       if (mounted) setState(() {
         metadata = m.isNewerThan(installed!) ? m : null;
-        status = metadata == null ? 'نسخه جدیدتر موجود نیست.' : 'نسخه ${m.versionName} آماده دریافت است.';
+        status = metadata == null
+            ? 'نسخه جدیدتر موجود نیست.'
+            : 'نسخه ${m.versionName} آماده دریافت است. ${m.hasDelta ? "بسته تفاضلی کم‌حجم‌تر موجود است." : "بسته کامل موجود است."}';
       });
     } catch (e) { report('بررسی ناموفق: $e'); }
     finally { client.close(force: true); if (mounted) setState(() => busy = false); }
   }
+
   Future<void> download() async {
     final m = metadata;
     if (m == null || busy) return;
-    setState(() { busy = true; progress = 0; });
+    setState(() { busy = true; progress = 0; staged = false; });
     final downloader = MichaelUpdateDownload();
+    File? target;
+    File? patch;
     try {
       final dir = await getTemporaryDirectory();
-      final target = File('${dir.path}/michael-update.apk');
-      // Remove only our previous cached update, never application data.
-      if (await target.exists()) await target.delete();
-      final part = File('${target.path}.part');
-      if (await part.exists()) await part.delete();
-      await downloader.download(m, target, onProgress: (n, total) {
-        if (mounted) setState(() => progress = total == null || total == 0 ? null : n / total);
-      });
-      report('دریافت کامل شد؛ برای نصب، تأیید کن.');
-    } catch (e) { report('دریافت ناموفق: $e'); }
-    finally { downloader.close(); if (mounted) setState(() => busy = false); }
+      target = File('${dir.path}/michael-update.apk');
+      patch = File('${dir.path}/michael-update.mdel');
+      for (final file in [target, patch, File('${target.path}.part'), File('${patch.path}.part')]) {
+        if (await file.exists()) await file.delete();
+      }
+      var usedDelta = false;
+      if (m.hasDelta) {
+        try {
+          report('در حال بررسی نسخه پایه و دریافت بسته تفاضلی...');
+          final basePath = await channel.invokeMethod<String>('copyInstalledApk');
+          if (basePath == null || basePath.isEmpty) {
+            throw StateError('نسخه پایه نصب‌شده در دسترس نیست');
+          }
+          final base = File(basePath);
+          await downloader.downloadUri(m.deltaUri!, m.deltaSha256!, patch,
+              maxBytes: m.deltaSize, onProgress: (n, total) {
+            if (mounted) setState(() => progress = total == null || total == 0 ? null : n / total);
+          });
+          report('بسته تفاضلی دریافت شد؛ در حال بازسازی APK...');
+          await MichaelDelta.apply(base, patch, target,
+              baseSha256: m.baseSha256!,
+              targetSha256: m.sha256,
+              targetSize: m.targetSize!);
+          usedDelta = true;
+        } catch (_) {
+          if (await patch.exists()) await patch.delete();
+          if (await target.exists()) await target.delete();
+          report('نسخه پایه با بسته تفاضلی منطبق نبود؛ دریافت کامل جایگزین آغاز شد.');
+        }
+      }
+      if (!usedDelta) {
+        await downloader.download(m, target, onProgress: (n, total) {
+          if (mounted) setState(() => progress = total == null || total == 0 ? null : n / total);
+        });
+      }
+      await channel.invokeMethod<bool>('stageUpdate', {'path': target.path});
+      staged = true;
+      report(usedDelta
+          ? 'بسته تفاضلی بازسازی و SHA-256 آن تأیید شد؛ آماده نصب است.'
+          : 'APK کامل دریافت و SHA-256 آن تأیید شد؛ آماده نصب است.');
+    } catch (e) {
+      report('دریافت یا بازسازی ناموفق: $e');
+    } finally {
+      try { await channel.invokeMethod<void>('deleteInstalledApkCopy'); } catch (_) {}
+      for (final file in [target, patch]) {
+        if (file != null && await file.exists()) {
+          try { await file.delete(); } catch (_) {}
+        }
+      }
+      downloader.close();
+      if (mounted) setState(() => busy = false);
+    }
   }
+
   Future<void> install() async {
     final m = metadata;
-    if (m == null || busy) return;
+    if (m == null || busy || !staged) return;
+    setState(() => busy = true);
     try {
-      final result = await channel.invokeMethod<String>('install', {'versionCode': m.versionCode});
-      report(result == 'permission' ? 'اجازه نصب را فعال کن و دوباره نصب را بزن.' : 'پنجره نصب اندروید باز شد.');
+      final result = await channel.invokeMethod<String>(
+          'install', {'versionCode': m.versionCode});
+      report(result == 'permission'
+          ? 'اجازه نصب را فعال کن و دوباره نصب را بزن.'
+          : 'پنجره نصب اندروید باز شد؛ نصب را خودت تأیید کن.');
     } catch (e) { report('نصب انجام نشد: $e'); }
+    finally { if (mounted) setState(() => busy = false); }
   }
+
   @override
   void dispose() { url.dispose(); super.dispose(); }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('بروزرسان داخلی')),
@@ -98,16 +159,21 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
       Text('نسخه نصب‌شده: ${installed ?? "نامشخص"}'),
       TextField(controller: url, enabled: !busy, keyboardType: TextInputType.url,
         decoration: const InputDecoration(labelText: 'نشانی فایل اطلاعات بروزرسان'),
-        onChanged: (_) { if (metadata != null) setState(() => metadata = null); }),
+        onChanged: (_) { if (metadata != null) setState(() { metadata = null; staged = false; }); }),
       const SizedBox(height: 12),
       FilledButton(onPressed: busy ? null : check, child: const Text('بررسی نسخه')),
       if (busy) LinearProgressIndicator(value: progress),
       Text(status),
       if (metadata != null) ...[
-        FilledButton(onPressed: busy ? null : download, child: const Text('دریافت APK')),
-        OutlinedButton(onPressed: busy ? null : install, child: const Text('نصب نسخه دریافت‌شده')),
+        Text('حجم بسته کامل: ${metadata!.apkSize == null ? "نامشخص" : (metadata!.apkSize! / (1024 * 1024)).toStringAsFixed(1) + " MB"}'),
+        if (metadata!.hasDelta)
+          Text('حجم بسته تفاضلی: ${(metadata!.deltaSize! / (1024 * 1024)).toStringAsFixed(1)} MB'),
+        FilledButton(onPressed: busy ? null : download,
+            child: Text(metadata!.hasDelta ? 'دریافت بروزرسان تفاضلی' : 'دریافت APK کامل')),
+        OutlinedButton(onPressed: busy || !staged ? null : install,
+            child: const Text('نصب نسخه دریافت‌شده')),
       ],
-      const Text('نصب فقط با تأیید شما و پس از بررسی شناسه برنامه، نسخه و امضای یکسان انجام می‌شود.'),
+      const Text('فقط فایل امضاشده با گواهی همین برنامه پذیرفته می‌شود؛ نصب با تأیید شما انجام می‌شود.'),
     ]),
   );
 }
