@@ -7,7 +7,8 @@ const PERMISSIONS = new Set([
   "voice.registerCommand", "home.registerWidget", "settings.registerField", "models.registerProvider",
   "camera.frames.read", "microphone.audio.capture", "speaker.audio.play",
   "sensors.motion.read", "location.read", "bluetooth.scan", "bluetooth.connect",
-  "device.vibration", "device.flashlight", "robot.intent.request", "robot.motion.request"
+  "device.vibration", "device.flashlight", "robot.intent.request", "robot.motion.request",
+  "storage.localKnowledge"
 ]);
 const HARDWARE = new Set([
   "camera.capture", "microphone.capture", "speaker.playback",
