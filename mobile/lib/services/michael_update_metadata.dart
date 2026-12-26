@@ -44,7 +44,17 @@ class MichaelUpdateMetadata {
     return uri;
   }
 
-  factory MichaelUpdateMetadata.parse(Map<String, dynamic> json) {
+  factory MichaelUpdateMetadata.parse(Map<String, dynamic> json, {String? abi}) {
+    final variants = json['variants'];
+    if (variants != null) {
+      if (variants is! Map || abi == null || variants[abi] is! Map) {
+        throw const FormatException('No update package is available for this device architecture');
+      }
+      json = <String, dynamic>{
+        ...json,
+        ...Map<String, dynamic>.from(variants[abi] as Map),
+      };
+    }
     final code = json['versionCode'];
     final name = json['versionName'];
     final hash = json['sha256'];

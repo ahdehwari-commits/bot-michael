@@ -25,6 +25,13 @@ class MainActivity : FlutterActivity() {
                         val info = packageManager.getPackageInfo(packageName, 0)
                         result.success(if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong())
                     }
+                    "supportedAbi" -> {
+                        val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull {
+                            it == "arm64-v8a" || it == "armeabi-v7a"
+                        }
+                        requireNotNull(abi) { "Unsupported Android CPU architecture" }
+                        result.success(abi)
+                    }
                     "installedApkPath" -> {
                         val source = File(packageManager.getApplicationInfo(packageName, 0).sourceDir)
                         require(source.isFile && source.length() > 0) { "Installed base APK unavailable" }

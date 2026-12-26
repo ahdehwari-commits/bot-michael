@@ -21,6 +21,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
   String status = 'برای بررسی نسخهٔ جدید مایکل آماده است.';
   MichaelUpdateMetadata? metadata;
   int? installed;
+  String? installedAbi;
   double? progress;
 
   @override
@@ -31,8 +32,14 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
 
   Future<void> _version() async {
     try {
-      final v = await channel.invokeMethod<int>('version');
-      if (mounted) setState(() => installed = v);
+      final values = await Future.wait<Object?>([
+        channel.invokeMethod<int>('version'),
+        channel.invokeMethod<String>('supportedAbi'),
+      ]);
+      final v = values[0] as int?;
+      final abi = values[1] as String?;
+      if (v == null || abi == null) throw StateError('نسخه یا معماری دستگاه مشخص نیست');
+      if (mounted) setState(() { installed = v; installedAbi = abi; });
     } catch (e) {
       if (mounted) setState(() => status = 'خواندن نسخه ناموفق: $e');
     }
@@ -183,7 +190,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('بروزرسان داخلی')),
     body: ListView(padding: const EdgeInsets.all(16), children: [
-      Text('نسخه نصب‌شده: ${installed ?? "نامشخص"}'),
+      Text('نسخه نصب‌شده: ${installed ?? "نامشخص"}  |  معماری: ${installedAbi ?? "نامشخص"}'),
       TextField(controller: url, enabled: !busy, keyboardType: TextInputType.url,
         decoration: const InputDecoration(labelText: 'نشانی فایل اطلاعات بروزرسان'),
         onChanged: (_) { if (metadata != null) setState(() { metadata = null; staged = false; }); }),
