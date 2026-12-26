@@ -13,7 +13,7 @@ void main() {
   "host": {"minVersion": "0.3.0", "minBuild": 1},
   "api": {"min": "1.2.0"},
   "entrypoint": "main.js",
-  "permissions": ["voice.registerCommand", "settings.registerField", "models.registerProvider"],
+  "permissions": ["voice.registerCommand", "settings.registerField", "models.registerProvider", "storage.localKnowledge"],
   "platforms": {
     "android": {"support": "partial"},
     "ios": {"support": "partial"},
@@ -38,7 +38,7 @@ void main() {
         "displayName": "موتور آموزش بلوچی",
         "role": "training",
         "adapter": {"kind": "michael.model-provider", "protocolVersion": "1.0.0", "entrypoint": "adapters/model_adapter.js"},
-        "runtime": {"engine": "balochi.runtime", "format": ["safetensors"], "execution": "on-device"},
+        "runtime": {"engine": "llama.cpp.android", "format": ["gguf"], "execution": "on-device"},
         "capabilities": ["chat.completions"],
         "modelIds": ["balochi-qwen-2.5-7b-instruct"]
       }
@@ -55,8 +55,9 @@ void main() {
       'balochi.level',
       'balochi.teacherApproval',
     });
+    expect(manifest.permissions, contains('storage.localKnowledge'));
     expect(manifest.modelProviders.single.role, 'training');
-    expect(manifest.modelProviders.single.runtime.engine, 'balochi.runtime');
-    expect(manifest.modelProviders.single.modelIds.single, 'balochi-qwen-2.5-7b-instruct');
+    expect(manifest.modelProviders.single.runtime.engine, 'llama.cpp.android');
+    expect(manifest.modelProviders.single.modelIds.single, 'qwen2.5-0.5b-instruct-q4km');
   });
 }
