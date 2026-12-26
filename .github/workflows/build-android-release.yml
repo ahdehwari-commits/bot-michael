@@ -659,7 +659,7 @@ jobs:
               exit 1
             fi
             cp "$PATCH" "mobile/michael-update-$ABI.mdel"
-            printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$ABI" "$ABI_TARGET_CODE" "$ABI_TARGET_NAME" "$TARGET_SHA" "$APK_SIZE" "$BASE_CODE" "$BASE_SHA" "$PATCH_SHA" "$PATCH_SIZE" >> "$RUNNER_TEMP/michael-variants.tsv"
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$ABI" "$ABI_TARGET_CODE" "$ABI_TARGET_NAME" "$TARGET_SHA" "$APK_SIZE" "$BASE_CODE" "$BASE_SHA" "$PATCH_SHA" "$PATCH_SIZE" >> "$RUNNER_TEMP/michael-variants.tsv"
             echo "PASS: $ABI delta is $PATCH_SIZE bytes vs full APK $APK_SIZE bytes"
           done
 

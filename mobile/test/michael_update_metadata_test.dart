@@ -17,6 +17,7 @@ void main() {
     expect(metadata.matchesDigest('bad'), isFalse);
     expect(metadata.hasDelta, isFalse);
     expect(metadata.apkUri, Uri.parse('https://example.org/michael.apk'));
+    expect(metadata.versionCode, 12);
   });
   test('accepts legacy universal delta metadata and normalizes hashes', () {
     final metadata = MichaelUpdateMetadata.parse({
