@@ -26,6 +26,7 @@ class MainActivity : FlutterActivity() {
                     "install" -> {
                         val file = File(cacheDir, "michael-update.apk")
                         require(file.isFile) { "Update file missing" }
+                        require(android.os.Build.VERSION.SDK_INT >= 28) { "Updater requires Android 9 or newer" }
                         val flags = PackageManager.GET_SIGNING_CERTIFICATES
                         val archive = packageManager.getPackageArchiveInfo(file.absolutePath, flags)
                             ?: error("Invalid APK")
