@@ -102,7 +102,7 @@ def signer_digest(apksigner: Path, apk: Path) -> str:
     )
     output = result.stdout
     match = re.search(
-        r"Signer #1 certificate SHA-256 digest:\\s*([0-9A-Fa-f]+)",
+        r"Signer #1 certificate SHA-256 digest:\s*([0-9A-Fa-f]+)",
         output,
         re.IGNORECASE,
     )
