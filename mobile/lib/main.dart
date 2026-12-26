@@ -10,6 +10,7 @@ import 'michael_personality_profile.dart';
 import 'michael_personality_page.dart';
 import 'michael_aura_eyes.dart';
 import 'services/michael_memory_service.dart';
+import 'services/michael_network_policy.dart';
 import 'services/michael_continuous_voice_service.dart';
 import 'services/michael_voice_service.dart';
 import 'services/michael_android_compatibility.dart';
@@ -127,6 +128,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   final TextEditingController _memoryKey = TextEditingController();
   bool _memoryConnected = false;
   String _memoryStatus = 'حافظه هنوز متصل نشده است';
+  bool _remoteAccessEnabled = false;
+  bool _networkPolicyLoading = true;
 
   bool _recording = false;
   bool _busy = false;
@@ -369,8 +372,64 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     _voiceInitialization = _initializeVoice();
     unawaited(_loadPersonality());
     _initializeMemory();
+    unawaited(_loadNetworkPolicy());
     _loadWakeProfile();
     _initializePlugins();
+  }
+
+  Future<void> _loadNetworkPolicy() async {
+    final enabled = await MichaelNetworkPolicy.isRemoteAccessEnabled();
+    if (!mounted) return;
+    setState(() {
+      _remoteAccessEnabled = enabled;
+      _networkPolicyLoading = false;
+    });
+  }
+
+  Future<void> _toggleRemoteAccess() async {
+    if (_networkPolicyLoading) return;
+    final enable = !_remoteAccessEnabled;
+    if (enable) {
+      final approved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('اجازه اتصال ابری'),
+          content: const Text(
+            'با فعال‌کردن این گزینه، متن پیام‌ها و تاریخچهٔ گفت‌وگو برای پاسخ هوش مصنوعی به سرویس بیرونی ارسال می‌شود. '
+            'صدای ضبط‌شده نیز هنگام استفاده از تشخیص گفتار ابری ارسال خواهد شد. '
+            'در حالت خاموش، این درخواست‌ها مسدود می‌شوند و فقط قابلیت‌های واقعاً محلی کار می‌کنند.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('آفلاین بماند'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('اجازه می‌دهم'),
+            ),
+          ],
+        ),
+      );
+      if (approved != true) return;
+    }
+    try {
+      await MichaelNetworkPolicy.setRemoteAccessEnabled(enable);
+      if (!mounted) return;
+      setState(() => _remoteAccessEnabled = enable);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(enable
+              ? 'اتصال ابری با اجازهٔ تو فعال شد.'
+              : 'اتصال ابری قطع شد؛ مایکل در حالت آفلاین است.'),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('ذخیره سیاست شبکه ناموفق بود: $error')),
+      );
+    }
   }
 
   Future<void> _loadPersonality() async {
@@ -1326,6 +1385,15 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: _networkPolicyLoading
+                  ? 'در حال خواندن سیاست شبکه'
+                  : _remoteAccessEnabled
+                      ? 'اتصال ابری مجاز است؛ لمس برای قطع'
+                      : 'حالت آفلاین؛ لمس برای اجازه اتصال ابری',
+              icon: Icon(_remoteAccessEnabled ? Icons.cloud_done_outlined : Icons.cloud_off_outlined),
+              onPressed: _toggleRemoteAccess,
+            ),
             IconButton(
               tooltip: 'بروزرسان داخلی',
               icon: const Icon(Icons.system_update_alt),

@@ -12,6 +12,7 @@ import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'michael_piper_voice_service.dart';
+import 'michael_network_policy.dart';
 
 class MichaelVoiceService {
   MichaelVoiceService({
@@ -219,6 +220,7 @@ class MichaelVoiceService {
   }
 
   Future<void> _speakCloud(String text) async {
+    await MichaelNetworkPolicy.requireRemoteAccess('تبدیل متن به گفتار ابری');
     final response = await http.post(
       Uri.parse('$baseUrl/api/speech'),
       headers: const {'Content-Type': 'application/json'},
@@ -437,6 +439,7 @@ class MichaelVoiceService {
     final file = File(filePath);
     try {
       final bytes = await file.readAsBytes();
+      await MichaelNetworkPolicy.requireRemoteAccess('ارسال صدای ضبط‌شده برای تشخیص گفتار');
       final response = await http.post(
         Uri.parse('$baseUrl/api/transcribe'),
         headers: const {'Content-Type': 'application/json'},

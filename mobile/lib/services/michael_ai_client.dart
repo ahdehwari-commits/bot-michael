@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'michael_network_policy.dart';
+
 class MichaelAiClient {
   MichaelAiClient({
     this.baseUrl = const String.fromEnvironment(
@@ -32,6 +34,7 @@ class MichaelAiClient {
       }
     }
 
+    await MichaelNetworkPolicy.requireRemoteAccess('دریافت پاسخ هوش مصنوعی');
     final response = await http.post(
       Uri.parse('$baseUrl/api/chat'),
       headers: const {'Content-Type': 'application/json'},
