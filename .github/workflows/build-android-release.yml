@@ -117,6 +117,35 @@ jobs:
           manifest.write_text(text)
           PYUPDATE
 
+      - name: Preserve Android permissions and TTS engine visibility
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYMANIFEST'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          text = p.read_text()
+          for permission in [
+              "android.permission.INTERNET",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.CAMERA",
+          ]:
+              if permission not in text:
+                  text = text.replace("<application",
+                      f'    <uses-permission android:name="{permission}" />\\n    <application', 1)
+          if "android.intent.action.TTS_SERVICE" not in text:
+              queries = """
+              <queries>
+                  <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+                  <intent><action android:name="android.speech.RecognitionService" /></intent>
+              </queries>
+              """
+              text = text.replace("<application", queries + "\\n    <application", 1)
+          text = text.replace('android:label="michael_mobile"', 'android:label="مایکل"')
+          p.write_text(text)
+          PYMANIFEST
+
       # flutter create generates a placeholder widget_test.dart when the repository
       # intentionally has no default scaffold test. Replace only that generated file
       # with a smoke test for MichaelApp; preserve all existing project tests.
@@ -328,11 +357,88 @@ jobs:
           print("Verified Android minimum SDK API 26.")
           PYSDK
 
-      - name: Resolve dependencies and run tests
+      - name: Resolve Flutter dependencies
         working-directory: mobile
+        run: flutter pub get
+
+      - name: Verify Flutter-managed Android plugin registration
+        working-directory: mobile
+        shell: bash
         run: |
-          flutter pub get
-          flutter test
+          set -euo pipefail
+          python3 - <<'PYPUB'
+          import json
+          from pathlib import Path
+          metadata_path = Path(".flutter-plugins-dependencies")
+          if not metadata_path.is_file():
+              raise SystemExit("Flutter plugin metadata was not generated")
+          metadata = json.loads(metadata_path.read_text())
+          matches = [item for item in metadata.get("plugins", {}).get("android", [])
+                     if item.get("name") == "file_picker"]
+          if len(matches) != 1 or matches[0].get("native_build") is not True:
+              raise SystemExit("Expected exactly one Flutter-managed Android file_picker plugin")
+          plugin_path = Path(matches[0].get("path", ""))
+          if not (plugin_path / "android").is_dir():
+              raise SystemExit("Resolved file_picker Android implementation is missing")
+          lock_lines = Path("pubspec.lock").read_text().splitlines()
+          index = next(i for i, line in enumerate(lock_lines) if line.strip() == "file_picker:")
+          version = next(line for line in lock_lines[index + 1:] if line.startswith("    version: "))
+          if version.split(":", 1)[1].strip().strip("\\\"").strip("\\'") != "8.1.7":
+              raise SystemExit("Unexpected file_picker version; expected pinned 8.1.7")
+          print("PASS: file_picker is registered exactly once by Flutter embedding")
+          PYPUB
+
+      - name: Verify plugin manager import workflow source
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q "_pickPublicKeyFile" lib/michael_plugin_manager_page.dart
+          grep -q "انتخاب فایل کلید عمومی .hex" lib/michael_plugin_manager_page.dart
+          grep -q "FileType.any" lib/michael_plugin_manager_page.dart
+
+      - name: Verify hardware plugin host wiring
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q "MichaelAndroidCameraPluginAdapter" mobile/lib/main.dart
+          grep -q "MichaelAndroidMicrophonePluginAdapter" mobile/lib/main.dart
+          grep -q "MichaelAndroidMotionSensorPluginAdapter" mobile/lib/main.dart
+          grep -q "MichaelAndroidBlePluginAdapter" mobile/lib/main.dart
+          grep -q "robot.motion.request" mobile/lib/plugins/michael_plugin_manifest.dart
+          grep -q "onHardwareResult" mobile/lib/plugins/michael_plugin_js_runtime.dart
+
+      - name: Validate declarative plugin UI contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYUI'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("examples/plugins/footballer/manifest.json").read_text())
+          permissions = set(manifest.get("permissions", []))
+          contributions = manifest.get("contributions", {})
+          assert {"home.registerWidget", "settings.registerField", "voice.registerCommand"} <= permissions
+          settings = {item["id"] for item in contributions.get("settings", [])}
+          supported = {"text", "metric", "badge", "progress", "list", "button", "divider"}
+          for card in contributions.get("home", []):
+              components = card.get("components", [])
+              assert len(components) <= 24
+              for component in components:
+                  assert component["type"] in supported
+                  if "settingId" in component:
+                      assert component["settingId"] in settings
+                  if component["type"] == "button":
+                      assert component.get("actionId")
+          print("PASS: declarative plugin UI, settings and action bindings")
+          PYUI
+          grep -q "class MichaelPluginHomeCard" mobile/lib/plugins/michael_plugin_home_card.dart
+          grep -q "onSettingChanged" mobile/lib/plugins/michael_plugin_js_runtime.dart
+          grep -q "activateHomeContribution" mobile/lib/plugins/michael_plugin_platform.dart
+
+      - name: Run Flutter unit tests
+        working-directory: mobile
+        run: flutter test
 
       - name: Disable release shrinking for startup compatibility
         working-directory: mobile
