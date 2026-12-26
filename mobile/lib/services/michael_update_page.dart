@@ -86,7 +86,8 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
         if (bytes.length > 65536) throw const FormatException('Metadata too large');
       }
       final m = MichaelUpdateMetadata.parse(
-          jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>);
+          jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
+          abi: installedAbi);
       if (installed == null) throw StateError('نسخه نصب‌شده مشخص نیست');
       if (mounted) setState(() {
         metadata = m.isNewerThan(installed!) ? m : null;
