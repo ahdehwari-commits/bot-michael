@@ -444,6 +444,8 @@ jobs:
 
       - name: Test differential APK generator round-trip and size
         run: python3 tools/test_michael_delta.py
+
+      - name: Test release signer parsing
         run: python3 tools/test_prepare_michael_release.py
 
       - name: Run Flutter unit tests
