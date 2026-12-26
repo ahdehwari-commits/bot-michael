@@ -51,6 +51,7 @@ jobs:
           node --check --input-type=module < examples/plugins/balochi-brain/main.js
           node --check --input-type=module < examples/plugins/balochi-brain/adapters/model_adapter.js
           node tools/package-mplugin.mjs --check examples/plugins/balochi-brain
+          node examples/plugins/balochi-brain/tests/teacher_workflow.test.js
           python3 - <<'PY'
           import json
           from pathlib import Path
@@ -59,7 +60,7 @@ jobs:
           assert "models.registerProvider" in permissions
           assert "voice.registerCommand" in permissions
           assert "settings.registerField" in permissions
-          assert "storage.localKnowledge" not in permissions, "Unknown permission: storage.localKnowledge"
+          assert "storage.localKnowledge" in permissions, "Balochi local knowledge storage permission is missing"
           assert manifest["api"]["min"] == "1.2.0"
           assert manifest["contributions"].get("models"), "Balochi model provider declaration is missing"
           print("PASS: Balochi plugin manifest uses supported permissions and model-provider schema")
