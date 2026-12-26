@@ -358,21 +358,23 @@ class MichaelPiperVoiceService {
     final sequence = phonemes.expand((sentence) => sentence).toList(growable: false);
     final durationMs = (shiftedSamples.length * 1000 / audio.sampleRate)
         .round().clamp(1, 120000).toInt();
-    final clock = Stopwatch();
-    Timer? visemeTimer;
+    StreamSubscription<Duration>? visemePositionSubscription;
     try {
-      await _player.play(BytesSource(wav));
-      clock.start();
       if (sequence.isNotEmpty && onVisemeChanged != null) {
-        visemeTimer = Timer.periodic(const Duration(milliseconds: 35), (_) {
-          final progress = (clock.elapsedMilliseconds / durationMs).clamp(0.0, 0.999999);
+        // Follow the audio player's reported playback position rather than an
+        // independent wall-clock timer, so pauses and device audio scheduling
+        // do not make Aura drift away from the sound.
+        visemePositionSubscription = _player.onPositionChanged.listen((position) {
+          final progress =
+              (position.inMilliseconds / durationMs).clamp(0.0, 0.999999);
           final index = (progress * sequence.length).floor();
           onVisemeChanged?.call(_visemeForCodepoint(sequence[index]));
         });
       }
+      await _player.play(BytesSource(wav));
       await completed;
     } finally {
-      visemeTimer?.cancel();
+      await visemePositionSubscription?.cancel();
       onVisemeChanged?.call('rest');
     }
   }
