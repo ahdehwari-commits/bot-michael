@@ -45,6 +45,8 @@ jobs:
           node tools/package-mplugin.mjs --check examples/plugins/robofootball
           node examples/plugins/robofootball/test-conversation.mjs
           node --check --input-type=module < examples/plugins/balochi-brain/main.js
+          node --check --input-type=module < examples/plugins/hardware-bridge/main.js
+          node tools/package-mplugin.mjs --check examples/plugins/hardware-bridge
           node --check --input-type=module < examples/plugins/balochi-brain/adapters/model_adapter.js
           node tools/package-mplugin.mjs --check examples/plugins/balochi-brain
           node examples/plugins/balochi-brain/tests/teacher_workflow.test.js
@@ -434,6 +436,9 @@ jobs:
           grep -q "class MichaelPluginHomeCard" mobile/lib/plugins/michael_plugin_home_card.dart
           grep -q "onSettingChanged" mobile/lib/plugins/michael_plugin_js_runtime.dart
           grep -q "activateHomeContribution" mobile/lib/plugins/michael_plugin_platform.dart
+
+      - name: Test differential APK generator round-trip and size
+        run: python3 tools/test_michael_delta.py
 
       - name: Run Flutter unit tests
         working-directory: mobile
