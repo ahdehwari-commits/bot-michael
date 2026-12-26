@@ -40,7 +40,7 @@ void main() {
         "adapter": {"kind": "michael.model-provider", "protocolVersion": "1.0.0", "entrypoint": "adapters/model_adapter.js"},
         "runtime": {"engine": "llama.cpp.android", "format": ["gguf"], "execution": "on-device"},
         "capabilities": ["chat.completions"],
-        "modelIds": ["balochi-qwen-2.5-7b-instruct"]
+        "modelIds": ["qwen2.5-0.5b-instruct-q4km"]
       }
     ]
   }
