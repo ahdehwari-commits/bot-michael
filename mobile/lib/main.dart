@@ -1258,8 +1258,56 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     );
   }
 
+  bool _auraExpanded = false;
+
+  MichaelAuraEyeMood get _auraMood => _speaking
+      ? MichaelAuraEyeMood.speaking
+      : _busy
+          ? MichaelAuraEyeMood.thinking
+          : (_recording || _continuousEnabled)
+              ? MichaelAuraEyeMood.listening
+              : MichaelAuraEyeMood.idle;
+
   @override
   Widget build(BuildContext context) {
+    if (_auraExpanded) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) setState(() => _auraExpanded = false);
+        },
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            backgroundColor: const Color(0xFF02070D),
+            body: SafeArea(
+              child: Semantics(
+                button: true,
+                label: 'بستن ایورا و بازگشت به مایکل',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _auraExpanded = false),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.maxWidth;
+                      final height = constraints.maxHeight;
+                      final faceWidth = width < height * 1.65 ? width : height * 1.65;
+                      return Center(
+                        child: SizedBox(
+                          width: faceWidth,
+                          height: faceWidth / 1.65,
+                          child: MichaelAuraEyes(enabled: true, mood: _auraMood),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -1902,7 +1950,10 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                       BoxShadow(color: Color(0x4400EFFF), blurRadius: 12, spreadRadius: 1),
                     ],
                   ),
-                  child: ClipRRect(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => setState(() => _auraExpanded = true),
+                    child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
                     child: MichaelAuraEyes(
                       enabled: true,
@@ -1913,6 +1964,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                               : (_recording || _continuousEnabled)
                                   ? MichaelAuraEyeMood.listening
                                   : MichaelAuraEyeMood.idle,
+                    ),
                     ),
                   ),
                 ),
