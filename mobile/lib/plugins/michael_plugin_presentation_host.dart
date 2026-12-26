@@ -137,7 +137,7 @@ class _MichaelAuraOverlayPageState extends State<_MichaelAuraOverlayPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFF030912),
+        backgroundColor: const Color(0xFF08152B),
         body: LayoutBuilder(
           builder: (context, constraints) => Stack(
             children: [
@@ -153,7 +153,7 @@ class _MichaelAuraOverlayPageState extends State<_MichaelAuraOverlayPage> {
                   onTap: () => setState(() => _expanded = !_expanded),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF030912),
+                      color: const Color(0xFF08152B),
                       borderRadius: BorderRadius.circular(_expanded ? 0 : 24),
                       border: _expanded
                           ? null
