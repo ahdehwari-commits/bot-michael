@@ -525,7 +525,15 @@ jobs:
           for APK in build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk; do
             test -s "$APK"
             "$APKSIGNER" verify --verbose "$APK"
-            echo "APK size: $(stat -c '%s' "$APK") bytes      - name: Prepare universal compatibility and smaller per-ABI differential updates
+            echo "APK size: $(stat -c '%s' "$APK") bytes ($APK)"
+            "$AAPT" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          done
+
+ ($APK)"
+            "$AAPT" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          done
+
+      - name: Prepare legacy universal and smaller per-ABI differential updates
         shell: bash
         run: |
           set -euo pipefail
@@ -536,40 +544,17 @@ jobs:
           APKSIGNER="$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_SDK_ROOT/build-tools" -name aapt -type f | sort -V | tail -n 1)"
           TAG="michael-android-release-${GITHUB_RUN_NUMBER}"
-          mapfile -t RELEASE_TAGS < <(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,isDraft --jq 'map(select(.isDraft == false and (.tagName | startswith("michael-android-release-")))) | .[].tagName')
-
-          BASE_TAG_UNIVERSAL=""
-          BASE_UNIVERSAL=""
-          for CANDIDATE in "${RELEASE_TAGS[@]}"; do
-            PROBE="$BASE_ROOT/universal-probe"
-            mkdir -p "$PROBE"
-            if gh release download "$CANDIDATE" --repo "$GITHUB_REPOSITORY" --pattern app-release.apk --dir "$PROBE" >/dev/null 2>&1; then
-              BASE_TAG_UNIVERSAL="$CANDIDATE"
-              BASE_UNIVERSAL="$PROBE/app-release.apk"
-              break
-            fi
-          done
-          if [[ -z "$BASE_TAG_UNIVERSAL" || ! -s "$BASE_UNIVERSAL" ]]; then
-            echo "::error::No prior signed universal Michael APK exists for backward-compatible updates."
-            exit 1
+          LATEST_TAG="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,isDraft --jq 'map(select(.isDraft == false and (.tagName | startswith("michael-android-release-")))) | .[0].tagName')"
+          BASE_TAG="$LATEST_TAG"
+          UNIVERSAL_BASE_DIR="$BASE_ROOT/universal"
+          mkdir -p "$UNIVERSAL_BASE_DIR"
+          if ! gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern app-release.apk --dir "$UNIVERSAL_BASE_DIR" >/dev/null 2>&1; then
+            # First architecture migration: keep using the last known universal signed release.
+            BASE_TAG="michael-android-release-16"
+            gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern app-release.apk --dir "$UNIVERSAL_BASE_DIR"
           fi
-
-          # Prefer an exact prior ABI APK only when that same release also has a
-          # universal APK. This keeps first migration deltas usable by old installs.
-          BASE_TAG_VARIANT=""
-          for CANDIDATE in "${RELEASE_TAGS[@]}"; do
-            PROBE="$BASE_ROOT/variant-probe"
-            rm -rf "$PROBE"
-            mkdir -p "$PROBE"
-            if ! gh release download "$CANDIDATE" --repo "$GITHUB_REPOSITORY" --pattern app-release.apk --dir "$PROBE" >/dev/null 2>&1; then
-              continue
-            fi
-            if gh release download "$CANDIDATE" --repo "$GITHUB_REPOSITORY" --pattern app-arm64-v8a-release.apk --dir "$PROBE" >/dev/null 2>&1 &&
-               gh release download "$CANDIDATE" --repo "$GITHUB_REPOSITORY" --pattern app-armeabi-v7a-release.apk --dir "$PROBE" >/dev/null 2>&1; then
-              BASE_TAG_VARIANT="$CANDIDATE"
-              break
-            fi
-          done
+          BASE_UNIVERSAL="$UNIVERSAL_BASE_DIR/app-release.apk"
+          test -s "$BASE_UNIVERSAL"
 
           UNIVERSAL_TARGET="$APK_DIR/app-release.apk"
           test -s "$UNIVERSAL_TARGET"
@@ -622,15 +607,13 @@ jobs:
             test -s "$TARGET"
             "$APKSIGNER" verify --verbose "$TARGET"
 
-            if [[ -n "$BASE_TAG_VARIANT" ]]; then
-              BASE_DIR="$BASE_ROOT/$ABI"
-              mkdir -p "$BASE_DIR"
-              gh release download "$BASE_TAG_VARIANT" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir "$BASE_DIR"
-              BASE="$BASE_DIR/$ASSET"
-              VARIANT_BASE_TAG="$BASE_TAG_VARIANT"
+            ABI_BASE_DIR="$BASE_ROOT/$ABI"
+            mkdir -p "$ABI_BASE_DIR"
+            if [[ "$BASE_TAG" == "$LATEST_TAG" ]] &&
+               gh release download "$BASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET" --dir "$ABI_BASE_DIR" >/dev/null 2>&1; then
+              BASE="$ABI_BASE_DIR/$ASSET"
             else
               BASE="$BASE_UNIVERSAL"
-              VARIANT_BASE_TAG="$BASE_TAG_UNIVERSAL"
             fi
             "$APKSIGNER" verify --verbose "$BASE"
             BASE_CERT="$("$APKSIGNER" verify --print-certs "$BASE" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}')"
@@ -676,13 +659,11 @@ jobs:
               exit 1
             fi
             cp "$PATCH" "mobile/michael-update-$ABI.mdel"
-            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-              "$ABI" "$ABI_TARGET_CODE" "$ABI_TARGET_NAME" "$TARGET_SHA" "$APK_SIZE" \
-              "$BASE_CODE" "$BASE_SHA" "$PATCH_SHA" "$PATCH_SIZE" "$VARIANT_BASE_TAG" >> "$RUNNER_TEMP/michael-variants.tsv"
-            echo "PASS: $ABI delta is $PATCH_SIZE bytes vs full APK $APK_SIZE bytes (base: $VARIANT_BASE_TAG)"
+            printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$ABI" "$ABI_TARGET_CODE" "$ABI_TARGET_NAME" "$TARGET_SHA" "$APK_SIZE" "$BASE_CODE" "$BASE_SHA" "$PATCH_SHA" "$PATCH_SIZE" >> "$RUNNER_TEMP/michael-variants.tsv"
+            echo "PASS: $ABI delta is $PATCH_SIZE bytes vs full APK $APK_SIZE bytes"
           done
 
-          export GITHUB_REPOSITORY TAG BASE_TAG_UNIVERSAL UNIVERSAL_BASE_CODE TARGET_CODE TARGET_NAME
+          export GITHUB_REPOSITORY TAG BASE_TAG UNIVERSAL_BASE_CODE TARGET_CODE TARGET_NAME
           export UNIVERSAL_BASE_SHA UNIVERSAL_TARGET_SHA UNIVERSAL_PATCH_SHA UNIVERSAL_PATCH_SIZE UNIVERSAL_APK_SIZE
           python3 - "$RUNNER_TEMP/michael-variants.tsv" <<'PYMETA'
           import json, os, sys
@@ -691,7 +672,7 @@ jobs:
           target_names = set()
           with open(sys.argv[1], encoding="utf-8") as source:
               for line in source:
-                  abi, code, name, target_sha, apk_size, base_code, base_sha, delta_sha, delta_size, base_tag = line.rstrip("\n").split("\t")
+                  abi, code, name, target_sha, apk_size, base_code, base_sha, delta_sha, delta_size = line.rstrip("\n").split("\t")
                   target_codes.add(int(code))
                   target_names.add(name)
                   variants[abi] = {
@@ -704,7 +685,6 @@ jobs:
                       "deltaSha256": delta_sha,
                       "deltaSize": int(delta_size),
                       "targetSize": int(apk_size),
-                      "baseReleaseTag": base_tag,
                   }
           if set(variants) != {"arm64-v8a", "armeabi-v7a"}:
               raise SystemExit("Both ARM architectures must have complete update packages")
@@ -725,7 +705,7 @@ jobs:
               "deltaSha256": os.environ["UNIVERSAL_PATCH_SHA"],
               "deltaSize": int(os.environ["UNIVERSAL_PATCH_SIZE"]),
               "targetSize": int(os.environ["UNIVERSAL_APK_SIZE"]),
-              "baseReleaseTag": os.environ["BASE_TAG_UNIVERSAL"],
+              "baseReleaseTag": os.environ["BASE_TAG"],
               "variants": variants,
           }
           if data["deltaSize"] >= data["apkSize"]:
