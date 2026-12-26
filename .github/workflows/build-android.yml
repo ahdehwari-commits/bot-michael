@@ -549,7 +549,22 @@ jobs:
           APK="mobile/build/app/outputs/flutter-apk/app-debug.apk"
           test -s "$APK"
           TAG="michael-android-plugin-${GITHUB_RUN_ID}"
-          gh release create "$TAG" "$APK#Michael Android Universal ARM32 + ARM64 debug APK" \
+          # Metadata is published alongside the exact APK, never as an automatic install.
+          # The version must match the Flutter build's pubspec version.
+          python3 - "$APK" "$GITHUB_REPOSITORY" "$TAG" <<'PYMETA'
+          import hashlib, json, pathlib, sys
+          apk, repo, tag = sys.argv[1:]
+          version = next(line.split(":", 1)[1].strip() for line in pathlib.Path("mobile/pubspec.yaml").read_text().splitlines() if line.startswith("version:"))
+          name, code = version.rsplit("+", 1)
+          digest = hashlib.sha256()
+          with open(apk, "rb") as stream:
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(chunk)
+          data = {"versionCode": int(code), "versionName": name, "sha256": digest.hexdigest(),
+                  "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/app-debug.apk"}
+          pathlib.Path("michael-update.json").write_text(json.dumps(data, indent=2) + "\n")
+          PYMETA
+          gh release create "$TAG" "$APK#Michael Android Universal ARM32 + ARM64 debug APK" "michael-update.json" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Michael Android plugin build ${GITHUB_RUN_ID}" \
