@@ -21,9 +21,25 @@ class MichaelUpdateDownload {
     }
     IOSink? sink;
     try {
-      final request = await client.getUrl(metadata.apkUri);
-      request.followRedirects = false;
-      final response = await request.close();
+      var uri = metadata.apkUri;
+      late HttpClientResponse response;
+      for (var redirects = 0; ; redirects++) {
+        final request = await client.getUrl(uri);
+        request.followRedirects = false;
+        response = await request.close();
+        if (![301, 302, 303, 307, 308].contains(response.statusCode)) break;
+        final location = response.headers.value(HttpHeaders.locationHeader);
+        await response.drain<void>();
+        if (redirects >= 5 || location == null) {
+          throw const FormatException('Invalid download redirect');
+        }
+        final next = uri.resolve(location);
+        if (next.scheme != 'https' || next.host.isEmpty ||
+            next.userInfo.isNotEmpty || next.hasFragment) {
+          throw const FormatException('Unsafe download redirect');
+        }
+        uri = next;
+      }
       if (response.statusCode != HttpStatus.ok) {
         await response.drain<void>();
         throw HttpException('Download HTTP ${response.statusCode}');
