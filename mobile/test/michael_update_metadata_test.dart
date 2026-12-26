@@ -32,6 +32,43 @@ void main() {
     expect(metadata.deltaSize, 20000);
     expect(metadata.targetSize, 100000);
   });
+  test('selects the matching ABI package and keeps universal fallback', () {
+    final metadata = MichaelUpdateMetadata.parse({
+      ...valid,
+      'apkSize': 100000,
+      'variants': {
+        'arm64-v8a': {
+          'apkUrl': 'https://example.org/michael-arm64.apk',
+          'sha256': List.filled(64, 'D').join(),
+          'apkSize': 50000,
+          'baseVersionCode': 11,
+          'baseSha256': List.filled(64, 'B').join(),
+          'deltaUrl': 'https://example.org/michael-arm64.mdel',
+          'deltaSha256': List.filled(64, 'E').join(),
+          'deltaSize': 8000,
+          'targetSize': 50000,
+        },
+      },
+    }, abi: 'arm64-v8a');
+    expect(metadata.apkUri.toString(), 'https://example.org/michael-arm64.apk');
+    expect(metadata.apkSize, 50000);
+    expect(metadata.deltaSize, 8000);
+    expect(metadata.hasDelta, isTrue);
+
+    final fallback = MichaelUpdateMetadata.parse({
+      ...valid,
+      'variants': {
+        'arm64-v8a': {
+          'apkUrl': 'https://example.org/michael-arm64.apk',
+          'sha256': List.filled(64, 'D').join(),
+          'apkSize': 50000,
+        },
+      },
+    }, abi: 'armeabi-v7a');
+    expect(fallback.apkUri, Uri.parse(valid['apkUrl'] as String));
+    expect(fallback.hasDelta, isFalse);
+  });
+
   test('rejects invalid metadata and non-smaller or incomplete deltas', () {
     for (final change in <Map<String, dynamic>>[
       {'versionCode': 0}, {'versionCode': '12'}, {'versionName': ''},
