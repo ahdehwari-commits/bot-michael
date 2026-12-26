@@ -19,7 +19,9 @@ class MichaelVoiceService {
       'MICHAEL_API_BASE_URL',
       defaultValue: 'https://bot-michael-ecru.vercel.app',
     ),
-  });
+  }) {
+    _localVoices.onVisemeChanged = (shape) => mouthViseme.value = shape;
+  }
 
   final String baseUrl;
   AudioRecorder? _recorder;
@@ -27,6 +29,7 @@ class MichaelVoiceService {
   final FlutterTts _tts = FlutterTts();
   final AudioPlayer _cloudPlayer = AudioPlayer();
   final MichaelPiperVoiceService _localVoices = MichaelPiperVoiceService();
+  final ValueNotifier<String> mouthViseme = ValueNotifier<String>('rest');
   Completer<void>? _nativeStarted;
   Completer<void>? _nativeFinished;
   String? _recordingPath;
@@ -472,5 +475,6 @@ class MichaelVoiceService {
     await _tts.stop();
     await _cloudPlayer.dispose();
     await _localVoices.dispose();
+    mouthViseme.dispose();
   }
 }
