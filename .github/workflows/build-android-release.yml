@@ -385,7 +385,9 @@ jobs:
           lock_lines = Path("pubspec.lock").read_text().splitlines()
           index = next(i for i, line in enumerate(lock_lines) if line.strip() == "file_picker:")
           version = next(line for line in lock_lines[index + 1:] if line.startswith("    version: "))
-          if version.split(":", 1)[1].strip() != "8.1.7":
+          version_value = version.split(":", 1)[1].strip().strip('"').strip("'")
+          print(f"Resolved file_picker version: {version_value}")
+          if version_value != "8.1.7":
               raise SystemExit("Unexpected file_picker version; expected pinned 8.1.7")
           print("PASS: file_picker is registered exactly once by Flutter embedding")
           PYPUB
