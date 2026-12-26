@@ -52,6 +52,8 @@ jobs:
           node --check --input-type=module < examples/plugins/balochi-brain/adapters/model_adapter.js
           node tools/package-mplugin.mjs --check examples/plugins/balochi-brain
           node examples/plugins/balochi-brain/tests/teacher_workflow.test.js
+          node examples/plugins/balochi-brain/tests/task_router.test.js
+          node examples/plugins/balochi-brain/tests/model_adapter.test.js
           python3 - <<'PY'
           import json
           from pathlib import Path
