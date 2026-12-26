@@ -1296,7 +1296,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                         child: SizedBox(
                           width: faceWidth,
                           height: faceWidth / 1.65,
-                          child: MichaelAuraEyes(enabled: true, mood: _auraMood),
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: _voice.mouthViseme,
+                            builder: (context, shape, _) => MichaelAuraEyes(
+                              enabled: true, mood: _auraMood, mouthShape: shape,
+                            ),
+                          ),
                         ),
                       );
                     },
@@ -1955,8 +1960,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                     onTap: () => setState(() => _auraExpanded = true),
                     child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: MichaelAuraEyes(
+                    child: ValueListenableBuilder<String>(
+                      valueListenable: _voice.mouthViseme,
+                      builder: (context, shape, _) => MichaelAuraEyes(
                       enabled: true,
+                      mouthShape: shape,
                       mood: _speaking
                           ? MichaelAuraEyeMood.speaking
                           : _busy
@@ -1964,6 +1972,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                               : (_recording || _continuousEnabled)
                                   ? MichaelAuraEyeMood.listening
                                   : MichaelAuraEyeMood.idle,
+                    ),
                     ),
                     ),
                   ),
