@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -79,6 +80,18 @@ class MichaelPiperVoiceService {
   bool _phonemizerReady = false;
   int _pitchSemitones = 0;
   double _speechRate = 0.95;
+  void Function(String shape)? onVisemeChanged;
+
+  String _visemeForCodepoint(int codepoint) {
+    final c = String.fromCharCode(codepoint).toLowerCase();
+    if ('bmp'.contains(c)) return 'closed';
+    if ('uʊoɔw'.contains(c)) return 'round';
+    if ('iɪeɛj'.contains(c)) return 'wide';
+    if ('aɑæɐ'.contains(c)) return 'open';
+    if ('fvθð'.contains(c)) return 'teeth';
+    if ('ŋkgxɣ'.contains(c)) return 'back';
+    return 'soft';
+  }
 
   double get speechRate => _speechRate;
 
@@ -339,8 +352,29 @@ class MichaelPiperVoiceService {
     final completed = _player.onPlayerComplete.first.timeout(
       Duration(seconds: (text.length ~/ 8 + 20).clamp(25, 90).toInt()),
     );
-    await _player.play(BytesSource(wav));
-    await completed;
+    // Piper exposes the exact phoneme sequence used for synthesis, but not
+    // per-phoneme timestamps. Drive visemes across the generated PCM duration
+    // in sequence order; this is phoneme-informed timing, not random pulsing.
+    final sequence = phonemes.expand((sentence) => sentence).toList(growable: false);
+    final durationMs = (shiftedSamples.length * 1000 / audio.sampleRate)
+        .round().clamp(1, 120000).toInt();
+    final clock = Stopwatch();
+    Timer? visemeTimer;
+    try {
+      await _player.play(BytesSource(wav));
+      clock.start();
+      if (sequence.isNotEmpty && onVisemeChanged != null) {
+        visemeTimer = Timer.periodic(const Duration(milliseconds: 35), (_) {
+          final progress = (clock.elapsedMilliseconds / durationMs).clamp(0.0, 0.999999);
+          final index = (progress * sequence.length).floor();
+          onVisemeChanged?.call(_visemeForCodepoint(sequence[index]));
+        });
+      }
+      await completed;
+    } finally {
+      visemeTimer?.cancel();
+      onVisemeChanged?.call('rest');
+    }
   }
 
   double _rms(Float32List samples) {
