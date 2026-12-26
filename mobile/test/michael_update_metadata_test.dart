@@ -55,7 +55,7 @@ void main() {
     expect(metadata.deltaSize, 8000);
     expect(metadata.hasDelta, isTrue);
 
-    final fallback = MichaelUpdateMetadata.parse({
+    expect(() => MichaelUpdateMetadata.parse({
       ...valid,
       'variants': {
         'arm64-v8a': {
@@ -64,9 +64,7 @@ void main() {
           'apkSize': 50000,
         },
       },
-    }, abi: 'armeabi-v7a');
-    expect(fallback.apkUri, Uri.parse(valid['apkUrl'] as String));
-    expect(fallback.hasDelta, isFalse);
+    }, abi: 'armeabi-v7a'), throwsFormatException);
   });
 
   test('rejects invalid metadata and non-smaller or incomplete deltas', () {
