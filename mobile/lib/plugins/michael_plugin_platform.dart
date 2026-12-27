@@ -760,7 +760,16 @@ class MichaelPluginPlatform {
             'timestampMs': DateTime.now().millisecondsSinceEpoch,
           });
           final rawRequests = tickResult?['hardwareRequests'];
-          if (rawRequests == null) continue;
+          if (rawRequests == null) {
+            final terminalMessage = tickResult?['message'];
+            if (terminalMessage is String &&
+                (terminalMessage.contains('تمام شد') ||
+                 terminalMessage.contains('متوقف شد') ||
+                 terminalMessage.contains('پایان یافت'))) {
+              messages.add(terminalMessage.trim());
+            }
+            continue;
+          }
           if (rawRequests is! List || rawRequests.length > 2) continue;
           var valid = true;
           for (final item in rawRequests) {
@@ -790,7 +799,11 @@ class MichaelPluginPlatform {
           // movement request through onHardwareResult during a background tick.
           if (callback?['hardwareRequests'] != null) continue;
           final message = callback?['message'];
-          if (message is String && message.trim().isNotEmpty) {
+          if (message is String && message.trim().isNotEmpty &&
+              (message.contains('دوباره در تصویر') ||
+               message.contains('متوقف') ||
+               message.contains('پایان یافت') ||
+               message.contains('انجام نشد'))) {
             messages.add(message.trim().substring(
               0,
               message.trim().length > 500 ? 500 : message.trim().length,
