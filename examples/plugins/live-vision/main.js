@@ -105,7 +105,7 @@ globalThis.MichaelPlugin = Object.freeze({
       commandId === "vision.beside" || stage === "timer";
     const cameraResult = results[0];
     if (!cameraResult || cameraResult.ok !== true) {
-      if (stage === "timer") followSession.active = false;
+      if (stage === "timer" || commandId === "vision.follow") followSession.active = false;
       return { message: "تحلیل دوربین انجام نشد: " +
         (cameraResult?.message || cameraResult?.error || "خطای نامشخص") };
     }
