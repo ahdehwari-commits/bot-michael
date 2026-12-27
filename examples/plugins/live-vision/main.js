@@ -43,13 +43,13 @@ function stableTarget(data) {
   const centers = track.centers.slice().sort((a, b) => a - b);
   return { trackingId, track, center: centers[Math.floor(centers.length / 2)] };
 }
-function safeTelemetry(result) {
+function safeLinkTelemetry(result) {
   const telemetry = result?.data || {};
+  // Camera reacquisition only needs a live BLE link and released E-stop.
+  // Motor mapping/output gates are checked separately before any future motion.
   return result?.ok === true && telemetry.available === true &&
     telemetry.linkConnected === true && telemetry.heartbeatFresh === true &&
-    telemetry.hardwareMappingVerified === true &&
-    telemetry.emergencyStopLatched === false &&
-    telemetry.motorOutputsEnabled === true;
+    telemetry.emergencyStopLatched === false;
 }
 
 globalThis.MichaelPlugin = Object.freeze({
@@ -116,7 +116,7 @@ globalThis.MichaelPlugin = Object.freeze({
 
     if (needsTelemetry) {
       const telemetryResult = results[1];
-      if (!safeTelemetry(telemetryResult)) {
+      if (!safeLinkTelemetry(telemetryResult)) {
         if (stage === "timer" || commandId === "vision.follow") followSession.active = false;
         return { message: "تله‌متری ایمنی BLE معتبر نیست؛ جست‌وجو/حرکت متوقف می‌شود." };
       }
@@ -156,7 +156,7 @@ globalThis.MichaelPlugin = Object.freeze({
       const direction = center < 0.4 ? "چپ تصویر" : center > 0.6 ? "راست تصویر" : "مرکز تصویر";
       const confidence = Math.round(target.track.count / data.frames.length * 100);
       return { message: "فرد با شناسه موقت " + target.trackingId + " در " + direction +
-        " ردیابی شد؛ پایداری مشاهده " + confidence + "٪. تله‌متری پایه BLE تأیید شد، " +
+        " ردیابی شد؛ پایداری مشاهده " + confidence + "٪. ارتباط BLE و وضعیت توقف اضطراری بررسی شد، " +
         "اما حرکت هنوز قفل است: حسگر فاصله/عمق و تشخیص مانع متصل نیست." };
     }
 
