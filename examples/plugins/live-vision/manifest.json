@@ -60,6 +60,22 @@
         "phrases": [
           "در و دیوار را زنده بررسی کن"
         ]
+      },
+      {
+        "id": "vision.follow",
+        "skill": "vision.follow",
+        "phrases": [
+          "افراد را دنبال کن",
+          "ردیابی فرد را شروع کن"
+        ]
+      },
+      {
+        "id": "vision.beside",
+        "skill": "vision.beside",
+        "phrases": [
+          "کنار فرد برو",
+          "کنار شخص برو"
+        ]
       }
     ],
     "home": [],
