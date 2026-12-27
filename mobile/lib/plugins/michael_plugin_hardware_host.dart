@@ -571,6 +571,8 @@ class MichaelAndroidCameraPluginAdapter extends MichaelPluginHardwareAdapter {
           final objects = await detector.processImage(input);
           frames.add(<String, dynamic>{
             'index': frames.length,
+            'imageWidth': image.width,
+            'imageHeight': image.height,
             'objects': objects.map((object) => <String, dynamic>{
               'trackingId': object.trackingId,
               'bounds': <String, double>{
