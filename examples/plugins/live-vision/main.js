@@ -1,6 +1,5 @@
 /* Release 67 hardware-host adapter. Camera polling is bounded and timer-driven. */
 const FOLLOW_SEARCH_TIMEOUT_MS = 8000;
-const FOLLOW_TICK_INTERVAL_HINT_MS = 1200;
 let followSession = { active: false, lostAt: null, startedAt: null, lastSeenAt: null };
 
 function cameraRequest(operation = "trackPeople") {
@@ -111,14 +110,14 @@ globalThis.MichaelPlugin = Object.freeze({
     }
     const data = cameraResult.data || {};
     if (!Array.isArray(data.frames) || !data.frames.length) {
-      if (stage === "timer") followSession.active = false;
+      if (stage === "timer" || commandId === "vision.follow") followSession.active = false;
       return { message: "هیچ فریم قابل تحلیلی دریافت نشد؛ حرکت درخواست نمی‌شود." };
     }
 
     if (needsTelemetry) {
       const telemetryResult = results[1];
       if (!safeTelemetry(telemetryResult)) {
-        if (stage === "timer") followSession.active = false;
+        if (stage === "timer" || commandId === "vision.follow") followSession.active = false;
         return { message: "تله‌متری ایمنی BLE معتبر نیست؛ جست‌وجو/حرکت متوقف می‌شود." };
       }
     }
