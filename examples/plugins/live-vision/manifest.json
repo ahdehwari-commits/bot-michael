@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "org.michael.plugins.livevision",
   "name": "بینایی زنده مایکل",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": {
     "id": "org.michael.examples",
     "keyId": "live-vision-dev-2026"
