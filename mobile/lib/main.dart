@@ -473,7 +473,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   }
 
   void _startPluginTickTimer() {
-    if (!_pluginsReady || !mounted || _pluginTickTimer != null) return;
+    if (!_pluginsReady || !mounted || _pluginTickTimer != null ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     _pluginTickTimer = Timer.periodic(
       const Duration(milliseconds: 1200),
       (_) {
