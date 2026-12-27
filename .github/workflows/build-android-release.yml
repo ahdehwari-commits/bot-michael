@@ -3,7 +3,7 @@ name: Build Michael signed Android release
 on:
   workflow_dispatch:
   push:
-    branches: [feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226]
+    branches: [feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android-release.yml"
@@ -14,7 +14,9 @@ on:
       - "tools/package-mplugin.mjs"
       - "examples/plugins/**"
       - "docs/PLUGIN_HOST_API_1.1.md"
+      - "docs/PLUGIN_HOST_API_1.3.md"
       - "docs/MICHAEL_BALOCHI_BRAIN_PLUGIN_AUTHORING_1.0.md"
+      - "examples/plugins/live-vision/**"
 
 permissions:
   contents: write
