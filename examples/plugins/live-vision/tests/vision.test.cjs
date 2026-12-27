@@ -69,6 +69,15 @@ test('BLE telemetry failure cancels background follow loop', () => {
   assert.equal(plugin.onTick({context:{timestampMs:Date.now()+1000}}),null);
 });
 
+test('camera reacquisition continues when firmware motor outputs are locked off', () => {
+  plugin.onCommand({commandId:'vision.follow'});
+  const r = deliver('timer',stableFrames,telemetry({
+    hardwareMappingVerified:false,motorOutputsEnabled:false
+  }));
+  assert.match(r.message,/دوباره در تصویر/);
+  assert.notEqual(plugin.onTick({context:{timestampMs:Date.now()+1000}}),null);
+});
+
 test('BLE telemetry failure during initial follow command cancels the loop', () => {
   plugin.onCommand({commandId:'vision.follow'});
   const r = deliver('analysis',stableFrames,telemetry({heartbeatFresh:false}));
@@ -112,7 +121,7 @@ test('invalid boxes are rejected', () => {
 test('valid telemetry and target still do not issue drive commands without ranging', () => {
   plugin.onCommand({commandId:'vision.beside'});
   const msg = deliver('analysis',stableFrames).message;
-  assert.match(msg,/تله‌متری پایه BLE تأیید شد/);
+  assert.match(msg,/ارتباط BLE و وضعیت توقف اضطراری بررسی شد/);
   assert.match(msg,/حرکت هنوز قفل است/);
 });
 
