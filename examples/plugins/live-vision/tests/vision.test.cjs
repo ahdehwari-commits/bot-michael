@@ -23,13 +23,15 @@ const deliver = (stage, frames, telem = telemetry({}), commandId = 'vision.follo
 
 test('follow-me phrase command starts a bounded camera and BLE session', () => {
   const r = plugin.onCommand({commandId:'vision.follow'});
-  assert.equal(r.hardwareRequests.length,2);
+  assert.equal(r.hardwareRequests.length,3);
   assert.equal(r.hardwareRequests[0].capability,'camera.capture');
   assert.equal(r.hardwareRequests[0].operation,'trackPeople');
   assert.equal(r.hardwareRequests[0].arguments.maxFrames,8);
   assert.equal(r.hardwareRequests[0].arguments.durationMs,1000);
   assert.equal(r.hardwareRequests[1].capability,'bluetooth.connect');
-  assert.equal(r.hardwareRequests[1].operation,'telemetry');
+  assert.equal(r.hardwareRequests[1].operation,'connect');
+  assert.equal(r.hardwareRequests[2].capability,'bluetooth.connect');
+  assert.equal(r.hardwareRequests[2].operation,'telemetry');
 });
 
 test('timer ticks repeatedly request bounded camera and read-only telemetry', () => {
