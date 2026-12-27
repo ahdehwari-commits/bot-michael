@@ -2,7 +2,7 @@ name: Validate Michael plugin examples
 
 on:
   push:
-    branches: [michael-integrated-plugin-platform-20261214, michael-universal-android-runtime-20261217, fix/balochi-approved-knowledge-20261226]
+    branches: [michael-integrated-plugin-platform-20261214, michael-universal-android-runtime-20261217, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin]
     paths:
       - "examples/plugins/**"
       - "tools/package-mplugin.mjs"
@@ -104,3 +104,40 @@ jobs:
             --prerelease \
             --title "Michael Footballer Plugin Dev ${GITHUB_RUN_NUMBER}" \
             --notes "Development-only signed .mplugin package and matching ephemeral Ed25519 public key. Download both files from this release. The private signing key is never published."
+
+  validate-live-vision-plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate live vision plugin and timed reacquisition tests
+        run: |
+          node tools/package-mplugin.mjs --check examples/plugins/live-vision
+          node --check --input-type=module < examples/plugins/live-vision/main.js
+          node --test examples/plugins/live-vision/tests/vision.test.cjs
+
+      - name: Build signed development package with an ephemeral CI key
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/live-vision-ci-private.pem" | tee "$RUNNER_TEMP/live-vision-key-info.txt"
+          awk '/Public key hex/{getline; print; exit}' "$RUNNER_TEMP/live-vision-key-info.txt" > "$RUNNER_TEMP/live-vision-public-key.hex"
+          node -e 'const fs=require("fs"); const h=fs.readFileSync(process.argv[1],"utf8").trim(); if(!/^[0-9a-f]{64}$/i.test(h)) process.exit(1); fs.writeFileSync(process.argv[2],Buffer.from(h,"hex").toString("base64")+"\\n");' "$RUNNER_TEMP/live-vision-public-key.hex" "$RUNNER_TEMP/live-vision-public-key.base64"
+          node tools/package-mplugin.mjs examples/plugins/live-vision "$RUNNER_TEMP/live-vision.mplugin" "$RUNNER_TEMP/live-vision-ci-private.pem"
+          unzip -t "$RUNNER_TEMP/live-vision.mplugin"
+
+      - name: Upload signed live vision development package
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-live-vision-plugin-0.1.4
+          path: |
+            ${{ runner.temp }}/live-vision.mplugin
+            ${{ runner.temp }}/live-vision-public-key.hex
+            ${{ runner.temp }}/live-vision-public-key.base64
+          retention-days: 14
