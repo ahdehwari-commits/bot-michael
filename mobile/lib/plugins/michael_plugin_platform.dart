@@ -803,7 +803,8 @@ class MichaelPluginPlatform {
               (message.contains('دوباره در تصویر') ||
                message.contains('متوقف') ||
                message.contains('پایان یافت') ||
-               message.contains('انجام نشد'))) {
+               message.contains('انجام نشد') ||
+               message.contains('هیچ فریم'))) {
             messages.add(message.trim().substring(
               0,
               message.trim().length > 500 ? 500 : message.trim().length,
