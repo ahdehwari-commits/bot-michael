@@ -125,6 +125,14 @@ jobs:
                   android:exported="false" android:grantUriPermissions="true" />
           """
           text = text.replace("</application>", provider + "\n    </application>", 1)
+          # Route Flutter through the custom activity that owns michael/update.
+          flutter_activity = 'android:name="io.flutter.embedding.android.FlutterActivity"'
+          if flutter_activity in text:
+              text = text.replace(flutter_activity, 'android:name=".MainActivity"', 1)
+          if 'android:name=".MainActivity"' not in text:
+              raise SystemExit("Updater bridge is not attached to launcher MainActivity")
+          if "MichaelUpdateProvider" not in text:
+              raise SystemExit("Michael update provider registration failed")
           manifest.write_text(text)
           PYUPDATE
 
