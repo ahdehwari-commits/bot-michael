@@ -17,7 +17,8 @@
   "permissions": [
     "camera.frames.read",
     "voice.registerCommand",
-    "bluetooth.connect"
+    "bluetooth.connect",
+    "bluetooth.scan"
   ],
   "platforms": {
     "android": {
@@ -34,11 +35,13 @@
     "required": [],
     "optional": [
       "camera.capture",
-      "bluetooth.connect"
+      "bluetooth.connect",
+      "bluetooth.scan"
     ],
     "useCases": {
       "camera.capture": "پردازش محلی فریم‌های دوربین در نشست‌های کوتاه و زمان‌بندی‌شده برای ردیابی و بازیابی فرد؛ بدون ذخیره عکس.",
-      "bluetooth.connect": "خواندن تله‌متری ایمنی کنترلر BLE در هر چرخه؛ افزونه در این نسخه فرمان حرکتی صادر نمی‌کند."
+      "bluetooth.connect": "خواندن تله‌متری ایمنی کنترلر BLE در هر چرخه؛ افزونه در این نسخه فرمان حرکتی صادر نمی‌کند.",
+      "bluetooth.scan": "یافتن کنترلر اختصاصی Michael-Robot در BLE برای شروع نشست دنبال‌کردن با درخواست کاربر."
     }
   },
   "contributions": {
