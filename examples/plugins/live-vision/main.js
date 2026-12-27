@@ -6,6 +6,9 @@ function cameraRequest(operation = "trackPeople") {
   return { capability: "camera.capture", operation,
     arguments: { lens: "back", maxFrames: 8, durationMs: 1000 } };
 }
+function connectRequest() {
+  return { capability: "bluetooth.connect", operation: "connect", arguments: {} };
+}
 function telemetryRequest() {
   return { capability: "bluetooth.connect", operation: "telemetry", arguments: {} };
 }
@@ -70,7 +73,7 @@ globalThis.MichaelPlugin = Object.freeze({
     if (!operation) return { message: "فرمان بینایی شناخته نشد." };
     const requests = [cameraRequest(operation)];
     if (id === "vision.follow" || id === "vision.beside") {
-      requests.push(telemetryRequest());
+      requests.push(connectRequest(), telemetryRequest());
     }
     if (id === "vision.follow") {
       followSession = {
@@ -102,7 +105,7 @@ globalThis.MichaelPlugin = Object.freeze({
     const commandId = input?.context?.commandId;
     const needsTelemetry = commandId === "vision.follow" ||
       commandId === "vision.beside" || stage === "timer";
-    const cameraResult = results[0];
+    const cameraResult = results.find(result => result?.capability === "camera.capture") || results[0];
     if (!cameraResult || cameraResult.ok !== true) {
       if (stage === "timer" || commandId === "vision.follow") followSession.active = false;
       return { message: "تحلیل دوربین انجام نشد: " +
@@ -115,7 +118,9 @@ globalThis.MichaelPlugin = Object.freeze({
     }
 
     if (needsTelemetry) {
-      const telemetryResult = results[1];
+      const telemetryResult = results.find(result =>
+        result?.capability === "bluetooth.connect" &&
+        Object.prototype.hasOwnProperty.call(result?.data || {}, "heartbeatFresh"));
       if (!safeLinkTelemetry(telemetryResult)) {
         if (stage === "timer" || commandId === "vision.follow") followSession.active = false;
         return { message: "تله‌متری ایمنی BLE معتبر نیست؛ جست‌وجو/حرکت متوقف می‌شود." };
