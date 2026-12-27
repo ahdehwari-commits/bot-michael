@@ -121,6 +121,15 @@ jobs:
           """
           if "MichaelUpdateProvider" not in text:
               text = text.replace("</application>", provider + "\n    </application>", 1)
+          # The committed manifest used FlutterActivity directly, which bypasses
+          # the custom MainActivity and leaves michael/update without a handler.
+          activity = 'android:name="io.flutter.embedding.android.FlutterActivity"'
+          if activity in text:
+              text = text.replace(activity, 'android:name=".MainActivity"', 1)
+          if 'android:name=".MainActivity"' not in text:
+              raise SystemExit("Updater bridge is not attached to the launcher MainActivity")
+          if "MichaelUpdateProvider" not in text:
+              raise SystemExit("Michael update content provider is not registered")
           manifest.write_text(text)
           PYUPDATE
 
