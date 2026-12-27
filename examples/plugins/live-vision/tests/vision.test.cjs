@@ -69,6 +69,21 @@ test('BLE telemetry failure cancels background follow loop', () => {
   assert.equal(plugin.onTick({context:{timestampMs:Date.now()+1000}}),null);
 });
 
+test('BLE telemetry failure during initial follow command cancels the loop', () => {
+  plugin.onCommand({commandId:'vision.follow'});
+  const r = deliver('analysis',stableFrames,telemetry({heartbeatFresh:false}));
+  assert.match(r.message,/تله‌متری ایمنی/);
+  assert.equal(plugin.onTick({context:{timestampMs:Date.now()+1000}}),null);
+});
+
+test('camera failure during initial follow command cancels the loop', () => {
+  plugin.onCommand({commandId:'vision.follow'});
+  const r = plugin.onHardwareResult({context:{stage:'analysis',commandId:'vision.follow',
+    hardwareResults:[{ok:false,message:'camera unavailable'}]}});
+  assert.match(r.message,/camera unavailable/);
+  assert.equal(plugin.onTick({context:{timestampMs:Date.now()+1000}}),null);
+});
+
 test('explicit stop-follow command cancels the loop immediately', () => {
   plugin.onCommand({commandId:'vision.follow'});
   const r = plugin.onCommand({commandId:'vision.follow.stop'});
