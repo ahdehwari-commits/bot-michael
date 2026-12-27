@@ -142,6 +142,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   bool _wakeArmed = false;
   bool _ignoreWakeEcho = false;
   Timer? _continuousRestartTimer;
+  Timer? _pluginTickTimer;
   bool _handlingContinuousResult = false;
   final List<Map<String, String>> _conversationHistory = [];
   String _status = 'مایکل آماده است';
@@ -196,6 +197,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
 
   Future<void> _setContinuousEnabled(bool enabled) async {
     _continuousRestartTimer?.cancel();
+    _pluginTickTimer?.cancel();
     if (!enabled) {
       setState(() {
         _continuousEnabled = false;
@@ -525,6 +527,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
         _pluginsReady = true;
         _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه بارگذاری شد';
       });
+      _pluginTickTimer ??= Timer.periodic(
+        const Duration(milliseconds: 1200),
+        (_) {
+          if (_pluginsReady) {
+            unawaited(_pluginPlatform.tickEnabledPlugins());
+          }
+        },
+      );
     } catch (error) {
       if (mounted) setState(() => _pluginStatus = 'مدیر افزونه آماده نشد: $error');
     } finally {
