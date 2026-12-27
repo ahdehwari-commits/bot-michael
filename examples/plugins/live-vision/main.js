@@ -3,6 +3,17 @@ function request(operation) {
   return { capability: "camera.capture", operation,
     arguments: { lens: "back", maxFrames: 24, durationMs: 4000 } };
 }
+function validPerson(person) {
+  const b = person && person.bounds;
+  return person && Number.isFinite(person.trackingId) && b &&
+    Number.isFinite(b.left) && Number.isFinite(b.right) &&
+    Number.isFinite(b.top) && Number.isFinite(b.bottom) &&
+    b.right > b.left && b.bottom > b.top;
+}
+function personArea(person) {
+  return (person.bounds.right - person.bounds.left) *
+    (person.bounds.bottom - person.bounds.top);
+}
 globalThis.MichaelPlugin = Object.freeze({
   onCommand(input) {
     const operations = {
@@ -29,24 +40,39 @@ globalThis.MichaelPlugin = Object.freeze({
       const frame = data.frames[data.frames.length - 1];
       const objects = Array.isArray(frame.objects) ? frame.objects : [];
       const people = Array.isArray(frame.people) ? frame.people : [];
-      if (input?.context?.commandId === "vision.follow" || input?.context?.commandId === "vision.beside") {
+      const commandId = input?.context?.commandId;
+      if (commandId === "vision.follow" || commandId === "vision.beside") {
         const width = Number(frame.imageWidth);
         if (!(width > 0)) return "ابعاد تصویر معتبر نیست؛ حرکت درخواست نمی‌شود.";
-        const valid = p => p && p.bounds && Number.isFinite(p.trackingId) &&
-          Number.isFinite(p.bounds.left) && Number.isFinite(p.bounds.right) &&
-          p.bounds.right > p.bounds.left;
-        const candidates = people.filter(valid);
-        if (!candidates.length) return "فردی در آخرین فریم دیده نشد؛ حرکت درخواست نمی‌شود.";
-        const area = p => Math.max(0, p.bounds.right - p.bounds.left) *
-          Math.max(0, p.bounds.bottom - p.bounds.top);
-        const target = candidates.reduce((a, b) => area(b) > area(a) ? b : a);
-        const observations = data.frames.filter(f => Array.isArray(f.people) &&
-          f.people.some(p => valid(p) && p.trackingId === target.trackingId)).length;
-        const center = (target.bounds.left + target.bounds.right) / 2 / width;
+        const tracks = new Map();
+        for (const observedFrame of data.frames) {
+          if (!Array.isArray(observedFrame.people)) continue;
+          for (const person of observedFrame.people) {
+            if (!validPerson(person)) continue;
+            const track = tracks.get(person.trackingId) || { count: 0, last: null, centers: [] };
+            track.count++;
+            track.last = person;
+            track.centers.push((person.bounds.left + person.bounds.right) / 2);
+            tracks.set(person.trackingId, track);
+          }
+        }
+        const candidates = [...tracks.entries()]
+          .filter(([, track]) => track.last && track.count >= Math.max(2, Math.ceil(data.frames.length * 0.4)));
+        if (!candidates.length)
+          return "ردیابی پایدار فرد تأیید نشد؛ حرکت درخواست نمی‌شود.";
+        candidates.sort((a, b) =>
+          (b[1].count * personArea(b[1].last)) - (a[1].count * personArea(a[1].last)));
+        const [trackingId, target] = candidates[0];
+        const sortedCenters = target.centers.slice().sort((a, b) => a - b);
+        const medianCenter = sortedCenters[Math.floor(sortedCenters.length / 2)];
+        const center = medianCenter / width;
         const direction = center < 0.4 ? "چپ تصویر" : center > 0.6 ? "راست تصویر" : "مرکز تصویر";
-        return "فرد در " + direction + " دیده شد؛ شناسه موقت " + target.trackingId +
-          "؛ حضور در " + observations + " از " + data.frames.length +
-          " فریم؛ شناسه تخمینی است. حرکت خودکار فعال نیست؛ فاصله واقعی اندازه‌گیری نشده است.";
+        const confidence = Math.round(target.count / data.frames.length * 100);
+        const action = commandId === "vision.beside" ? "برای رفتن به کنار فرد" : "برای دنبال‌کردن فرد";
+        return "فرد با شناسه موقت " + trackingId + " در " + direction +
+          " ردیابی شد؛ پایداری مشاهده " + confidence + "٪ (" + target.count +
+          " از " + data.frames.length + " فریم). " + action +
+          " هنوز فرمان حرکتی صادر نمی‌شود: فاصله و فضای امن کنار فرد اندازه‌گیری نشده و کنترل ایمنی موتور در این افزونه متصل نیست.";
       }
       const labels = objects.map(o => (o.labels || []).map(l => l.text).join(", ") || "بدون برچسب");
       return "فریم‌های تحلیل‌شده: " + data.frames.length +
