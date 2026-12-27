@@ -477,11 +477,19 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     _pluginTickTimer = Timer.periodic(
       const Duration(milliseconds: 1200),
       (_) {
-        if (_pluginsReady) {
-          unawaited(_pluginPlatform.tickEnabledPlugins());
-        }
+        if (_pluginsReady) unawaited(_runPluginTicks());
       },
     );
+  }
+
+  Future<void> _runPluginTicks() async {
+    try {
+      final messages = await _pluginPlatform.tickEnabledPlugins();
+      if (!mounted || messages.isEmpty) return;
+      setState(() => _status = messages.last);
+    } catch (_) {
+      // Background plugin work is isolated from the main conversation.
+    }
   }
 
   Future<void> _refreshDeviceProfile() async {
