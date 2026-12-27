@@ -197,7 +197,6 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
 
   Future<void> _setContinuousEnabled(bool enabled) async {
     _continuousRestartTimer?.cancel();
-    _pluginTickTimer?.cancel();
     if (!enabled) {
       setState(() {
         _continuousEnabled = false;
@@ -464,7 +463,25 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       // Android permissions can be changed outside Michael in system Settings.
       // Refresh the profile whenever the app returns to the foreground.
       unawaited(_refreshDeviceProfile());
+      _startPluginTickTimer();
+    } else {
+      // Camera polling is foreground-only until a dedicated Android
+      // foreground-service implementation is added.
+      _pluginTickTimer?.cancel();
+      _pluginTickTimer = null;
     }
+  }
+
+  void _startPluginTickTimer() {
+    if (!_pluginsReady || !mounted || _pluginTickTimer != null) return;
+    _pluginTickTimer = Timer.periodic(
+      const Duration(milliseconds: 1200),
+      (_) {
+        if (_pluginsReady) {
+          unawaited(_pluginPlatform.tickEnabledPlugins());
+        }
+      },
+    );
   }
 
   Future<void> _refreshDeviceProfile() async {
@@ -527,14 +544,7 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
         _pluginsReady = true;
         _pluginStatus = 'مدیر افزونه آماده است؛ ${_pluginPlatform.plugins.length} افزونه بارگذاری شد';
       });
-      _pluginTickTimer ??= Timer.periodic(
-        const Duration(milliseconds: 1200),
-        (_) {
-          if (_pluginsReady) {
-            unawaited(_pluginPlatform.tickEnabledPlugins());
-          }
-        },
-      );
+      _startPluginTickTimer();
     } catch (error) {
       if (mounted) setState(() => _pluginStatus = 'مدیر افزونه آماده نشد: $error');
     } finally {
@@ -826,6 +836,8 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _continuousRestartTimer?.cancel();
+    _pluginTickTimer?.cancel();
+    _pluginTickTimer = null;
     _continuousVoice.dispose();
     _message.dispose();
     _memoryKey.dispose();
