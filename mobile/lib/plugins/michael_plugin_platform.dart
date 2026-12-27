@@ -737,6 +737,76 @@ class MichaelPluginPlatform {
     _installed[manifest.id] = managed;
   }
 
+  bool _pluginTickInProgress = false;
+
+  /// Runs bounded background plugin ticks. Only the live-vision plugin's
+  /// declared camera/telemetry polling is accepted here; timer callbacks
+  /// cannot issue drive/arm commands or create recursive hardware chains.
+  Future<List<String>> tickEnabledPlugins() async {
+    _ensureInitialized();
+    if (_pluginTickInProgress) return const <String>[];
+    _pluginTickInProgress = true;
+    final messages = <String>[];
+    try {
+      final host = hardwareHost;
+      if (host == null) return const <String>[];
+      for (final plugin in _installed.values.toList(growable: false)) {
+        if (!plugin.enabled) continue;
+        final runtime = _runtimes[plugin.manifest.id];
+        if (runtime == null) continue;
+        try {
+          final tickResult = runtime.tick(<String, dynamic>{
+            'source': 'michael.scheduler',
+            'timestampMs': DateTime.now().millisecondsSinceEpoch,
+          });
+          final rawRequests = tickResult?['hardwareRequests'];
+          if (rawRequests == null) continue;
+          if (rawRequests is! List || rawRequests.length > 2) continue;
+          var valid = true;
+          for (final item in rawRequests) {
+            if (item is! Map<String, dynamic>) { valid = false; break; }
+            final capability = item['capability'];
+            final operation = item['operation'];
+            if (!((capability == 'camera.capture' && operation == 'trackPeople') ||
+                (capability == 'bluetooth.connect' && operation == 'telemetry'))) {
+              valid = false;
+              break;
+            }
+          }
+          if (!valid || rawRequests.isEmpty) continue;
+          final results = await host.executeRequests(
+            manifest: plugin.manifest,
+            requests: rawRequests,
+          );
+          final callback = runtime.invokeHardwareResult(
+            results,
+            context: <String, dynamic>{
+              'stage': 'timer',
+              'source': 'michael.scheduler',
+              'timestampMs': DateTime.now().millisecondsSinceEpoch,
+            },
+          );
+          // Timer callbacks are observational only. A plugin cannot smuggle a
+          // movement request through onHardwareResult during a background tick.
+          if (callback?['hardwareRequests'] != null) continue;
+          final message = callback?['message'];
+          if (message is String && message.trim().isNotEmpty) {
+            messages.add(message.trim().substring(
+              0,
+              message.trim().length > 500 ? 500 : message.trim().length,
+            ));
+          }
+        } catch (_) {
+          // A failed background tick must not interrupt the main chat or the
+          // next tick. Firmware watchdog remains responsible for link-loss stop.
+        }
+      }
+    } finally {
+      _pluginTickInProgress = false;
+    }
+    return messages;
+  }
+
   Future<String> executeCommand({
     required String pluginId,
     required String commandId,
