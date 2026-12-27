@@ -128,7 +128,7 @@ jobs:
           set -euo pipefail
           node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/live-vision-ci-private.pem" | tee "$RUNNER_TEMP/live-vision-key-info.txt"
           awk '/Public key hex/{getline; print; exit}' "$RUNNER_TEMP/live-vision-key-info.txt" > "$RUNNER_TEMP/live-vision-public-key.hex"
-          node -e 'const fs=require("fs"); const h=fs.readFileSync(process.argv[1],"utf8").trim(); if(!/^[0-9a-f]{64}$/i.test(h)) process.exit(1); fs.writeFileSync(process.argv[2],Buffer.from(h,"hex").toString("base64")+"\\n");' "$RUNNER_TEMP/live-vision-public-key.hex" "$RUNNER_TEMP/live-vision-public-key.base64"
+          node -e 'const fs=require("fs"); const h=fs.readFileSync(process.argv[1],"utf8").trim(); if(!/^[0-9a-f]{64}$/i.test(h)) process.exit(1); fs.writeFileSync(process.argv[2],Buffer.from(h,"hex").toString("base64")+"\n");' "$RUNNER_TEMP/live-vision-public-key.hex" "$RUNNER_TEMP/live-vision-public-key.base64"
           node tools/package-mplugin.mjs examples/plugins/live-vision "$RUNNER_TEMP/live-vision.mplugin" "$RUNNER_TEMP/live-vision-ci-private.pem"
           unzip -t "$RUNNER_TEMP/live-vision.mplugin"
 
