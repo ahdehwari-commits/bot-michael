@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "org.michael.plugins.livevision",
   "name": "بینایی زنده مایکل",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": {
     "id": "org.michael.examples",
     "keyId": "live-vision-dev-2026"
@@ -15,7 +15,8 @@
   },
   "entrypoint": "main.js",
   "permissions": [
-    "camera.frames.read"
+    "camera.frames.read",
+    "voice.registerCommand"
   ],
   "platforms": {
     "android": {
