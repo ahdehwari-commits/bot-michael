@@ -1407,6 +1407,9 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        // Keep the composer in control of keyboard avoidance to prevent it
+        // from being laid out beneath the Android IME on edge-to-edge devices.
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(
           title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1905,8 +1908,14 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
             ),
           ],
         ),
-        bottomNavigationBar: SafeArea(
-          top: false,
+        bottomNavigationBar: AnimatedPadding(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SafeArea(
+            top: false,
           child: Container(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
             decoration: const BoxDecoration(
