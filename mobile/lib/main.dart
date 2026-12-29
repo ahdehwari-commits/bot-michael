@@ -22,6 +22,7 @@ import 'michael_ble_control_panel.dart';
 import 'michael_vision_page.dart';
 import 'michael_robot_skills_page.dart';
 import 'plugins/michael_plugin_platform.dart';
+import 'plugins/michael_task_router.dart';
 import 'plugins/michael_model_selector_panel.dart';
 import 'plugins/michael_plugin_home_card.dart';
 import 'plugins/michael_plugin_hardware_host.dart';
@@ -641,6 +642,28 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
         });
       }
       return 'حتماً. این مورد را در حافظهٔ بلندمدتم ذخیره کردم و در گفت‌وگوهای بعدی هم به یاد خواهم داشت.';
+    }
+    // Balochi translation must stay on-device; never silently send it to a remote AI.
+    final route = const MichaelTaskRouter().classify(text);
+    if (route.kind == MichaelTaskKind.translation &&
+        route.targetLanguage == 'balochi-makrani') {
+      if (!_pluginsReady) {
+        return 'مدیر افزونه‌ها هنوز آماده نیست؛ ترجمه بلوچی آفلاین اجرا نشد.';
+      }
+      try {
+        final chunks = await _pluginPlatform.streamTrainingTask(
+          task: 'translation',
+          prompt: 'Translate the requested text into Balochi Makrani. '
+              'Do not invent unknown words. Request clarification if needed.\n$text',
+          history: _conversationHistory,
+        ).toList();
+        final answer = chunks.join().trim();
+        if (answer.isEmpty) throw StateError('پاسخ موتور محلی خالی است.');
+        _ai.lastProvider = 'موتور محلی بلوچی';
+        return answer;
+      } catch (error) {
+        return 'ترجمه بلوچی آفلاین اجرا نشد: $error';
+      }
     }
     final pluginContext = _pluginsReady ? await _pluginPlatform.buildContextForMessage(text) : '';
     final effectiveMessage = _personality.composePrompt(text, pluginContext: pluginContext);
