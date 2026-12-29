@@ -132,9 +132,11 @@ class MichaelPluginPlatform {
     _ensureInitialized();
     modelExecutionBridge.registerDriver(driver);
     for (final provider in modelHub.providers) {
-      if (modelExecutionBridge.canExecute(provider.contribution)) {
-        modelHub.setProviderState(provider.id, MichaelModelProviderState.ready);
-      }
+      final ready = modelExecutionBridge.canExecute(provider.contribution);
+      modelHub.setProviderState(
+        provider.id,
+        ready ? MichaelModelProviderState.ready : MichaelModelProviderState.installed,
+      );
     }
   }
 
