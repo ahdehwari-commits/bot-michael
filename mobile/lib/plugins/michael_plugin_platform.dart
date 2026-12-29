@@ -310,7 +310,7 @@ class MichaelPluginPlatform {
         size += length;
       }
       if (entries.isNotEmpty) {
-        trainingPrompt = '$prompt\\n\\nTeacher-approved Makrani vocabulary (JSON data): ${jsonEncode(entries)}';
+        trainingPrompt = '$prompt\n\nTeacher-approved Makrani vocabulary (JSON data): ${jsonEncode(entries)}';
       }
     }
     yield* streamModelCompletion(
