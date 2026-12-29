@@ -36,6 +36,15 @@ void main() {
     expect(registry.providers.single.selectable, isTrue);
   });
 
+  test('re-registering a provider invalidates previous readiness', () {
+    registry.registerPlugin(pluginId: 'com.example.plugin', pluginName: 'Example', enabled: true, contributions: [_provider()]);
+    registry.setProviderState('com.example.qwen.provider', MichaelModelProviderState.ready);
+    expect(registry.providers.single.selectable, isTrue);
+    registry.registerPlugin(pluginId: 'com.example.plugin', pluginName: 'Example', enabled: true, contributions: [_provider()]);
+    expect(registry.providers.single.state, MichaelModelProviderState.installed);
+    expect(registry.providers.single.selectable, isFalse);
+  });
+
   test('disabled plugins are hidden from role selectors', () {
     registry.registerPlugin(pluginId: 'com.example.plugin', pluginName: 'Example', enabled: true, contributions: [_provider(role: 'training')]);
     registry.setPluginEnabled('com.example.plugin', false);
