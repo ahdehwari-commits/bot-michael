@@ -23,4 +23,15 @@ void main() {
   test('asks for clarification on empty input', () {
     expect(router.classify(' ').kind, MichaelTaskKind.clarify);
   });
+  test('recognizes explicit Makrani targets', () {
+    for (final text in [
+      'این جمله را به مکرانی ترجمه کن',
+      'به زبان بلوچی مکرانی ترجمه کن',
+      'translate this into Makrani',
+    ]) {
+      final route = router.classify(text);
+      expect(route.kind, MichaelTaskKind.translation);
+      expect(route.targetLanguage, 'balochi-makrani');
+    }
+  });
 }
