@@ -84,12 +84,14 @@ class MichaelModelExecutionBridge {
 
   void unregisterDriver(String engine) => _drivers.remove(engine);
 
-  bool canExecute(MichaelPluginModelProviderContribution provider) {
+  bool canExecute(MichaelPluginModelProviderContribution provider, {String? modelId}) {
     final driver = _drivers[provider.runtime.engine];
     return driver != null &&
         provider.runtime.formats.any(driver.formats.contains) &&
         driver.executionModes.contains(provider.runtime.execution) &&
-        provider.modelIds.any(driver.hasModel) &&
+        (modelId == null
+            ? provider.modelIds.any(driver.hasModel)
+            : provider.modelIds.contains(modelId) && driver.hasModel(modelId)) &&
         provider.capabilities.contains('chat.completions');
   }
 
