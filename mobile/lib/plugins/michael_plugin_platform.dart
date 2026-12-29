@@ -268,7 +268,8 @@ class MichaelPluginPlatform {
         throw StateError('برای این وظیفه هیچ موتور محلیِ آماده و سازگاری پیدا نشد.');
       }
       providerId = candidates.first.id;
-      modelId = candidates.first.contribution.modelIds.first;
+      modelId = candidates.first.contribution.modelIds.firstWhere((id) =>
+          modelExecutionBridge.canExecute(candidates.first.contribution, modelId: id));
     }
 
     final resolvedProviderId = providerId;
@@ -281,7 +282,7 @@ class MichaelPluginPlatform {
       p.contribution.tasks.contains(task) &&
       p.contribution.runtime.execution == 'on-device' &&
       p.contribution.modelIds.contains(resolvedModelId) &&
-      modelExecutionBridge.canExecute(p.contribution)).toList();
+      modelExecutionBridge.canExecute(p.contribution, modelId: resolvedModelId)).toList();
     if (matches.length != 1) {
       throw StateError('موتور محلی انتخاب‌شده برای این وظیفه دیگر آماده یا سازگار نیست.');
     }
