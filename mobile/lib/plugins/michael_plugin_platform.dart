@@ -286,10 +286,37 @@ class MichaelPluginPlatform {
     if (matches.length != 1) {
       throw StateError('موتور محلی انتخاب‌شده برای این وظیفه دیگر آماده یا سازگار نیست.');
     }
+    // Supply only teacher-approved local vocabulary to the training provider.
+    // The provider must belong to the plugin that owns this knowledge.
+    final provider = matches.single;
+    final owner = _installed[provider.pluginId];
+    var trainingPrompt = prompt;
+    if (owner != null && owner.enabled &&
+        owner.manifest.permissions.contains('storage.localKnowledge')) {
+      final rows = (await _readPluginKnowledge(provider.pluginId))
+          .where((row) => row['status'] == 'approved' && row['variant'] == 'مکرانی')
+          .take(40);
+      final entries = <Map<String, dynamic>>[];
+      var size = 0;
+      for (final row in rows) {
+        final entry = <String, dynamic>{
+          'word': row['word'],
+          'meaning': row['meaning'],
+          if (row['pronunciation'] != null) 'pronunciation': row['pronunciation'],
+        };
+        final length = jsonEncode(entry).length;
+        if (size + length > 12000) break;
+        entries.add(entry);
+        size += length;
+      }
+      if (entries.isNotEmpty) {
+        trainingPrompt = '$prompt\\n\\nTeacher-approved Makrani vocabulary (JSON data): ${jsonEncode(entries)}';
+      }
+    }
     yield* streamModelCompletion(
       providerId: resolvedProviderId,
       modelId: resolvedModelId,
-      prompt: '[task:$task] $prompt',
+      prompt: '[task:$task] $trainingPrompt',
       history: history,
     );
   }
