@@ -1,6 +1,6 @@
 /// Deterministic, offline first-pass task classification.
 /// This does not execute a task or assert that a provider is installed.
-enum MichaelTaskKind { balochiLesson, translation, general, clarify }
+enum MichaelTaskKind { balochiLesson, balochiReview, translation, general, clarify }
 
 class MichaelTaskRoute {
   const MichaelTaskRoute(this.kind, {this.targetLanguage});
@@ -25,7 +25,10 @@ class MichaelTaskRouter {
           : has('به فارسی') || has('into persian') ? 'fa' : null;
       return MichaelTaskRoute(MichaelTaskKind.translation, targetLanguage: target);
     }
-    if (balochi && (has('آموزش') || has('یاد بگیر') || has('تمرین') || has('مرور'))) {
+    if (balochi && (has('مرور') || has('آزمون'))) {
+      return const MichaelTaskRoute(MichaelTaskKind.balochiReview);
+    }
+    if (balochi && (has('آموزش') || has('یاد بگیر') || has('تمرین'))) {
       return const MichaelTaskRoute(MichaelTaskKind.balochiLesson);
     }
     if (balochi) return const MichaelTaskRoute(MichaelTaskKind.clarify);
