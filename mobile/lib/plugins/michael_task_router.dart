@@ -20,7 +20,10 @@ class MichaelTaskRouter {
     final balochi = has('بلوچی') || has('مکرانی') || has('balochi') || has('makrani');
     final translate = has('ترجمه') || has('translate');
     if (translate) {
-      final target = has('به بلوچی') || has('به زبان بلوچی') || has('into balochi')
+      final target = has('به بلوچی') || has('به زبان بلوچی') ||
+          has('به مکرانی') || has('به زبان مکرانی') ||
+          has('به زبان بلوچی مکرانی') || has('به بلوچی مکرانی') ||
+          has('into balochi') || has('into makrani')
           ? 'balochi-makrani'
           : has('به فارسی') || has('into persian') ? 'fa' : null;
       return MichaelTaskRoute(MichaelTaskKind.translation, targetLanguage: target);
