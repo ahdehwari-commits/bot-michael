@@ -11,6 +11,10 @@ void main() {
   test('routes lessons separately', () {
     expect(router.classify('شروع آموزش بلوچی').kind, MichaelTaskKind.balochiLesson);
   });
+  test('routes review separately from lessons', () {
+    expect(router.classify('مرور بلوچی').kind, MichaelTaskKind.balochiReview);
+    expect(router.classify('آزمون بلوچی').kind, MichaelTaskKind.balochiReview);
+  });
   test('does not guess unspecified target', () {
     final route = router.classify('این متن را ترجمه کن');
     expect(route.kind, MichaelTaskKind.translation);
