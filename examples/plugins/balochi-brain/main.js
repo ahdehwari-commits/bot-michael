@@ -4,7 +4,7 @@ function clean(v){return String(v==null?"":v).trim().slice(0,1200);}
 function reply(message,state,active){return {message:message,conversation:{active:active!==false,state:state||{}}};}
 function onCommand(input){
 if(clean(input&&input.commandId)==="balochi.lesson.review"){
-const rows=input&&input.context&&Array.isArray(input.context.approvedKnowledge)?input.context.approvedKnowledge:[];
+const rows=input&&Array.isArray(input.approvedKnowledge)?input.approvedKnowledge:(input&&input.context&&Array.isArray(input.context.approvedKnowledge)?input.context.approvedKnowledge:[]);
 const items=rows.filter(x=>x&&x.status==="approved"&&x.variant==="مکرانی"&&typeof x.word==="string"&&typeof x.meaning==="string").slice(0,5).map(x=>({word:clean(x.word),meaning:clean(x.meaning)}));
 if(!items.length)return reply("هنوز واژه تأییدشده‌ای برای مرور ندارم. ابتدا «شروع آموزش بلوچی» را بگو.",{},false);
 return reply("مرور واژگان: معنی «"+items[0].word+"» چیست؟",{workflow:"review",items:items,index:0,correct:0});
@@ -43,7 +43,7 @@ return reply("برای ادامه «تأیید» یا «اصلاح» بنویس.
 }
 function onContext(input){
 const m=clean(input&&input.message).toLowerCase();
-const rows=input&&input.context&&Array.isArray(input.context.approvedKnowledge)?input.context.approvedKnowledge:[];
+const rows=input&&Array.isArray(input.approvedKnowledge)?input.approvedKnowledge:(input&&input.context&&Array.isArray(input.context.approvedKnowledge)?input.context.approvedKnowledge:[]);
 const topicMatch=["بلوچی","بلوچی مکرانی","balochi","makrani","مکرانی"].some(x=>m.indexOf(x)>=0);
 const wordMatch=rows.some(x=>x&&typeof x.word==="string"&&x.word.trim().length>=2&&m.indexOf(x.word.trim().toLowerCase())>=0);
 if(!topicMatch&&!wordMatch)return null;
