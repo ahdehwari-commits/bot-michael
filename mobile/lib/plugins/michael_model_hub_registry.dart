@@ -70,20 +70,16 @@ class MichaelModelHubRegistry {
         throw StateError('Model provider ID is already owned by another plugin: \${contribution.id}');
       }
     }
-    final previous = <String, MichaelModelProviderEntry>{
-      for (final entry in _providers.values)
-        if (entry.pluginId == pluginId) entry.id: entry,
-    };
     _providers.removeWhere((_, entry) => entry.pluginId == pluginId);
     for (final contribution in incoming) {
-      final old = previous[contribution.id];
       _providers[contribution.id] = MichaelModelProviderEntry(
         pluginId: pluginId,
         pluginName: pluginName,
         enabled: enabled,
         contribution: contribution,
-        state: old?.state ?? MichaelModelProviderState.installed,
-        unavailableReason: old?.unavailableReason,
+        // A newly registered contribution must be checked against the runtime
+        // again, even if an older version used the same provider ID.
+        state: MichaelModelProviderState.installed,
       );
     }
     _notify();
