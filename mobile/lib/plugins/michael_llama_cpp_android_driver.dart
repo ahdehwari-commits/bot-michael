@@ -33,7 +33,7 @@ class MichaelLlamaCppAndroidDriver implements MichaelModelRuntimeDriver {
   /// The ID comes from a signed provider manifest, not plugin JavaScript.
   void registerModelFile({required String modelId, required File file}) {
     if (_disposed) throw StateError('The local model runtime is disposed.');
-    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,159}
+    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$').hasMatch(modelId)) {
       throw ArgumentError.value(modelId, 'modelId');
     }
     final root = modelDirectory.resolveSymbolicLinksSync();
