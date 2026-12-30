@@ -1233,13 +1233,20 @@ class MichaelPluginPlatform {
   bool _isValidSettingValue(
     MichaelPluginSettingContribution setting,
     Object? value,
-  ) => switch (setting.kind) {
-        'toggle' => value is bool,
-        'text' => value is String && value.length <= 500,
-        'number' => value is num && value.isFinite,
-        'select' => value is String && setting.options.contains(value),
-        _ => false,
-      };
+  ) {
+    switch (setting.kind) {
+      case 'toggle':
+        return value is bool;
+      case 'text':
+        return value is String && value.length <= 500;
+      case 'number':
+        return value is num && value.isFinite;
+      case 'select':
+        return value is String && setting.options.contains(value);
+      default:
+        return false;
+    }
+  }
 
   Future<void> _restorePluginSettings(
     MichaelPluginManifest manifest,
