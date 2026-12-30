@@ -11,11 +11,10 @@ import 'michael_model_execution_bridge.dart';
 /// A provider is not executable until its exact model ID resolves to a GGUF
 /// file on this device.
 class MichaelLlamaCppAndroidDriver implements MichaelModelRuntimeDriver {
-  MichaelLlamaCppAndroidDriver({required this.modelDirectory})
-      : _controller = LlamaController();
+  MichaelLlamaCppAndroidDriver({required this.modelDirectory});
 
   final Directory modelDirectory;
-  final LlamaController _controller;
+  late LlamaController _controller = LlamaController();
   final Map<String, String> _modelPaths = <String, String>{};
   String? _loadedModelId;
   bool _disposed = false;
@@ -37,8 +36,8 @@ class MichaelLlamaCppAndroidDriver implements MichaelModelRuntimeDriver {
     if (modelId.trim().isEmpty || modelId.length > 160) {
       throw ArgumentError.value(modelId, 'modelId');
     }
-    final root = modelDirectory.absolute.path;
-    final path = file.absolute.path;
+    final root = modelDirectory.resolveSymbolicLinksSync();
+    final path = file.resolveSymbolicLinksSync();
     if (!path.startsWith('$root${Platform.pathSeparator}') ||
         !path.toLowerCase().endsWith('.gguf')) {
       throw ArgumentError(
@@ -72,12 +71,13 @@ class MichaelLlamaCppAndroidDriver implements MichaelModelRuntimeDriver {
     if (_loadedModelId == modelId && await _controller.isModelLoaded()) return;
     if (await _controller.isModelLoaded()) {
       await _controller.dispose();
+      _controller = LlamaController();
       _loadedModelId = null;
     }
     final gpu = await _controller.detectGpu();
     await _controller.loadModel(
       modelPath: _modelPaths[modelId]!,
-      threads: Platform.numberOfProcessors.clamp(1, 4),
+      threads: Platform.numberOfProcessors.clamp(1, 4).toInt(),
       contextSize: 2048,
       gpuLayers: gpu.recommendedGpuLayers,
     );
