@@ -15,6 +15,7 @@ import 'michael_plugin_js_runtime.dart';
 import 'michael_plugin_manifest.dart';
 import 'michael_model_hub_registry.dart';
 import 'michael_model_execution_bridge.dart';
+import 'michael_llama_cpp_android_driver.dart';
 import 'michael_plugin_registry.dart';
 import 'michael_plugin_zip_guard.dart';
 
@@ -40,6 +41,7 @@ class MichaelPluginPlatform {
   final MichaelPluginRegistry registry = MichaelPluginRegistry();
   final MichaelModelHubRegistry modelHub = MichaelModelHubRegistry();
   final MichaelModelExecutionBridge modelExecutionBridge = MichaelModelExecutionBridge();
+  MichaelLlamaCppAndroidDriver? _llamaAndroidDriver;
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   final Map<String, MichaelManagedPlugin> _installed = {};
   final Map<String, MichaelPluginJsRuntime> _runtimes = {};
@@ -358,9 +360,49 @@ class MichaelPluginPlatform {
     );
   }
 
+  /// Copies a user-selected GGUF into app-private storage and makes the
+  /// matching signed provider selectable only after the file is validated.
+  Future<void> installLocalModelFile({
+    required String providerId,
+    required String modelId,
+    required File source,
+  }) async {
+    _ensureInitialized();
+    final driver = _llamaAndroidDriver;
+    if (driver == null) throw UnsupportedError('Local GGUF inference is available on Android only.');
+    final matches = modelHub.providers.where((entry) =>
+      entry.id == providerId &&
+      entry.contribution.runtime.engine == 'llama.cpp.android' &&
+      entry.contribution.modelIds.contains(modelId)).toList(growable: false);
+    if (matches.length != 1) throw ArgumentError('Provider/model ID is not declared by an installed signed plugin.');
+    if (!await source.exists() || await source.length() <= 0 || await source.length() > 2 * 1024 * 1024 * 1024) {
+      throw ArgumentError('GGUF file is missing, empty, or larger than 2 GB.');
+    }
+    final modelDirectory = Directory('${_root.path}/models');
+    await modelDirectory.create(recursive: true);
+    final target = File('${modelDirectory.path}/$modelId.gguf');
+    final temporary = File('${target.path}.partial');
+    if (await temporary.exists()) await temporary.delete();
+    await source.copy(temporary.path);
+    if (await target.exists()) await target.delete();
+    await temporary.rename(target.path);
+    driver.registerModelFile(modelId: modelId, file: target);
+    final ready = modelExecutionBridge.canExecute(matches.single.contribution, modelId: modelId);
+    modelHub.setProviderState(
+      providerId,
+      ready ? MichaelModelProviderState.ready : MichaelModelProviderState.installed,
+    );
+  }
+
   Future<void> initialize() async {
     if (_initialized) return;
     _root = await getApplicationSupportDirectory();
+    if (Platform.isAndroid) {
+      final modelDirectory = Directory('${_root.path}/models');
+      await modelDirectory.create(recursive: true);
+      _llamaAndroidDriver = MichaelLlamaCppAndroidDriver(modelDirectory: modelDirectory);
+      modelExecutionBridge.registerDriver(_llamaAndroidDriver!);
+    }
     _installer = MichaelPluginInstaller(rootDirectory: _root);
     final pluginRoot = Directory('${_root.path}/plugins');
     if (await pluginRoot.exists()) {
@@ -1606,6 +1648,8 @@ class MichaelPluginPlatform {
       await runtime.dispose();
     }
     _runtimes.clear();
+    await _llamaAndroidDriver?.dispose();
+    _llamaAndroidDriver = null;
     await modelHub.dispose();
   }
 }
