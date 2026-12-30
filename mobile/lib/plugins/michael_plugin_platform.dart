@@ -369,13 +369,22 @@ class MichaelPluginPlatform {
   }) async {
     _ensureInitialized();
     final driver = _llamaAndroidDriver;
-    if (driver == null) throw UnsupportedError('Local GGUF inference is available on Android only.');
-    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,159}
+    if (driver == null) {
+      throw UnsupportedError('Local GGUF inference is available on Android only.');
+    }
+    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$').hasMatch(modelId)) {
+      throw ArgumentError.value(modelId, 'modelId');
+    }
+    final matches = modelHub.providers.where((entry) =>
+      entry.id == providerId &&
       entry.contribution.runtime.engine == 'llama.cpp.android' &&
       entry.contribution.modelIds.contains(modelId)).toList(growable: false);
-    if (matches.length != 1) throw ArgumentError('Provider/model ID is not declared by an installed signed plugin.');
-    if (!await source.exists() || await source.length() <= 0 || await source.length() > 2 * 1024 * 1024 * 1024) {
-      throw ArgumentError('GGUF file is missing, empty, or larger than 2 GB.');
+    if (matches.length != 1) {
+      throw ArgumentError('Provider/model ID is not declared by an installed signed plugin.');
+    }
+    if (!await source.exists() || await source.length() < 4 ||
+        await source.length() > 2 * 1024 * 1024 * 1024) {
+      throw ArgumentError('GGUF file is missing, too small, or larger than 2 GB.');
     }
     final input = await source.open();
     final magic = await input.read(4);
