@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MissingPluginException;
 
 import 'plugins/michael_plugin_manifest.dart';
+import 'plugins/michael_model_hub_registry.dart';
 import 'plugins/michael_plugin_platform.dart';
 
 class MichaelPluginManagerPage extends StatefulWidget {
@@ -204,6 +206,31 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
     super.dispose();
   }
 
+  Future<void> _pickModel(MichaelModelProviderEntry provider, String modelId) async {
+    setState(() { _busy = true; _status = 'در حال انتخاب مدل GGUF…'; });
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.any,
+        withData: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      if (!file.name.toLowerCase().endsWith('.gguf') || file.path == null) {
+        throw const FormatException('فایل GGUF قابل خواندن انتخاب کن.');
+      }
+      await widget.platform.installLocalModelFile(
+        providerId: provider.id,
+        modelId: modelId,
+        source: File(file.path!),
+      );
+      if (mounted) setState(() => _status = 'مدل در حافظه داخلی مایکل وارد شد.');
+    } catch (e) {
+      if (mounted) setState(() => _status = 'خطای واردکردن مدل: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
@@ -284,6 +311,29 @@ class _MichaelPluginManagerPageState extends State<MichaelPluginManagerPage> {
                       ),
                       const SizedBox(height: 8),
                       SelectableText(_status, style: const TextStyle(fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Model Hub', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      const Text('واردکردن مدل GGUF برای ارائه‌دهنده‌های افزونه امضاشده'),
+                      for (final provider in widget.platform.modelHub.providers)
+                        if (provider.enabled && provider.contribution.runtime.engine == 'llama.cpp.android')
+                          for (final modelId in provider.contribution.modelIds)
+                            OutlinedButton.icon(
+                              onPressed: _busy ? null : () => _pickModel(provider, modelId),
+                              icon: const Icon(Icons.folder_open),
+                              label: Text('${provider.displayName} · $modelId'),
+                            ),
+                      if (widget.platform.modelHub.providers.isEmpty)
+                        const Text('ابتدا افزونه ارائه‌دهنده مدل را نصب کن.'),
                     ],
                   ),
                 ),
