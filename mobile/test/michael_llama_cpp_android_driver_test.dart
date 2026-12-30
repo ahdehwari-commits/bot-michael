@@ -18,7 +18,7 @@ void main() {
 
   test('only registered, existing GGUF files satisfy model readiness', () async {
     final model = File('${root.path}/qwen.gguf');
-    await model.writeAsBytes([1, 2, 3]);
+    await model.writeAsBytes([0x47, 0x47, 0x55, 0x46]);
     expect(driver.hasModel('qwen-test'), isFalse);
     driver.registerModelFile(modelId: 'qwen-test', file: model);
     expect(driver.hasModel('qwen-test'), isTrue);
@@ -30,7 +30,7 @@ void main() {
     final outside = await Directory.systemTemp.createTemp('michael-outside-');
     addTearDown(() => outside.delete(recursive: true));
     final model = File('${outside.path}/model.gguf');
-    await model.writeAsBytes([1]);
+    await model.writeAsBytes([0x47, 0x47, 0x55, 0x46]);
     expect(
       () => driver.registerModelFile(modelId: 'qwen-test', file: model),
       throwsArgumentError,
