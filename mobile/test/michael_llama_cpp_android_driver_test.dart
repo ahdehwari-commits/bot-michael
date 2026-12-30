@@ -13,7 +13,6 @@ void main() {
   });
 
   tearDown(() async {
-    await driver.dispose();
     if (await root.exists()) await root.delete(recursive: true);
   });
 
