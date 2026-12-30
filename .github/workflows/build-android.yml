@@ -99,6 +99,12 @@ jobs:
           java -version
           flutter doctor -v
 
+      - name: Test Model Hub and Android GGUF runtime bridge
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter test test/michael_llama_cpp_android_driver_test.dart test/michael_model_execution_bridge_test.dart
+
       - name: Generate Android platform files
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
