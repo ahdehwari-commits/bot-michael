@@ -1674,3 +1674,4 @@ class MichaelPluginPlatform {
     _llamaAndroidDriver = null;
     await modelHub.dispose();
   }
+}
