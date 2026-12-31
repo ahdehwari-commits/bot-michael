@@ -110,12 +110,12 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
     File? patch;
     Directory? stagingDirectory;
     try {
-      final dir = await getTemporaryDirectory();
+      final dir = await getApplicationSupportDirectory();
       stagingDirectory = Directory('${dir.path}/michael-staging');
       await stagingDirectory.create(recursive: true);
       target = File('${stagingDirectory.path}/michael-update.apk');
       patch = File('${stagingDirectory.path}/michael-update.mdel');
-      for (final file in [target, patch, File('${target.path}.part'), File('${patch.path}.part')]) {
+      for (final file in [target, patch]) {
         if (await file.exists()) await file.delete();
       }
       var usedDelta = false;
@@ -130,20 +130,35 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
             throw StateError('نسخه پایه نصب‌شده در دسترس نیست');
           }
           final base = File(basePath);
+          // Network failures must escape to the outer handler so .part survives
+          // and the next attempt resumes this same delta instead of silently
+          // switching to a full APK download.
           await downloader.downloadUri(m.deltaUri!, m.deltaSha256!, patch,
               maxBytes: m.deltaSize, onProgress: (n, total) {
             if (mounted) setState(() => progress = total == null || total == 0 ? null : n / total);
           });
           report('بسته تفاضلی دریافت شد؛ در حال بازسازی APK...');
-          await MichaelDelta.apply(base, patch, target,
-              baseSha256: m.baseSha256!,
-              targetSha256: m.sha256,
-              targetSize: m.targetSize!);
-          usedDelta = true;
+          try {
+            await MichaelDelta.apply(base, patch, target,
+                baseSha256: m.baseSha256!,
+                targetSha256: m.sha256,
+                targetSize: m.targetSize!);
+            usedDelta = true;
+          } catch (_) {
+            if (await patch.exists()) await patch.delete();
+            if (await File('${patch.path}.part').exists()) {
+              await File('${patch.path}.part').delete();
+            }
+            if (await File('${patch.path}.part.json').exists()) {
+              await File('${patch.path}.part.json').delete();
+            }
+            if (await target.exists()) await target.delete();
+            report('بسته تفاضلی قابل استفاده نبود؛ دریافت کامل جایگزین آغاز می‌شود.');
+          }
         } catch (_) {
           if (await patch.exists()) await patch.delete();
           if (await target.exists()) await target.delete();
-          report('نسخه پایه با بسته تفاضلی منطبق نبود؛ دریافت کامل جایگزین آغاز شد.');
+          report('نسخه پایه با بسته تفاضلی سازگار نیست؛ دریافت کامل جایگزین آغاز می‌شود.');
         }
       }
       if (!usedDelta) {
@@ -159,7 +174,10 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
     } catch (e) {
       report('دریافت یا بازسازی ناموفق: $e');
     } finally {
-      if (stagingDirectory != null && await stagingDirectory.exists()) {
+      // Keep the persistent staging directory on failure: the downloader's
+      // .part and .part.json files are the durable resume checkpoint.
+      // A successfully staged update no longer needs its temporary artifacts.
+      if (staged && stagingDirectory != null && await stagingDirectory.exists()) {
         try { await stagingDirectory.delete(recursive: true); } catch (_) {}
       }
       for (final file in [target, patch]) {
