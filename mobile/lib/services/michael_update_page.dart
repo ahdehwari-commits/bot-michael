@@ -119,6 +119,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
         if (await file.exists()) await file.delete();
       }
       var usedDelta = false;
+      var deltaTransferInProgress = false;
       if (m.hasDelta) {
         try {
           report('در حال بررسی نسخه پایه و دریافت بسته تفاضلی...');
@@ -133,10 +134,12 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
           // Network failures must escape to the outer handler so .part survives
           // and the next attempt resumes this same delta instead of silently
           // switching to a full APK download.
+          deltaTransferInProgress = true;
           await downloader.downloadUri(m.deltaUri!, m.deltaSha256!, patch,
               maxBytes: m.deltaSize, onProgress: (n, total) {
             if (mounted) setState(() => progress = total == null || total == 0 ? null : n / total);
           });
+          deltaTransferInProgress = false;
           report('بسته تفاضلی دریافت شد؛ در حال بازسازی APK...');
           try {
             await MichaelDelta.apply(base, patch, target,
@@ -156,6 +159,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
             report('بسته تفاضلی قابل استفاده نبود؛ دریافت کامل جایگزین آغاز می‌شود.');
           }
         } catch (_) {
+          if (deltaTransferInProgress) rethrow;
           if (await patch.exists()) await patch.delete();
           if (await target.exists()) await target.delete();
           report('نسخه پایه با بسته تفاضلی سازگار نیست؛ دریافت کامل جایگزین آغاز می‌شود.');
