@@ -186,6 +186,15 @@ def main() -> None:
         raise RuntimeError("GITHUB_REPOSITORY, GITHUB_RUN_NUMBER and ANDROID_SDK_ROOT are required")
 
     tags = release_tags(repository)
+    requested_base_tag = os.environ.get("MICHAEL_BASE_RELEASE_TAG", "").strip()
+    if requested_base_tag:
+        if requested_base_tag not in tags:
+            raise RuntimeError(
+                f"Requested base release does not exist: {requested_base_tag}"
+            )
+        # Pin the differential base to the user's installed release instead of
+        # silently selecting a newer release that cannot patch that installation.
+        tags = [requested_base_tag]
     if not tags:
         raise RuntimeError("No previous signed Michael Android release was found")
 
