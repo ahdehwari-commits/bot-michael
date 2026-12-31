@@ -72,6 +72,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # CI-only key material is ephemeral; encrypt its temporary private key with a fresh passphrase.
+          export MICHAEL_PLUGIN_KEY_PASSPHRASE="$(openssl rand -hex 24)"
           node tools/package-mplugin.mjs --generate-key "$RUNNER_TEMP/robofootball-ci-private.pem" > "$RUNNER_TEMP/robofootball-key-output.txt"
           awk '/Public key hex/{getline; print; exit}' "$RUNNER_TEMP/robofootball-key-output.txt" > "$RUNNER_TEMP/robofootball-public-key.hex"
           test "$(wc -c < "$RUNNER_TEMP/robofootball-public-key.hex")" -ge 64
