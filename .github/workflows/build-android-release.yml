@@ -3,7 +3,7 @@ name: Build Michael signed Android release
 on:
   workflow_dispatch:
   push:
-    branches: [feature/resumable-updater-downloads, feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin, balochi-training-completion]
+    branches: [feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin, balochi-training-completion]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android-release.yml"
@@ -576,8 +576,7 @@ jobs:
         run: |
           set -euo pipefail
           APK_DIR="mobile/build/app/outputs/flutter-apk"
-          TARGET_VERSION_CODE="$(python3 -c 'import json; print(json.load(open("mobile/michael-update.json", encoding="utf-8"))["versionCode"])')"
-          TAG="michael-android-release-${TARGET_VERSION_CODE}"
+          TAG="michael-android-release-${GITHUB_RUN_NUMBER}"
           ASSETS=(
             "$APK_DIR/app-release.apk#Michael Android universal signed APK (legacy updater compatibility)"
             "$APK_DIR/app-arm64-v8a-release.apk#Michael Android ARM64 signed APK"
