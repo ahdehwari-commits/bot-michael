@@ -31,8 +31,8 @@ class MichaelUpdateDownload {
       throw const FormatException('Invalid download size limit');
     }
 
-    final part = File('\${destination.path}.part');
-    final stateFile = File('\${part.path}.json');
+    final part = partialFileFor(destination);
+    final stateFile = stateFileFor(destination);
     if (await destination.exists()) throw StateError('Destination already exists');
     await destination.parent.create(recursive: true);
 
@@ -236,7 +236,7 @@ class MichaelUpdateDownload {
   }
 
   static Future<void> _writeState(File file, Map<String, dynamic> value) async {
-    final next = File('\${file.path}.new');
+    final next = temporaryStateFileFor(file);
     await next.writeAsString(jsonEncode(value), flush: true);
     await _delete(file);
     await next.rename(file.path);
