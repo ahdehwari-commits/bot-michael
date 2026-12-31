@@ -37,11 +37,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       # Current confirmed installed baseline on the user's Galaxy A55.
       # Do not change these until the user confirms a later Release was installed.
-      MICHAEL_BASE_RELEASE_TAG: michael-android-release-77
-      MICHAEL_BASE_VERSION_CODE: '77'
-      MICHAEL_BASE_UNIVERSAL_SHA256: ed2f13f06765861def29f61f86ba607397bb6b9abb2985b1e2d3e71ed4c51115
-      MICHAEL_BASE_ARM64_SHA256: 8c4251c2efe05bfa83a3e1858c40a94f02ab985b3eab12831ec138fba6219137
-      MICHAEL_BASE_ARM32_SHA256: 467d3137f6c42806ae3d298749a66ce9efa96867ef2067812f7fdc5282264e67
+      MICHAEL_BASE_RELEASE_TAG: michael-android-release-79
+      MICHAEL_BASE_VERSION_CODE: '79'
+      MICHAEL_BASE_UNIVERSAL_SHA256: 1ad505eef77f53a76125e2c5a8fecb3be4c2e681fdc22a0e2149ef008525df10
+      MICHAEL_BASE_ARM64_SHA256: 8beed5a05e80383859a7a7bc4a219cd6f1805a73969a713ce89af07c51d9f2ef
+      MICHAEL_BASE_ARM32_SHA256: feffc3b8a93b2aa829ab7a21169eac84c4657a29bc1ee2e7afc0ee525d13c049
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
