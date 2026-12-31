@@ -163,9 +163,9 @@ class MichaelUpdateDownload {
         'url': initialUri.toString(),
         'sha256': expectedSha256.toLowerCase(),
         'maxBytes': limit,
-        'etag': strongEtag ?? (append ? state?['etag'] : null),
-        'lastModified': lastModified ?? (append ? state?['lastModified'] : null),
-        'totalBytes': total ?? (append ? state?['totalBytes'] : null),
+        'etag': strongEtag ?? (append && state != null ? state['etag'] : null),
+        'lastModified': lastModified ?? (append && state != null ? state['lastModified'] : null),
+        'totalBytes': total ?? (append && state != null ? state['totalBytes'] : null),
       });
 
       sink = part.openWrite(mode: append ? FileMode.append : FileMode.write);
