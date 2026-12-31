@@ -23,6 +23,20 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
   int? installed;
   String? installedAbi;
   double? progress;
+  int downloadedBytes = 0;
+  int? downloadTotalBytes;
+
+  String _formatDownloadBytes(int bytes) =>
+      (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+  void _updateDownloadProgress(int received, int? total) {
+    if (!mounted) return;
+    setState(() {
+      downloadedBytes = received;
+      downloadTotalBytes = total;
+      progress = total == null || total <= 0 ? null : received / total;
+    });
+  }
 
   @override
   void initState() {
@@ -104,21 +118,22 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
   Future<void> download() async {
     final m = metadata;
     if (m == null || busy) return;
-    setState(() { busy = true; progress = 0; staged = false; });
+    setState(() { busy = true; progress = 0; downloadedBytes = 0; downloadTotalBytes = m.hasDelta ? m.deltaSize : m.apkSize; staged = false; });
     final downloader = MichaelUpdateDownload();
     File? target;
     File? patch;
     Directory? stagingDirectory;
     try {
-      final dir = await getTemporaryDirectory();
+      final dir = await getApplicationSupportDirectory();
       stagingDirectory = Directory('${dir.path}/michael-staging');
       await stagingDirectory.create(recursive: true);
       target = File('${stagingDirectory.path}/michael-update.apk');
       patch = File('${stagingDirectory.path}/michael-update.mdel');
-      for (final file in [target, patch, File('${target.path}.part'), File('${patch.path}.part')]) {
+      for (final file in [target, patch]) {
         if (await file.exists()) await file.delete();
       }
       var usedDelta = false;
+      var deltaTransferInProgress = false;
       if (m.hasDelta) {
         try {
           report('در حال بررسی نسخه پایه و دریافت بسته تفاضلی...');
@@ -130,25 +145,43 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
             throw StateError('نسخه پایه نصب‌شده در دسترس نیست');
           }
           final base = File(basePath);
+          // Network failures must escape to the outer handler so .part survives
+          // and the next attempt resumes this same delta instead of silently
+          // switching to a full APK download.
+          deltaTransferInProgress = true;
           await downloader.downloadUri(m.deltaUri!, m.deltaSha256!, patch,
               maxBytes: m.deltaSize, onProgress: (n, total) {
-            if (mounted) setState(() => progress = total == null || total == 0 ? null : n / total);
+            _updateDownloadProgress(n, total);
           });
+          deltaTransferInProgress = false;
           report('بسته تفاضلی دریافت شد؛ در حال بازسازی APK...');
-          await MichaelDelta.apply(base, patch, target,
-              baseSha256: m.baseSha256!,
-              targetSha256: m.sha256,
-              targetSize: m.targetSize!);
-          usedDelta = true;
+          try {
+            await MichaelDelta.apply(base, patch, target,
+                baseSha256: m.baseSha256!,
+                targetSha256: m.sha256,
+                targetSize: m.targetSize!);
+            usedDelta = true;
+          } catch (_) {
+            if (await patch.exists()) await patch.delete();
+            if (await File('${patch.path}.part').exists()) {
+              await File('${patch.path}.part').delete();
+            }
+            if (await File('${patch.path}.part.json').exists()) {
+              await File('${patch.path}.part.json').delete();
+            }
+            if (await target.exists()) await target.delete();
+            report('بسته تفاضلی قابل استفاده نبود؛ دریافت کامل جایگزین آغاز می‌شود.');
+          }
         } catch (_) {
+          if (deltaTransferInProgress) rethrow;
           if (await patch.exists()) await patch.delete();
           if (await target.exists()) await target.delete();
-          report('نسخه پایه با بسته تفاضلی منطبق نبود؛ دریافت کامل جایگزین آغاز شد.');
+          report('نسخه پایه با بسته تفاضلی سازگار نیست؛ دریافت کامل جایگزین آغاز می‌شود.');
         }
       }
       if (!usedDelta) {
         await downloader.download(m, target, onProgress: (n, total) {
-          if (mounted) setState(() => progress = total == null || total == 0 ? null : n / total);
+          _updateDownloadProgress(n, total);
         });
       }
       await channel.invokeMethod<bool>('stageUpdate', {'path': target.path});
@@ -159,7 +192,10 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
     } catch (e) {
       report('دریافت یا بازسازی ناموفق: $e');
     } finally {
-      if (stagingDirectory != null && await stagingDirectory.exists()) {
+      // Keep the persistent staging directory on failure: the downloader's
+      // .part and .part.json files are the durable resume checkpoint.
+      // A successfully staged update no longer needs its temporary artifacts.
+      if (staged && stagingDirectory != null && await stagingDirectory.exists()) {
         try { await stagingDirectory.delete(recursive: true); } catch (_) {}
       }
       for (final file in [target, patch]) {
@@ -199,7 +235,16 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
         onChanged: (_) { if (metadata != null) setState(() { metadata = null; staged = false; }); }),
       const SizedBox(height: 12),
       FilledButton(onPressed: busy || installed == null || installedAbi == null ? null : check, child: const Text('بررسی نسخه')),
-      if (busy) LinearProgressIndicator(value: progress),
+      if (busy) ...[
+        LinearProgressIndicator(value: progress),
+        const SizedBox(height: 6),
+        Text(
+          _formatDownloadBytes(downloadedBytes) + ' MB / ' +
+          (downloadTotalBytes == null ? 'نامشخص' : _formatDownloadBytes(downloadTotalBytes!) + ' MB') +
+          (progress == null ? '' : '  ·  ' + (progress!.clamp(0.0, 1.0) * 100).round().toString() + '٪'),
+          textAlign: TextAlign.center,
+        ),
+      ],
       Text(status),
       if (metadata != null) ...[
         Text('حجم بسته کامل: ${metadata!.apkSize == null ? "نامشخص" : (metadata!.apkSize! / (1024 * 1024)).toStringAsFixed(1) + " MB"}'),

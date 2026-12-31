@@ -3,7 +3,7 @@ name: Build Michael signed Android release
 on:
   workflow_dispatch:
   push:
-    branches: [feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin, balochi-training-completion]
+    branches: [feature/resumable-updater-downloads, feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin, balochi-training-completion]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android-release.yml"
@@ -35,7 +35,13 @@ jobs:
       KEY_ALIAS: ${{ secrets.MICHAEL_ANDROID_KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.MICHAEL_ANDROID_KEY_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
-      MICHAEL_BASE_RELEASE_TAG: michael-android-release-69
+      # Release tag 79 was created by workflow run 79; its APK package version is 10.6.1+77.
+      # Keep the tag name and the APK's internal versionCode distinct.
+      MICHAEL_BASE_RELEASE_TAG: michael-android-release-79
+      MICHAEL_BASE_VERSION_CODE: '77'
+      MICHAEL_BASE_UNIVERSAL_SHA256: 1ad505eef77f53a76125e2c5a8fecb3be4c2e681fdc22a0e2149ef008525df10
+      MICHAEL_BASE_ARM64_SHA256: 8beed5a05e80383859a7a7bc4a219cd6f1805a73969a713ce89af07c51d9f2ef
+      MICHAEL_BASE_ARM32_SHA256: feffc3b8a93b2aa829ab7a21169eac84c4657a29bc1ee2e7afc0ee525d13c049
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

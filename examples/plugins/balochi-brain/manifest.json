@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "org.michael.balochi-brain",
   "name": "Balochi Brain Hybrid",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "publisher": {
     "id": "org.michael.balochi",
     "keyId": "balochi-ed25519-2026"
@@ -136,6 +136,34 @@
           "grammar",
           "translation",
           "review"
+        ],
+        "priority": 100
+      },
+      {
+        "id": "org.michael.balochi.general",
+        "displayName": "Qwen محلی",
+        "description": "گفت‌وگوی عمومی آفلاین با مدل Qwen نصب‌شده",
+        "role": "general",
+        "adapter": {
+          "kind": "michael.model-provider",
+          "protocolVersion": "1.0.0",
+          "entrypoint": "adapters/model_adapter.js"
+        },
+        "runtime": {
+          "engine": "llama.cpp.android",
+          "format": [
+            "gguf"
+          ],
+          "execution": "on-device"
+        },
+        "capabilities": [
+          "chat.completions"
+        ],
+        "modelIds": [
+          "qwen2.5-0.5b-instruct-q4km"
+        ],
+        "tasks": [
+          "dialogue"
         ],
         "priority": 100
       }
