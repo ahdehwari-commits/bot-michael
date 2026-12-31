@@ -1,7 +1,7 @@
 name: michael_mobile
 description: Cross-platform companion app scaffold for the Michael robot.
 publish_to: 'none'
-version: 10.6.3+80 # Release 80: differential baseline 79
+version: 10.6.4+81 # Release 81: full APK updater repair
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
