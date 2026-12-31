@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "org.michael.balochi-brain",
   "name": "Balochi Brain Hybrid",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": {
-    "id": "org.michael.samples",
-    "keyId": "replace-with-real-publisher-key-id"
+    "id": "org.michael.balochi",
+    "keyId": "balochi-ed25519-2026"
   },
   "host": {
     "minVersion": "0.3.0",
