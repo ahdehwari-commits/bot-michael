@@ -576,7 +576,8 @@ jobs:
         run: |
           set -euo pipefail
           APK_DIR="mobile/build/app/outputs/flutter-apk"
-          TAG="michael-android-release-${GITHUB_RUN_NUMBER}"
+          TARGET_VERSION_CODE="$(python3 -c 'import json; print(json.load(open("mobile/michael-update.json", encoding="utf-8"))["versionCode"])')"
+          TAG="michael-android-release-${TARGET_VERSION_CODE}"
           ASSETS=(
             "$APK_DIR/app-release.apk#Michael Android universal signed APK (legacy updater compatibility)"
             "$APK_DIR/app-arm64-v8a-release.apk#Michael Android ARM64 signed APK"
