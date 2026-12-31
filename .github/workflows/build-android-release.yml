@@ -3,7 +3,7 @@ name: Build Michael signed Android release
 on:
   workflow_dispatch:
   push:
-    branches: [feature/resumable-updater-downloads, feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin, balochi-training-completion]
+    branches: [release-81-updater-repair, feature/resumable-updater-downloads, feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin, balochi-training-completion]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android-release.yml"
@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  build-apks:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -562,21 +562,90 @@ jobs:
             "$AAPT" dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
           done
 
-      - name: Prepare legacy universal and smaller per-ABI differential updates
+      - name: Upload immutable signed APK bundle for this workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-signed-apks-${{ github.run_id }}
+          path: |
+            mobile/build/app/outputs/flutter-apk/app-release.apk
+            mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  prepare-update-packages:
+    needs: build-apks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+      MICHAEL_BASE_RELEASE_TAG: michael-android-release-79
+      MICHAEL_BASE_VERSION_CODE: '77'
+      MICHAEL_BASE_UNIVERSAL_SHA256: 1ad505eef77f53a76125e2c5a8fecb3be4c2e681fdc22a0e2149ef008525df10
+      MICHAEL_BASE_ARM64_SHA256: 8beed5a05e80383859a7a7bc4a219cd6f1805a73969a713ce89af07c51d9f2ef
+      MICHAEL_BASE_ARM32_SHA256: feffc3b8a93b2aa829ab7a21169eac84c4657a29bc1ee2e7afc0ee525d13c049
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Download exact APK bundle from the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: michael-signed-apks-${{ github.run_id }}
+          path: mobile/build/app/outputs/flutter-apk
+      - name: Prepare and validate update metadata and MDEL packages
         shell: bash
         run: |
           set -euo pipefail
+          test -s mobile/build/app/outputs/flutter-apk/app-release.apk
+          test -s mobile/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          test -s mobile/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
           python3 -m py_compile tools/prepare_michael_release.py tools/make_michael_delta.py
           python3 tools/prepare_michael_release.py \
             --apk-dir mobile/build/app/outputs/flutter-apk \
             --output-dir mobile \
             --temp-dir "$RUNNER_TEMP/michael-release-work"
+          test -s mobile/michael-update.json
+      - name: Upload verified update metadata and optional MDEL packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: michael-update-packages-${{ github.run_id }}
+          path: |
+            mobile/michael-update.json
+            mobile/michael-update*.mdel
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-release:
+    needs: [build-apks, prepare-update-packages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download exact signed APK bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: michael-signed-apks-${{ github.run_id }}
+          path: mobile/build/app/outputs/flutter-apk
+      - name: Download verified metadata and optional MDEL files
+        uses: actions/download-artifact@v4
+        with:
+          name: michael-update-packages-${{ github.run_id }}
+          path: mobile
       - name: Publish universal compatibility APK and smaller ARM releases
         shell: bash
         run: |
           set -euo pipefail
           APK_DIR="mobile/build/app/outputs/flutter-apk"
           TAG="michael-android-release-${GITHUB_RUN_NUMBER}"
+          test -s "$APK_DIR/app-release.apk"
+          test -s "$APK_DIR/app-arm64-v8a-release.apk"
+          test -s "$APK_DIR/app-armeabi-v7a-release.apk"
+          test -s mobile/michael-update.json
           ASSETS=(
             "$APK_DIR/app-release.apk#Michael Android universal signed APK (legacy updater compatibility)"
             "$APK_DIR/app-arm64-v8a-release.apk#Michael Android ARM64 signed APK"
@@ -586,13 +655,11 @@ jobs:
           for DELTA in mobile/michael-update.mdel mobile/michael-update-arm64-v8a.mdel mobile/michael-update-armeabi-v7a.mdel; do
             if [[ -s "$DELTA" ]]; then
               ASSETS+=("$DELTA#Differential update (strictly smaller than its target APK)")
-            else
-              echo "No delta asset published for $DELTA; verified full APK fallback remains available."
             fi
           done
           gh release create "$TAG" "${ASSETS[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Michael Android release ${GITHUB_RUN_NUMBER}" \
-            --notes "Signed Release APKs: universal compatibility build plus smaller ARM64 and ARM32 builds. The old in-app updater reads the universal metadata and delta; the updated app selects its exact ABI package. Each differential package is SHA-256 verified and published only when strictly smaller than its exact target APK; otherwise the matching full signed APK remains available." \
+            --notes "Signed APKs and update metadata are published from immutable artifacts produced by this exact workflow run. Differential files are optional and published only after validation; full APKs remain available." \
             --latest
