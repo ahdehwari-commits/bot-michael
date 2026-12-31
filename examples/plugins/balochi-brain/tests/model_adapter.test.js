@@ -19,4 +19,8 @@ for (const task of ["dialogue","vocabulary","grammar","translation","review"]) {
 const defaults = prepare({modelId:"small",prompt:"hello"});
 assert.equal(defaults.options.maxTokens,256);
 assert.equal(defaults.options.temperature,0.3);
+const general = prepare({providerId:"org.michael.balochi.general",modelId:"small",prompt:"hello",options:{maxTokens:100,temperature:0.5}});
+assert.equal(general.prompt,"hello");
+assert.equal(general.modelId,"small");
+assert.equal(general.options.maxTokens,100);
 console.log("Balochi model adapter tests passed");
