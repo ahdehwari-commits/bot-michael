@@ -23,6 +23,20 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
   int? installed;
   String? installedAbi;
   double? progress;
+  int downloadedBytes = 0;
+  int? downloadTotalBytes;
+
+  String _formatDownloadBytes(int bytes) =>
+      (bytes / (1024 * 1024)).toStringAsFixed(1);
+
+  void _updateDownloadProgress(int received, int? total) {
+    if (!mounted) return;
+    setState(() {
+      downloadedBytes = received;
+      downloadTotalBytes = total;
+      progress = total == null || total <= 0 ? null : received / total;
+    });
+  }
 
   @override
   void initState() {
@@ -104,7 +118,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
   Future<void> download() async {
     final m = metadata;
     if (m == null || busy) return;
-    setState(() { busy = true; progress = 0; staged = false; });
+    setState(() { busy = true; progress = 0; downloadedBytes = 0; downloadTotalBytes = m.hasDelta ? m.deltaSize : m.apkSize; staged = false; });
     final downloader = MichaelUpdateDownload();
     File? target;
     File? patch;
@@ -137,7 +151,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
           deltaTransferInProgress = true;
           await downloader.downloadUri(m.deltaUri!, m.deltaSha256!, patch,
               maxBytes: m.deltaSize, onProgress: (n, total) {
-            if (mounted) setState(() => progress = total == null || total == 0 ? null : n / total);
+            _updateDownloadProgress(n, total);
           });
           deltaTransferInProgress = false;
           report('بسته تفاضلی دریافت شد؛ در حال بازسازی APK...');
@@ -221,7 +235,16 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
         onChanged: (_) { if (metadata != null) setState(() { metadata = null; staged = false; }); }),
       const SizedBox(height: 12),
       FilledButton(onPressed: busy || installed == null || installedAbi == null ? null : check, child: const Text('بررسی نسخه')),
-      if (busy) LinearProgressIndicator(value: progress),
+      if (busy) ...[
+        LinearProgressIndicator(value: progress),
+        const SizedBox(height: 6),
+        Text(
+          _formatDownloadBytes(downloadedBytes) + ' MB / ' +
+          (downloadTotalBytes == null ? 'نامشخص' : _formatDownloadBytes(downloadTotalBytes!) + ' MB') +
+          (progress == null ? '' : '  ·  ' + (progress!.clamp(0.0, 1.0) * 100).round().toString() + '٪'),
+          textAlign: TextAlign.center,
+        ),
+      ],
       Text(status),
       if (metadata != null) ...[
         Text('حجم بسته کامل: ${metadata!.apkSize == null ? "نامشخص" : (metadata!.apkSize! / (1024 * 1024)).toStringAsFixed(1) + " MB"}'),
