@@ -198,10 +198,9 @@ def main() -> None:
     args = parser.parse_args()
 
     repository = os.environ.get("GITHUB_REPOSITORY", "")
-    run_number = os.environ.get("GITHUB_RUN_NUMBER", "")
     sdk_root = Path(os.environ.get("ANDROID_SDK_ROOT", ""))
-    if not repository or not run_number or not sdk_root.is_dir():
-        raise RuntimeError("GITHUB_REPOSITORY, GITHUB_RUN_NUMBER and ANDROID_SDK_ROOT are required")
+    if not repository or not sdk_root.is_dir():
+        raise RuntimeError("GITHUB_REPOSITORY and ANDROID_SDK_ROOT are required")
 
     tags = release_tags(repository)
     requested_base_tag = os.environ.get("MICHAEL_BASE_RELEASE_TAG", "").strip()
@@ -262,7 +261,9 @@ def main() -> None:
     pubspec = Path("mobile/pubspec.yaml").read_text(encoding="utf-8")
     version_line = next(line for line in pubspec.splitlines() if line.startswith("version:"))
     expected_name, expected_code = version_line.split(":", 1)[1].strip().split("+")
-    tag = RELEASE_PREFIX + run_number
+    if not expected_code.isdigit():
+        raise RuntimeError("mobile/pubspec.yaml versionCode must be numeric")
+    tag = RELEASE_PREFIX + expected_code
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     universal_target = args.apk_dir / "app-release.apk"
