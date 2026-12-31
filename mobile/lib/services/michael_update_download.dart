@@ -159,6 +159,7 @@ class MichaelUpdateDownload {
         await response.drain<void>();
         throw const FormatException('Download validator changed during resume');
       }
+      // Use explicit nullable-map guards for compatibility with the pinned Dart parser.
       await _writeState(stateFile, {
         'url': initialUri.toString(),
         'sha256': expectedSha256.toLowerCase(),
