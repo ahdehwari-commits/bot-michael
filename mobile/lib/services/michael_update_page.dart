@@ -181,7 +181,7 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
       }
       if (!usedDelta) {
         await downloader.download(m, target, onProgress: (n, total) {
-          if (mounted) setState(() => progress = total == null || total == 0 ? null : n / total);
+          _updateDownloadProgress(n, total);
         });
       }
       await channel.invokeMethod<bool>('stageUpdate', {'path': target.path});
