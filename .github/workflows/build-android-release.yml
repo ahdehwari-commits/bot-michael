@@ -579,7 +579,6 @@ jobs:
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
-      ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
       MICHAEL_BASE_RELEASE_TAG: michael-android-release-79
       MICHAEL_BASE_VERSION_CODE: '77'
       MICHAEL_BASE_UNIVERSAL_SHA256: 1ad505eef77f53a76125e2c5a8fecb3be4c2e681fdc22a0e2149ef008525df10
@@ -590,6 +589,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
+      - name: Resolve preinstalled Android SDK for APK verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          test -d "$SDK_ROOT/build-tools"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "Using Android SDK at $SDK_ROOT"
       - name: Download exact APK bundle from the build job
         uses: actions/download-artifact@v4
         with:
