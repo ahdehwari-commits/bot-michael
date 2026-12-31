@@ -3,7 +3,7 @@ name: Build Michael signed Android release
 on:
   workflow_dispatch:
   push:
-    branches: [feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin]
+    branches: [feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin, balochi-training-completion]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android-release.yml"
@@ -35,6 +35,7 @@ jobs:
       KEY_ALIAS: ${{ secrets.MICHAEL_ANDROID_KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.MICHAEL_ANDROID_KEY_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
+      MICHAEL_BASE_RELEASE_TAG: michael-android-release-69
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
