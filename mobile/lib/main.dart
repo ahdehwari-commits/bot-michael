@@ -667,30 +667,46 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
     }
     final pluginContext = _pluginsReady ? await _pluginPlatform.buildContextForMessage(text) : '';
     final effectiveMessage = _personality.composePrompt(text, pluginContext: pluginContext);
-    if (_pluginsReady) {
-      final selectedLocalProvider = await _pluginPlatform.loadModelSelection('general');
-      if (selectedLocalProvider != null) {
-        try {
-          final chunks = await _pluginPlatform.streamSelectedModelCompletion(
-            role: 'general',
-            prompt: effectiveMessage,
-            history: _conversationHistory,
-          ).toList();
-          final answer = chunks.join().trim();
-          if (answer.isEmpty) {
-            throw StateError('موتور محلی پاسخ متنی تولید نکرد.');
-          }
-          _ai.lastProvider = 'مدل محلی مایکل';
-          _ai.lastFallback = false;
-          return answer;
-        } catch (error) {
-          // An explicit local model selection must never silently fall back to
-          // a remote provider or send the prompt outside the device.
-          throw StateError('اجرای موتور محلی انتخاب‌شده ناموفق بود: $error');
+    // The explicit online switch controls routing. Never send data off-device
+    // when it is off. When on, prefer the cloud; if unavailable, try local.
+    final remoteEnabled = await MichaelNetworkPolicy.isRemoteAccessEnabled();
+    if (remoteEnabled) {
+      try {
+        final answer = await _ai.ask(effectiveMessage, history: _conversationHistory, memories: _memory.memories);
+        if (answer.trim().isEmpty) throw StateError('پاسخ ابری خالی است.');
+        return answer;
+      } catch (cloudError) {
+        if (!_pluginsReady) {
+          throw StateError('ارتباط ابری ناموفق بود و مدیر افزونه آماده نیست: $cloudError');
         }
+        final local = await _pluginPlatform.loadModelSelection('general');
+        if (local == null) {
+          throw StateError('ارتباط ابری ناموفق بود و موتور محلی عمومی انتخاب نشده است: $cloudError');
+        }
+        return _askSelectedLocal(effectiveMessage);
       }
     }
-    return _ai.ask(effectiveMessage, history: _conversationHistory, memories: _memory.memories);
+    if (!_pluginsReady) {
+      throw StateError('حالت آفلاین: مدیر افزونه‌ها هنوز آماده نیست.');
+    }
+    return _askSelectedLocal(effectiveMessage);
+  }
+
+  Future<String> _askSelectedLocal(String message) async {
+    final selected = await _pluginPlatform.loadModelSelection('general');
+    if (selected == null) {
+      throw StateError('حالت آفلاین: در بخش موتورهای مایکل، Qwen محلی را برای موتور هوش عمومی انتخاب کن.');
+    }
+    final chunks = await _pluginPlatform.streamSelectedModelCompletion(
+      role: 'general',
+      prompt: message,
+      history: _conversationHistory,
+    ).toList();
+    final answer = chunks.join().trim();
+    if (answer.isEmpty) throw StateError('موتور محلی پاسخ متنی تولید نکرد.');
+    _ai.lastProvider = 'مدل محلی مایکل';
+    _ai.lastFallback = false;
+    return answer;
   }
 
   String _providerStatus() {
