@@ -261,7 +261,12 @@ def main() -> None:
         )
     pubspec = Path("mobile/pubspec.yaml").read_text(encoding="utf-8")
     version_line = next(line for line in pubspec.splitlines() if line.startswith("version:"))
-    expected_name, expected_code = version_line.split(":", 1)[1].strip().split("+")
+    # Flutter permits an inline YAML comment after the version; exclude it
+    # before splitting the semantic version from the numeric build code.
+    version_value = version_line.split(":", 1)[1].split("#", 1)[0].strip()
+    if "+" not in version_value:
+        raise RuntimeError("mobile/pubspec.yaml version must include a numeric build code")
+    expected_name, expected_code = version_value.rsplit("+", 1)
     if not expected_code.isdigit():
         raise RuntimeError("mobile/pubspec.yaml versionCode must be numeric")
     tag = RELEASE_PREFIX + run_number
