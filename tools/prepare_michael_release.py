@@ -91,6 +91,24 @@ def apk_info(aapt: Path, apk: Path) -> dict[str, Any]:
     }
 
 
+def validate_base_identity(
+    info: dict[str, Any],
+    actual_sha256: str,
+    expected_version_code: str,
+    expected_sha256: str,
+    label: str,
+) -> None:
+    if info["versionCode"] != int(expected_version_code):
+        raise RuntimeError(
+            f"{label} versionCode mismatch: expected {expected_version_code}, "
+            f"got {info['versionCode']}"
+        )
+    if actual_sha256.lower() != expected_sha256.lower():
+        raise RuntimeError(
+            f"{label} SHA-256 mismatch: expected {expected_sha256}, got {actual_sha256}"
+        )
+
+
 def parse_signer_digest(output: str) -> str:
     patterns = (
         r"Signer #\d+ certificate SHA-256 digest:\s*([0-9a-f]{64})",
@@ -214,6 +232,33 @@ def main() -> None:
 
     apksigner = tool_path(sdk_root, "apksigner")
     aapt = tool_path(sdk_root, "aapt")
+
+    expected_base_version = os.environ.get("MICHAEL_BASE_VERSION_CODE", "").strip()
+    expected_universal_sha = os.environ.get("MICHAEL_BASE_UNIVERSAL_SHA256", "").strip()
+    expected_abi_shas = {
+        "arm64-v8a": os.environ.get("MICHAEL_BASE_ARM64_SHA256", "").strip(),
+        "armeabi-v7a": os.environ.get("MICHAEL_BASE_ARM32_SHA256", "").strip(),
+    }
+    if requested_base_tag:
+        required = {
+            "MICHAEL_BASE_VERSION_CODE": expected_base_version,
+            "MICHAEL_BASE_UNIVERSAL_SHA256": expected_universal_sha,
+            "MICHAEL_BASE_ARM64_SHA256": expected_abi_shas["arm64-v8a"],
+            "MICHAEL_BASE_ARM32_SHA256": expected_abi_shas["armeabi-v7a"],
+        }
+        missing = [name for name, value in required.items() if not value]
+        if missing:
+            raise RuntimeError(
+                "Pinned Release base requires exact version and SHA-256 values: "
+                + ", ".join(missing)
+            )
+        validate_base_identity(
+            apk_info(aapt, universal_base),
+            sha256_file(universal_base),
+            expected_base_version,
+            expected_universal_sha,
+            f"{base_tag} universal base",
+        )
     pubspec = Path("mobile/pubspec.yaml").read_text(encoding="utf-8")
     version_line = next(line for line in pubspec.splitlines() if line.startswith("version:"))
     expected_name, expected_code = version_line.split(":", 1)[1].strip().split("+")
@@ -254,7 +299,19 @@ def main() -> None:
                 repository, base_tag, asset, args.temp_dir / f"base-{abi}",
             )
             if split_base is not None:
+                if expected_base_version:
+                    validate_base_identity(
+                        apk_info(aapt, split_base),
+                        sha256_file(split_base),
+                        expected_base_version,
+                        expected_abi_shas[abi],
+                        f"{base_tag} {abi} base",
+                    )
                 base = split_base
+            elif expected_base_version:
+                raise RuntimeError(
+                    f"Pinned Release {base_tag} is missing its exact {abi} base APK"
+                )
 
         patch = args.temp_dir / f"michael-update-{abi}.mdel"
         delta = build_delta(
