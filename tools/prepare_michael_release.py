@@ -190,6 +190,67 @@ def build_delta(
     return result
 
 
+def prepare_full_apk_metadata(
+    *, apk_dir: Path, output_dir: Path, repository: str, run_number: str,
+    sdk_root: Path, expected_name: str, expected_code: int,
+) -> dict[str, Any]:
+    """Create a full-APK-only manifest for the one-time updater repair release."""
+    apksigner = tool_path(sdk_root, "apksigner")
+    aapt = tool_path(sdk_root, "aapt")
+    targets = {
+        "universal": ("app-release.apk", expected_code),
+        "arm64-v8a": ("app-arm64-v8a-release.apk", expected_code + 2000),
+        "armeabi-v7a": ("app-armeabi-v7a-release.apk", expected_code + 1000),
+    }
+    package_name = None
+    release_signer = None
+    records: dict[str, dict[str, Any]] = {}
+    for abi, (asset, wanted_code) in targets.items():
+        apk = apk_dir / asset
+        if not apk.is_file() or apk.stat().st_size <= 0:
+            raise RuntimeError(f"Missing signed Release APK: {asset}")
+        info = apk_info(aapt, apk)
+        if info["versionCode"] != wanted_code or info["versionName"] != expected_name:
+            raise RuntimeError(
+                f"{asset} version mismatch: expected {expected_name}+{wanted_code}, "
+                f"got {info['versionName']}+{info['versionCode']}"
+            )
+        if package_name is None:
+            package_name = info["package"]
+        elif info["package"] != package_name:
+            raise RuntimeError(f"Package ID mismatch in {asset}")
+        current_signer = signer_digest(apksigner, apk)
+        if release_signer is None:
+            release_signer = current_signer
+        elif current_signer != release_signer:
+            raise RuntimeError(f"Persistent signing certificate mismatch in {asset}")
+        records[abi] = {
+            "versionCode": wanted_code,
+            "versionName": expected_name,
+            "apkUrl": (
+                f"https://github.com/{repository}/releases/download/"
+                f"{RELEASE_PREFIX}{run_number}/{asset}"
+            ),
+            "sha256": sha256_file(apk),
+            "apkSize": apk.stat().st_size,
+        }
+
+    metadata = {
+        "versionCode": expected_code,
+        "versionName": expected_name,
+        "sha256": records["universal"]["sha256"],
+        "apkSize": records["universal"]["apkSize"],
+        "apkUrl": records["universal"]["apkUrl"],
+        "updateMode": "full-apk-repair",
+        "variants": {abi: records[abi] for abi in ABIS},
+    }
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with (output_dir / "michael-update.json").open("w", encoding="utf-8") as output:
+        json.dump(metadata, output, ensure_ascii=False, indent=2)
+        output.write("\n")
+    print("PASS: full APK repair manifest; all three package identities, versions, hashes and signer verified; no delta advertised.")
+    return metadata
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--apk-dir", required=True, type=Path)
@@ -202,6 +263,25 @@ def main() -> None:
     sdk_root = Path(os.environ.get("ANDROID_SDK_ROOT", ""))
     if not repository or not run_number or not sdk_root.is_dir():
         raise RuntimeError("GITHUB_REPOSITORY, GITHUB_RUN_NUMBER and ANDROID_SDK_ROOT are required")
+
+    pubspec = Path("mobile/pubspec.yaml").read_text(encoding="utf-8")
+    version_line = next(line for line in pubspec.splitlines() if line.startswith("version:"))
+    version_value = version_line.split(":", 1)[1].split("#", 1)[0].strip()
+    if "+" not in version_value:
+        raise RuntimeError("mobile/pubspec.yaml version must include a numeric build code")
+    expected_name, expected_code_text = version_value.rsplit("+", 1)
+    if not expected_code_text.isdigit():
+        raise RuntimeError("mobile/pubspec.yaml versionCode must be numeric")
+    expected_code = int(expected_code_text)
+
+    # Release 81 is full-APK-only so old installations can install the downloader repair.
+    if expected_code == 81 or os.environ.get("MICHAEL_FORCE_FULL_APK") == "1":
+        prepare_full_apk_metadata(
+            apk_dir=args.apk_dir, output_dir=args.output_dir,
+            repository=repository, run_number=run_number, sdk_root=sdk_root,
+            expected_name=expected_name, expected_code=expected_code,
+        )
+        return
 
     tags = release_tags(repository)
     requested_base_tag = os.environ.get("MICHAEL_BASE_RELEASE_TAG", "").strip()
@@ -259,16 +339,7 @@ def main() -> None:
             expected_universal_sha,
             f"{base_tag} universal base",
         )
-    pubspec = Path("mobile/pubspec.yaml").read_text(encoding="utf-8")
-    version_line = next(line for line in pubspec.splitlines() if line.startswith("version:"))
-    # Flutter permits an inline YAML comment after the version; exclude it
-    # before splitting the semantic version from the numeric build code.
-    version_value = version_line.split(":", 1)[1].split("#", 1)[0].strip()
-    if "+" not in version_value:
-        raise RuntimeError("mobile/pubspec.yaml version must include a numeric build code")
-    expected_name, expected_code = version_value.rsplit("+", 1)
-    if not expected_code.isdigit():
-        raise RuntimeError("mobile/pubspec.yaml versionCode must be numeric")
+    expected_code = expected_code_text
     tag = RELEASE_PREFIX + run_number
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
