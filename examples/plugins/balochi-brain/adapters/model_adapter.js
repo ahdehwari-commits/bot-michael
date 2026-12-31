@@ -14,6 +14,10 @@
         typeof input.prompt !== "string" || !input.prompt.trim()) {
       throw new Error("Invalid model request");
     }
+    if (input.providerId === "org.michael.balochi.general") {
+      return { modelId: input.modelId, prompt: input.prompt,
+        options: input.options || { maxTokens: 256, temperature: 0.3 } };
+    }
     const match = /^\[task:(dialogue|vocabulary|grammar|translation|review)\]\s*/.exec(input.prompt);
     const task = match ? match[1] : "dialogue";
     const prompt = match ? input.prompt.slice(match[0].length) : input.prompt;
