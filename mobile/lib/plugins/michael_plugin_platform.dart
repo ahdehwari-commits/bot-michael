@@ -402,11 +402,15 @@ class MichaelPluginPlatform {
     if (await target.exists()) await target.delete();
     await temporary.rename(target.path);
     driver.registerModelFile(modelId: modelId, file: target);
-    final ready = modelExecutionBridge.canExecute(matches.single.contribution, modelId: modelId);
-    modelHub.setProviderState(
-      providerId,
-      ready ? MichaelModelProviderState.ready : MichaelModelProviderState.installed,
-    );
+    // One GGUF may be shared by multiple signed provider roles.
+    for (final provider in modelHub.providers) {
+      if (provider.contribution.runtime.engine != driver.engine) continue;
+      final available = modelExecutionBridge.canExecute(provider.contribution);
+      modelHub.setProviderState(
+        provider.id,
+        available ? MichaelModelProviderState.ready : MichaelModelProviderState.installed,
+      );
+    }
   }
 
   Future<void> initialize() async {
@@ -417,6 +421,18 @@ class MichaelPluginPlatform {
       await modelDirectory.create(recursive: true);
       _llamaAndroidDriver = MichaelLlamaCppAndroidDriver(modelDirectory: modelDirectory);
       modelExecutionBridge.registerDriver(_llamaAndroidDriver!);
+      // Restore installed GGUF registrations after process restart. Only files
+      // in the private model store are accepted by the driver's validation.
+      await for (final file in modelDirectory.list(followLinks: false)) {
+        if (file is! File || !file.path.endsWith('.gguf')) continue;
+        final name = file.path.split(Platform.pathSeparator).last;
+        final modelId = name.substring(0, name.length - 5);
+        try {
+          _llamaAndroidDriver!.registerModelFile(modelId: modelId, file: file);
+        } catch (_) {
+          // Invalid files must never be marked ready.
+        }
+      }
     }
     _installer = MichaelPluginInstaller(rootDirectory: _root);
     final pluginRoot = Directory('${_root.path}/plugins');
