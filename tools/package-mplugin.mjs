@@ -134,8 +134,12 @@ function zipStore(entries) {
   return Buffer.concat([...locals, ...centrals, end]);
 }
 function generateKey(privatePath) {
+  const passphrase = process.env.MICHAEL_PLUGIN_KEY_PASSPHRASE;
+  if (!passphrase || passphrase.length < 16) fail("set MICHAEL_PLUGIN_KEY_PASSPHRASE to a passphrase of at least 16 characters");
   const pair = crypto.generateKeyPairSync("ed25519");
-  fs.writeFileSync(privatePath, pair.privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600, flag: "wx" });
+  fs.writeFileSync(privatePath, pair.privateKey.export({
+    type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase
+  }), { mode: 0o600, flag: "wx" });
   const der = pair.publicKey.export({ type: "spki", format: "der" });
   console.log("Private key saved locally. Do not commit or share it:");
   console.log(path.resolve(privatePath));
@@ -167,7 +171,12 @@ function main() {
     [file.name, crypto.createHash("sha256").update(file.data).digest("hex")]
   ));
   const checksumsBytes = Buffer.from(JSON.stringify(checksums, null, 2) + "\n", "utf8");
-  const privateKey = crypto.createPrivateKey(fs.readFileSync(privateKeyFile));
+  const passphrase = process.env.MICHAEL_PLUGIN_KEY_PASSPHRASE;
+  if (!passphrase || passphrase.length < 16) fail("set MICHAEL_PLUGIN_KEY_PASSPHRASE to unlock the encrypted publisher key");
+  const privateKey = crypto.createPrivateKey({
+    key: fs.readFileSync(privateKeyFile),
+    passphrase
+  });
   if (privateKey.asymmetricKeyType !== "ed25519") fail("publisher private key must be Ed25519");
   const payload = Buffer.concat([manifestBytes, Buffer.from("\n"), checksumsBytes]);
   const signature = crypto.sign(null, payload, privateKey);
