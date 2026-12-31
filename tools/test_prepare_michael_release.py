@@ -10,6 +10,12 @@ class BaseIdentityTests(unittest.TestCase):
             {"versionCode": 77}, digest, "77", digest, "Release 77 ARM64"
         )
 
+    def test_accepts_arm64_split_version_code_offset(self):
+        digest = "d" * 64
+        validate_base_identity(
+            {"versionCode": 2077}, digest, "2077", digest, "Release 77 ARM64"
+        )
+
     def test_rejects_wrong_base_version(self):
         digest = "c" * 64
         with self.assertRaisesRegex(RuntimeError, "versionCode mismatch"):
