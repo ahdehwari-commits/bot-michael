@@ -3,7 +3,7 @@ name: Build Michael signed Android release
 on:
   workflow_dispatch:
   push:
-    branches: [feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin, balochi-training-completion]
+    branches: [feature/resumable-updater-downloads, feature/michael-in-app-updater-20261224, fix/release15-startup, fix/balochi-approved-knowledge-20261226, michael-67-live-vision-plugin, balochi-training-completion]
     paths:
       - "mobile/**"
       - ".github/workflows/build-android-release.yml"
@@ -35,7 +35,13 @@ jobs:
       KEY_ALIAS: ${{ secrets.MICHAEL_ANDROID_KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.MICHAEL_ANDROID_KEY_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
-      MICHAEL_BASE_RELEASE_TAG: michael-android-release-69
+      # Current confirmed installed baseline on the user's Galaxy A55.
+      # Do not change these until the user confirms a later Release was installed.
+      MICHAEL_BASE_RELEASE_TAG: michael-android-release-77
+      MICHAEL_BASE_VERSION_CODE: '77'
+      MICHAEL_BASE_UNIVERSAL_SHA256: ed2f13f06765861def29f61f86ba607397bb6b9abb2985b1e2d3e71ed4c51115
+      MICHAEL_BASE_ARM64_SHA256: 8c4251c2efe05bfa83a3e1858c40a94f02ab985b3eab12831ec138fba6219137
+      MICHAEL_BASE_ARM32_SHA256: 467d3137f6c42806ae3d298749a66ce9efa96867ef2067812f7fdc5282264e67
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
