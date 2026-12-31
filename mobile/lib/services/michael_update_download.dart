@@ -209,6 +209,16 @@ class MichaelUpdateDownload {
     }
   }
 
+  /// Keep resume files beside the destination inside app-owned storage.
+  static File partialFileFor(File destination) =>
+      File('${destination.path}.part');
+
+  static File stateFileFor(File destination) =>
+      File('${destination.path}.part.json');
+
+  static File temporaryStateFileFor(File stateFile) =>
+      File('${stateFile.path}.new');
+
   static String? _strongEtag(String? value) {
     if (value == null || value.trim().isEmpty || value.trim().startsWith('W/')) return null;
     return value.trim();
