@@ -11,6 +11,8 @@ on:
       - "tools/test_michael_delta.py"
       - "tools/prepare_michael_release.py"
       - "tools/test_prepare_michael_release.py"
+      - "tools/generate_michael_launcher_icon.py"
+      - "tools/test_generate_michael_launcher_icon.py"
       - "tools/package-mplugin.mjs"
       - "examples/plugins/**"
       - "docs/PLUGIN_HOST_API_1.1.md"
@@ -37,11 +39,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       # Release tag 79 was created by workflow run 79; its APK package version is 10.6.1+77.
       # Keep the tag name and the APK's internal versionCode distinct.
-      MICHAEL_BASE_RELEASE_TAG: michael-android-release-79
-      MICHAEL_BASE_VERSION_CODE: '77'
-      MICHAEL_BASE_UNIVERSAL_SHA256: 1ad505eef77f53a76125e2c5a8fecb3be4c2e681fdc22a0e2149ef008525df10
-      MICHAEL_BASE_ARM64_SHA256: 8beed5a05e80383859a7a7bc4a219cd6f1805a73969a713ce89af07c51d9f2ef
-      MICHAEL_BASE_ARM32_SHA256: feffc3b8a93b2aa829ab7a21169eac84c4657a29bc1ee2e7afc0ee525d13c049
+      MICHAEL_BASE_RELEASE_TAG: michael-android-release-102
+      MICHAEL_BASE_VERSION_CODE: '81'
+      MICHAEL_BASE_UNIVERSAL_SHA256: 37053ab7289bdf114717b7dde59b31535b117f0ca6a01a87e6ebd941dbc3af48
+      MICHAEL_BASE_ARM64_SHA256: d16afc182f1aff2e74b9b7c131403f4f5cdd102d5097e35e3a16a29716ce9301
+      MICHAEL_BASE_ARM32_SHA256: 93ea3f6995f230fd9e6afbd6623c5cecb77fa9a7dc6d2776ab97770cb71ec468
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -102,6 +104,17 @@ jobs:
       - name: Generate Android project files
         working-directory: mobile
         run: flutter create --platforms=android --org com.michael.robot --project-name michael_mobile .
+
+      - name: Generate Michael launcher icon and validate resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user Pillow
+          python3 tools/generate_michael_launcher_icon.py \
+            --res-dir mobile/android/app/src/main/res \
+            --manifest mobile/android/app/src/main/AndroidManifest.xml
+          python3 tools/test_generate_michael_launcher_icon.py
+          test -s mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
       - name: Configure Michael in-app update bridge
         working-directory: mobile
@@ -579,11 +592,11 @@ jobs:
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
-      MICHAEL_BASE_RELEASE_TAG: michael-android-release-79
-      MICHAEL_BASE_VERSION_CODE: '77'
-      MICHAEL_BASE_UNIVERSAL_SHA256: 1ad505eef77f53a76125e2c5a8fecb3be4c2e681fdc22a0e2149ef008525df10
-      MICHAEL_BASE_ARM64_SHA256: 8beed5a05e80383859a7a7bc4a219cd6f1805a73969a713ce89af07c51d9f2ef
-      MICHAEL_BASE_ARM32_SHA256: feffc3b8a93b2aa829ab7a21169eac84c4657a29bc1ee2e7afc0ee525d13c049
+      MICHAEL_BASE_RELEASE_TAG: michael-android-release-102
+      MICHAEL_BASE_VERSION_CODE: '81'
+      MICHAEL_BASE_UNIVERSAL_SHA256: 37053ab7289bdf114717b7dde59b31535b117f0ca6a01a87e6ebd941dbc3af48
+      MICHAEL_BASE_ARM64_SHA256: d16afc182f1aff2e74b9b7c131403f4f5cdd102d5097e35e3a16a29716ce9301
+      MICHAEL_BASE_ARM32_SHA256: 93ea3f6995f230fd9e6afbd6623c5cecb77fa9a7dc6d2776ab97770cb71ec468
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
