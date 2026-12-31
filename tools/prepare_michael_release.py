@@ -304,7 +304,7 @@ def main() -> None:
                     validate_base_identity(
                         apk_info(aapt, split_base),
                         sha256_file(split_base),
-                        expected_base_version,
+                        str(int(expected_base_version) + (2000 if abi == "arm64-v8a" else 1000)),
                         expected_abi_shas[abi],
                         f"{base_tag} {abi} base",
                     )
