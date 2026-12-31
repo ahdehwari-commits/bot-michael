@@ -3,7 +3,7 @@ name: Build Michael Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217, fix/michael-lazy-plugin-startup-20261220, feature/model-provider-plugin-contract-20261221, fix/michael-runtime-stability-20261221, feature/michael-balochi-brain-and-voice-pitch-20261221, feature/balochi-hybrid-brain-20261222, fix/no-dex-stable-plugin-host-20261223, michael-67-live-vision-plugin, balochi-training-completion]
+    branches: [michael-ui-ble-enhancement-20261210, diagnose-a55-apk-install-20261211, michael-hybrid-125-weblab-a55, michael-vision-sample-preview-20261213, michael-robot-skills-color-tracking-20261213, michael-football-tactics-goal-20261213, michael-integrated-plugin-platform-20261214, michael-plugin-conversation-host-v2-20261216, michael-universal-android-runtime-20261217, fix/michael-lazy-plugin-startup-20261220, feature/model-provider-plugin-contract-20261221, fix/michael-runtime-stability-20261221, feature/michael-balochi-brain-and-voice-pitch-20261221, feature/balochi-hybrid-brain-20261222, fix/no-dex-stable-plugin-host-20261223, michael-67-live-vision-plugin, balochi-training-completion, feature/resumable-updater-downloads]
     paths:
       - "mobile/**"
       - "docs/PLUGIN_HOST_API_1.1.md"
@@ -578,37 +578,10 @@ jobs:
           retention-days: 14
           compression-level: 0
 
-      - name: Publish Universal ARM32 and ARM64 APK as GitHub Release asset
-        if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/michael-universal-android-runtime-20261217' || github.ref == 'refs/heads/fix/michael-lazy-plugin-startup-20261220')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="mobile/build/app/outputs/flutter-apk/app-debug.apk"
-          test -s "$APK"
-          TAG="michael-android-plugin-${GITHUB_RUN_ID}"
-          # Metadata is published alongside the exact APK, never as an automatic install.
-          # The version must match the Flutter build's pubspec version.
-          python3 - "$APK" "$GITHUB_REPOSITORY" "$TAG" <<'PYMETA'
-          import hashlib, json, pathlib, sys
-          apk, repo, tag = sys.argv[1:]
-          version = next(line.split(":", 1)[1].strip() for line in pathlib.Path("mobile/pubspec.yaml").read_text().splitlines() if line.startswith("version:"))
-          name, code = version.rsplit("+", 1)
-          digest = hashlib.sha256()
-          with open(apk, "rb") as stream:
-              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                  digest.update(chunk)
-          data = {"versionCode": int(code), "versionName": name, "sha256": digest.hexdigest(),
-                  "apkUrl": f"https://github.com/{repo}/releases/download/{tag}/app-debug.apk"}
-          pathlib.Path("michael-update.json").write_text(json.dumps(data, indent=2) + "\n")
-          PYMETA
-          gh release create "$TAG" "$APK#Michael Android Universal ARM32 + ARM64 debug APK" "michael-update.json" \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "Michael Android plugin build ${GITHUB_RUN_ID}" \
-            --notes "Automated Universal ARM32 + ARM64 debug APK build for Android 8.0+ (API 26). Installation and on-device compatibility tests are not yet certified." \
-            --prerelease
+      # Debug builds are CI artifacts only. They must never be published to the
+      # production michael-update.json feed or offered as in-app APK updates.
+      # A separate release workflow will publish only same-certificate Release APKs
+      # and deltas generated from the latest verified production release.
 
       - name: Publish signed RoboFootball plugin and matching public key
         if: success() && github.event_name != 'pull_request' && (github.ref == 'refs/heads/michael-universal-android-runtime-20261217' || github.ref == 'refs/heads/fix/michael-lazy-plugin-startup-20261220')
