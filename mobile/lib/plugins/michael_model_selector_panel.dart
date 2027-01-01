@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 
 import 'package:flutter/material.dart';
 
@@ -10,11 +13,13 @@ class MichaelModelSelectorPanel extends StatefulWidget {
     required this.registry,
     required this.loadSelection,
     required this.onSelectionChanged,
+    required this.onImportQwenModel,
   });
 
   final MichaelModelHubRegistry registry;
   final Future<String?> Function(String role) loadSelection;
   final Future<void> Function(String role, String providerId) onSelectionChanged;
+  final Future<void> Function(File source) onImportQwenModel;
 
   @override
   State<MichaelModelSelectorPanel> createState() => _MichaelModelSelectorPanelState();
@@ -24,6 +29,7 @@ class _MichaelModelSelectorPanelState extends State<MichaelModelSelectorPanel> {
   StreamSubscription<int>? _subscription;
   final Map<String, String?> _selected = {};
   bool _loading = true;
+  bool _importingQwen = false;
 
   @override
   void initState() {
@@ -51,6 +57,39 @@ class _MichaelModelSelectorPanelState extends State<MichaelModelSelectorPanel> {
         ..addAll(values);
       _loading = false;
     });
+  }
+
+  Future<void> _pickQwenModel() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['gguf'],
+        allowMultiple: false,
+        withData: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final path = result.files.single.path;
+      if (path == null || path.isEmpty) {
+        throw StateError('مسیر فایل GGUF از انتخاب‌گر دریافت نشد.');
+      }
+      if (mounted) setState(() => _importingQwen = true);
+      await widget.onImportQwenModel(File(path));
+      final selected = await widget.loadSelection('general');
+      if (!mounted) return;
+      setState(() {
+        _selected['general'] = selected;
+        _importingQwen = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('فایل Qwen بررسی و به حافظه داخلی مایکل اضافه شد.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _importingQwen = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('نصب مدل Qwen ناموفق بود: $error')),
+      );
+    }
   }
 
   String _stateLabel(MichaelModelProviderState state) => switch (state) {
@@ -154,6 +193,23 @@ class _MichaelModelSelectorPanelState extends State<MichaelModelSelectorPanel> {
             ),
             const SizedBox(height: 12),
             _selector('general', 'موتور هوش عمومی', Icons.psychology_outlined),
+            if (widget.registry.providers.any((entry) => entry.id == 'com.michael.qwen.local')) ...[
+              const SizedBox(height: 4),
+              OutlinedButton.icon(
+                onPressed: _importingQwen ? null : _pickQwenModel,
+                icon: _importingQwen
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.folder_open_outlined),
+                label: Text(_importingQwen ? 'در حال بررسی و نصب مدل...' : 'وارد کردن فایل Qwen GGUF'),
+              ),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: Text(
+                  'فایل Qwen2.5-0.5B-Instruct با قالب GGUF و شناسه Q4_K_M را انتخاب کن؛ فایل فقط پس از بررسی سرآیند به فضای خصوصی برنامه کپی می‌شود.',
+                  style: TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+              ),
+            ],
             _selector('knowledge', 'موتور دانایی و دانش', Icons.menu_book_outlined),
             _selector('training', 'موتور آموزشی افزونه', Icons.school_outlined),
           ],
