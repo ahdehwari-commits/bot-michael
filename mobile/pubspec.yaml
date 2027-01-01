@@ -1,8 +1,8 @@
 name: michael_mobile
 description: Cross-platform companion app scaffold for the Michael robot.
 publish_to: 'none'
-version: 10.6.6+83 # Release 83
-# Trigger the dedicated Android validation/build for release 83.
+version: 10.6.7+84 # Release 84 - built-in Qwen provider and local GGUF import
+# Trigger the dedicated Android validation/build for release 84.
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
