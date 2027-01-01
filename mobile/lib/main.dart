@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -690,6 +692,39 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
       throw StateError('حالت آفلاین: مدیر افزونه‌ها هنوز آماده نیست.');
     }
     return _askSelectedLocal(effectiveMessage);
+  }
+
+  Future<void> _importQwenModel() async {
+    if (!_pluginsReady) return;
+    final providers = _pluginPlatform.modelHub.providers.where((p) =>
+      p.role == 'general' &&
+      p.contribution.runtime.engine == 'llama.cpp.android' &&
+      p.contribution.modelIds.contains('qwen2.5-0.5b-instruct-q4km')).toList();
+    if (providers.length != 1) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ابتدا افزونه معتبر بلوچی با موتور Qwen را نصب کن.')));
+      return;
+    }
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom, allowedExtensions: ['gguf'], withData: false);
+      final path = result?.files.single.path;
+      if (path == null) return;
+      await _pluginPlatform.installLocalModelFile(
+        providerId: providers.single.id,
+        modelId: 'qwen2.5-0.5b-instruct-q4km',
+        source: File(path),
+      );
+      await _pluginPlatform.selectModelProvider(role: 'general', providerId: providers.single.id);
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('مدل Qwen نصب و برای هوش عمومی انتخاب شد.')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('نصب مدل محلی ناموفق: $error')));
+    }
   }
 
   Future<String> _askSelectedLocal(String message) async {
@@ -1531,6 +1566,12 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                 ),
               ),
             ],
+            if (_pluginsReady)
+              OutlinedButton.icon(
+                onPressed: _importQwenModel,
+                icon: const Icon(Icons.file_open_outlined),
+                label: const Text('وارد کردن مدل Qwen (GGUF) برای حالت آفلاین'),
+              ),
             const SizedBox(height: 14),
             const SizedBox(height: 12),
             _panel(
