@@ -19,6 +19,38 @@ import 'michael_llama_cpp_android_driver.dart';
 import 'michael_plugin_registry.dart';
 import 'michael_plugin_zip_guard.dart';
 
+const String michaelBuiltinQwenPluginId = 'com.michael.builtin.qwen';
+const String michaelBuiltinQwenProviderId = 'com.michael.qwen.local';
+const String michaelBuiltinQwenModelId = 'qwen2.5-0.5b-instruct-q4km';
+
+class _BuiltinQwenAdapter implements MichaelModelAdapterExecutor {
+  const _BuiltinQwenAdapter();
+
+  @override
+  Future<Map<String, dynamic>> prepareModelRequest({
+    required String pluginId,
+    required String entrypoint,
+    required Map<String, dynamic> input,
+  }) async {
+    if (pluginId != michaelBuiltinQwenPluginId || entrypoint != 'builtin/qwen-adapter') {
+      throw StateError('درخواست آداپتور داخلی Qwen معتبر نیست.');
+    }
+    final modelId = input['modelId'];
+    final prompt = input['prompt'];
+    if (modelId != michaelBuiltinQwenModelId || prompt is! String || prompt.trim().isEmpty) {
+      throw const FormatException('درخواست مدل Qwen معتبر نیست.');
+    }
+    final options = input['options'];
+    return <String, dynamic>{
+      'modelId': modelId,
+      'prompt': prompt,
+      'options': options is Map<String, dynamic>
+          ? Map<String, dynamic>.from(options)
+          : <String, dynamic>{'maxTokens': 512, 'temperature': 0.7},
+    };
+  }
+}
+
 class MichaelManagedPlugin {
   const MichaelManagedPlugin({
     required this.manifest,
@@ -186,15 +218,21 @@ class MichaelPluginPlatform {
     if (!provider.selectable) {
       throw StateError('مدل انتخاب‌شده هنوز آماده اجرا نیست.');
     }
-    final plugin = _installed[provider.pluginId];
-    if (plugin == null || !plugin.enabled) {
-      throw StateError('افزونه مالک مدل نصب یا فعال نیست.');
+    late final MichaelModelAdapterExecutor adapter;
+    if (provider.pluginId == michaelBuiltinQwenPluginId) {
+      adapter = const _BuiltinQwenAdapter();
+    } else {
+      final plugin = _installed[provider.pluginId];
+      if (plugin == null || !plugin.enabled) {
+        throw StateError('افزونه مالک مدل نصب یا فعال نیست.');
+      }
+      final runtime = await _runtimeFor(plugin);
+      await runtime.loadModelAdapter(
+        contribution: provider.contribution,
+        packageDirectory: plugin.directory,
+      );
+      adapter = runtime;
     }
-    final runtime = await _runtimeFor(plugin);
-    await runtime.loadModelAdapter(
-      contribution: provider.contribution,
-      packageDirectory: plugin.directory,
-    );
     final request = MichaelModelCompletionRequest(
       providerId: providerId,
       modelId: modelId,
@@ -206,7 +244,7 @@ class MichaelPluginPlatform {
     yield* modelExecutionBridge.streamCompletion(
       provider: provider,
       request: request,
-      adapter: runtime,
+      adapter: adapter,
     );
   }
 
@@ -447,6 +485,37 @@ class MichaelPluginPlatform {
           // Invalid files must never be marked ready.
         }
       }
+      final qwen = MichaelPluginModelProviderContribution(
+        id: michaelBuiltinQwenProviderId,
+        displayName: 'Qwen محلی · 0.5B',
+        description: 'گفت‌وگوی عمومی آفلاین روی دستگاه',
+        role: 'general',
+        adapter: const MichaelPluginModelAdapterDeclaration(
+          kind: 'michael.model-provider',
+          protocolVersion: '1.0.0',
+          entrypoint: 'builtin/qwen-adapter',
+        ),
+        runtime: const MichaelPluginModelRuntimeDeclaration(
+          engine: 'llama.cpp.android',
+          formats: <String>['gguf'],
+          execution: 'on-device',
+        ),
+        capabilities: const <String>{'chat.completions'},
+        modelIds: const <String>[michaelBuiltinQwenModelId],
+        priority: 10,
+      );
+      modelHub.registerPlugin(
+        pluginId: michaelBuiltinQwenPluginId,
+        pluginName: 'موتور داخلی Qwen',
+        enabled: true,
+        contributions: <MichaelPluginModelProviderContribution>[qwen],
+      );
+      modelHub.setProviderState(
+        michaelBuiltinQwenProviderId,
+        modelExecutionBridge.canExecute(qwen)
+            ? MichaelModelProviderState.ready
+            : MichaelModelProviderState.installed,
+      );
     }
     _installer = MichaelPluginInstaller(rootDirectory: _root);
     final pluginRoot = Directory('${_root.path}/plugins');
