@@ -353,7 +353,9 @@ class MichaelPluginPlatform {
     }
     yield* streamModelCompletion(
       providerId: providerId,
-      modelId: provider.single.contribution.modelIds.first,
+      modelId: provider.single.contribution.modelIds.firstWhere(
+        (id) => modelExecutionBridge.canExecute(provider.single.contribution, modelId: id),
+      ),
       prompt: prompt,
       history: history,
     );
