@@ -116,7 +116,7 @@ class MichaelPluginPlatform {
     // Keep an explicit selection when it is still usable; otherwise recover
     // from a stale selection after a model or plugin has been reinstalled.
     if (saved != null && candidates.any((p) => p.id == saved)) return saved;
-    if (candidates.isEmpty) return saved;
+    if (candidates.isEmpty) return null;
     final selected = candidates.first.id;
     await _secureStorage.write(key: _modelSelectionKey(role), value: selected);
     return selected;
