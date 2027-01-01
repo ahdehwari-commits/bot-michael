@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1528,6 +1529,11 @@ class _MichaelHomePageState extends State<MichaelHomePage> with WidgetsBindingOb
                     _pluginPlatform.selectModelProvider(
                   role: role,
                   providerId: providerId,
+                ),
+                onImportQwenModel: (source) => _pluginPlatform.installLocalModelFile(
+                  providerId: michaelBuiltinQwenProviderId,
+                  modelId: michaelBuiltinQwenModelId,
+                  source: source,
                 ),
               ),
             ],
