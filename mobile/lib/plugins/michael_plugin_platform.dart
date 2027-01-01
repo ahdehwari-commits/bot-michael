@@ -107,7 +107,19 @@ class MichaelPluginPlatform {
     if (!const {'general', 'knowledge', 'training'}.contains(role)) {
       throw ArgumentError.value(role, 'role', 'Unknown model selector role.');
     }
-    return _secureStorage.read(key: _modelSelectionKey(role));
+    final saved = await _secureStorage.read(key: _modelSelectionKey(role));
+    final candidates = modelHub.providers.where((p) =>
+      p.role == role && p.selectable &&
+      p.contribution.runtime.execution == 'on-device' &&
+      modelExecutionBridge.canExecute(p.contribution)).toList()
+      ..sort((a, b) => a.contribution.priority.compareTo(b.contribution.priority));
+    // Keep an explicit selection when it is still usable; otherwise recover
+    // from a stale selection after a model or plugin has been reinstalled.
+    if (saved != null && candidates.any((p) => p.id == saved)) return saved;
+    if (candidates.isEmpty) return saved;
+    final selected = candidates.first.id;
+    await _secureStorage.write(key: _modelSelectionKey(role), value: selected);
+    return selected;
   }
 
   Future<void> selectModelProvider({
