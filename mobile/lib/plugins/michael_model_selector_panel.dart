@@ -29,7 +29,7 @@ class _MichaelModelSelectorPanelState extends State<MichaelModelSelectorPanel> {
   void initState() {
     super.initState();
     _subscription = widget.registry.changes.listen((_) {
-      if (mounted) setState(() {});
+      if (mounted) unawaited(_loadSelections());
     });
     unawaited(_loadSelections());
   }
