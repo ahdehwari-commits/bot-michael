@@ -39,11 +39,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       # Release tag 79 was created by workflow run 79; its APK package version is 10.6.1+77.
       # Keep the tag name and the APK's internal versionCode distinct.
-      MICHAEL_BASE_RELEASE_TAG: michael-android-release-102
-      MICHAEL_BASE_VERSION_CODE: '81'
-      MICHAEL_BASE_UNIVERSAL_SHA256: 37053ab7289bdf114717b7dde59b31535b117f0ca6a01a87e6ebd941dbc3af48
-      MICHAEL_BASE_ARM64_SHA256: d16afc182f1aff2e74b9b7c131403f4f5cdd102d5097e35e3a16a29716ce9301
-      MICHAEL_BASE_ARM32_SHA256: 93ea3f6995f230fd9e6afbd6623c5cecb77fa9a7dc6d2776ab97770cb71ec468
+      MICHAEL_BASE_RELEASE_TAG: michael-android-release-106
+      MICHAEL_BASE_VERSION_CODE: '82'
+      MICHAEL_BASE_UNIVERSAL_SHA256: bf70e3a5d3984b52898133e124636c98b4739dfcc7c1c4edd9ba557f0ddfdb99
+      MICHAEL_BASE_ARM64_SHA256: 1fc5c93763e44486672e02caefaccb6f2b12df091ced6b491916e36fe2303ac9
+      MICHAEL_BASE_ARM32_SHA256: 64d5c36072d2c94ee5fbae97f4c1cb42aaa8c8a907747d6240d5786775e4476c
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -592,11 +592,11 @@ jobs:
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
-      MICHAEL_BASE_RELEASE_TAG: michael-android-release-102
-      MICHAEL_BASE_VERSION_CODE: '81'
-      MICHAEL_BASE_UNIVERSAL_SHA256: 37053ab7289bdf114717b7dde59b31535b117f0ca6a01a87e6ebd941dbc3af48
-      MICHAEL_BASE_ARM64_SHA256: d16afc182f1aff2e74b9b7c131403f4f5cdd102d5097e35e3a16a29716ce9301
-      MICHAEL_BASE_ARM32_SHA256: 93ea3f6995f230fd9e6afbd6623c5cecb77fa9a7dc6d2776ab97770cb71ec468
+      MICHAEL_BASE_RELEASE_TAG: michael-android-release-106
+      MICHAEL_BASE_VERSION_CODE: '82'
+      MICHAEL_BASE_UNIVERSAL_SHA256: bf70e3a5d3984b52898133e124636c98b4739dfcc7c1c4edd9ba557f0ddfdb99
+      MICHAEL_BASE_ARM64_SHA256: 1fc5c93763e44486672e02caefaccb6f2b12df091ced6b491916e36fe2303ac9
+      MICHAEL_BASE_ARM32_SHA256: 64d5c36072d2c94ee5fbae97f4c1cb42aaa8c8a907747d6240d5786775e4476c
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
