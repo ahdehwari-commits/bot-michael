@@ -124,7 +124,11 @@ class _MichaelUpdatePageState extends State<MichaelUpdatePage> {
     File? patch;
     Directory? stagingDirectory;
     try {
-      final dir = await getApplicationSupportDirectory();
+      // Android's native stageUpdate handler reads from Context.cacheDir.
+      // getTemporaryDirectory() maps to that same cacheDir on Android; using
+      // applicationSupportDirectory here makes the native path check reject
+      // every otherwise-valid downloaded APK (full and reconstructed delta).
+      final dir = await getTemporaryDirectory();
       stagingDirectory = Directory('${dir.path}/michael-staging');
       await stagingDirectory.create(recursive: true);
       target = File('${stagingDirectory.path}/michael-update.apk');
